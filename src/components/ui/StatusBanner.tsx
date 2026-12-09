@@ -31,9 +31,10 @@ interface StatusBannerProps {
   variant: StatusBannerVariant;
   onDismiss: () => void;
   className?: string;
+  floating?: boolean;
 }
 
-export function StatusBanner({ message, variant, onDismiss, className = '' }: StatusBannerProps) {
+export function StatusBanner({ message, variant, onDismiss, className = '', floating = false }: StatusBannerProps) {
   const [visible, setVisible] = useState(false);
   const dismissTimer = useRef<number | null>(null);
   const dismissCallback = useRef(onDismiss);
@@ -64,7 +65,7 @@ export function StatusBanner({ message, variant, onDismiss, className = '' }: St
   const style = VARIANT_STYLES[variant];
   const Icon = style.icon;
 
-  return (
+  const banner = (
     <div
       role={variant === 'error' ? 'alert' : 'status'}
       aria-live={variant === 'error' ? 'assertive' : 'polite'}
@@ -83,6 +84,16 @@ export function StatusBanner({ message, variant, onDismiss, className = '' }: St
       >
         <X className="h-4 w-4" />
       </button>
+    </div>
+  );
+
+  if (!floating) return banner;
+
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-16 z-[70] px-4 md:top-[4.5rem]">
+      <div className="pointer-events-auto mx-auto w-full max-w-3xl">
+        {banner}
+      </div>
     </div>
   );
 }

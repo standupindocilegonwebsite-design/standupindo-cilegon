@@ -131,3 +131,70 @@ export function paymentConfirmationEmailHtml(order: {
     text: `Halo ${order.full_name}, pembayaran tiket ${eventTitle} sudah dikonfirmasi dan berstatus lunas.\n\nDetail Tiket:\nEvent: ${eventTitle}\nNama pemesan: ${order.full_name}\n${eventDate ? `Tanggal: ${eventDate}\n` : ''}${eventTime ? `Waktu: ${eventTime}\n` : ''}${eventLocation ? `Lokasi: ${eventLocation}\n` : ''}Kategori: ${order.ticket_category}\nJumlah tiket: ${order.quantity}\nTotal pembayaran: ${total}\n\nAkses Tiket:\nNomor WhatsApp: ${order.whatsapp}\nKode Akses: ${accessCode}\n\nBuka Tiket Saya: ${ticketPageUrl}\n\nSTANDUPINDO CILEGON`,
   };
 }
+
+export function communityTicketAccessEmailHtml(order: {
+  full_name: string;
+  whatsapp: string;
+  ticket_category: string;
+  quantity: number;
+  order_number: string;
+  total_price: number;
+}, event: {
+  title: string;
+  date: string | null;
+  time: string | null;
+  venue: string | null;
+  location: string | null;
+}, accessCode: string, ticketPageUrl: string) {
+  const name = escapeHtml(order.full_name);
+  const eventTitle = event.title.replace(/[\r\n]+/g, ' ').trim();
+  const safeEventTitle = escapeHtml(eventTitle);
+  const category = escapeHtml(order.ticket_category);
+  const whatsapp = escapeHtml(order.whatsapp);
+  const code = escapeHtml(accessCode);
+  const orderNumber = escapeHtml(order.order_number);
+  const ticketUrl = escapeHtml(ticketPageUrl);
+  const eventDate = event.date ? Date.parse(`${event.date}T00:00:00Z`) : Number.NaN;
+  const formattedDate = Number.isNaN(eventDate)
+    ? ''
+    : new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(eventDate);
+  const eventLocation = [event.venue?.trim(), event.location?.trim()]
+    .filter((value, index, values): value is string => Boolean(value) && values.indexOf(value) === index)
+    .join(' · ');
+  const eventDetails = [
+    formattedDate ? `<li><strong>Tanggal:</strong> ${escapeHtml(formattedDate)}</li>` : '',
+    event.time?.trim() ? `<li><strong>Waktu:</strong> ${escapeHtml(event.time.trim())}</li>` : '',
+    eventLocation ? `<li><strong>Lokasi:</strong> ${escapeHtml(eventLocation)}</li>` : '',
+  ].filter(Boolean).join('');
+  const total = `Rp ${order.total_price.toLocaleString('id-ID')}`;
+
+  return {
+    subject: `Tiket Komunitas ${eventTitle} - Tiket Kamu Siap`,
+    html: `<!doctype html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Tiket Komunitas - Standupindo Cilegon</title></head>
+<body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#172033">
+  <main style="max-width:560px;margin:0 auto;padding:28px;background:#fff;border-radius:16px">
+    <p style="margin:0 0 8px;color:#047857;font-size:12px;font-weight:800;letter-spacing:1px">TIKET KOMUNITAS</p>
+    <h1 style="margin:0 0 12px;color:#102a56;font-size:24px">Tiket kamu sudah siap</h1>
+    <p style="margin:0 0 20px;line-height:1.6">Halo <strong>${name}</strong>, tiket komunitas untuk <strong>${safeEventTitle}</strong> berhasil diterbitkan. Pembayaran dicatat menunggu konfirmasi admin.</p>
+    <section style="padding:16px;background:#f8fbff;border:1px solid #e2eaf4;border-radius:12px">
+      <p style="margin:0 0 8px"><strong>Nomor order:</strong> ${orderNumber}</p>
+      <p style="margin:0 0 8px"><strong>Kategori:</strong> ${category}</p>
+      <p style="margin:0 0 8px"><strong>Jumlah tiket:</strong> ${order.quantity}</p>
+      <p style="margin:0 0 8px"><strong>Total:</strong> ${total}</p>
+      <ul style="margin:0;padding-left:20px;line-height:1.6">${eventDetails}</ul>
+    </section>
+    <section style="margin-top:16px;padding:18px;background:#0c205f;border-radius:12px;color:#fff">
+      <p style="margin:0 0 8px;color:#80c5ff;font-size:12px;font-weight:700">AKSES TIKET DIGITAL</p>
+      <p style="margin:0 0 6px"><strong>WhatsApp:</strong> ${whatsapp}</p>
+      <p style="margin:0"><strong>Kode Akses:</strong> <span style="color:#ffc229;font-weight:800">${code}</span></p>
+    </section>
+    <p style="margin:22px 0;text-align:center"><a href="${ticketUrl}" style="display:inline-block;padding:12px 22px;background:#1264e8;border-radius:8px;color:#fff;font-weight:700;text-decoration:none">Buka Tiket Saya</a></p>
+    <p style="margin:0;color:#64748b;font-size:12px;line-height:1.5">Gunakan nomor WhatsApp dan Kode Akses di atas untuk membuka tiket digital. Standupindo Cilegon</p>
+  </main>
+</body>
+</html>`,
+    text: `Halo ${order.full_name}, tiket komunitas untuk ${eventTitle} berhasil diterbitkan. Pembayaran dicatat menunggu konfirmasi admin.\n\nNomor order: ${order.order_number}\nKategori: ${order.ticket_category}\nJumlah tiket: ${order.quantity}\nTotal: ${total}\n${formattedDate ? `Tanggal: ${formattedDate}\n` : ''}${event.time?.trim() ? `Waktu: ${event.time.trim()}\n` : ''}${eventLocation ? `Lokasi: ${eventLocation}\n` : ''}\nAkses Tiket:\nNomor WhatsApp: ${order.whatsapp}\nKode Akses: ${accessCode}\n\nBuka Tiket Saya: ${ticketPageUrl}\n\nSTANDUPINDO CILEGON`,
+  };
+}

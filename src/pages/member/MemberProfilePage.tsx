@@ -12,6 +12,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { safeExternalUrl } from '@/lib/format';
 import { MemberStageExperienceModal } from '@/pages/member/MemberStageExperienceModal';
 import { MemberStageJourneySummary } from '@/pages/member/MemberStageJourneySummary';
+import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 const BIO_MAX_LENGTH = 500;
 
@@ -39,6 +40,7 @@ function getKomikaPhotoStoragePath(photoUrl: string): string | null {
 
 export function MemberProfilePage({ router }: { router: Router }) {
   const { user } = useAuth();
+  const { showAlert } = useAppDialog();
   const [profile, setProfile] = useState<Komika | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -102,7 +104,7 @@ export function MemberProfilePage({ router }: { router: Router }) {
     if (!user?.id) return;
     const karyaUrl = safeExternalUrl(form.karya_url);
     if (form.karya_url.trim() && !karyaUrl) {
-      window.alert('Link Karya Saya harus menggunakan URL http:// atau https:// yang valid.');
+      await showAlert('Link Karya Saya harus menggunakan URL http:// atau https:// yang valid.', { title: 'Link Tidak Valid', variant: 'warning' });
       return;
     }
     setSaving(true);
@@ -116,7 +118,7 @@ export function MemberProfilePage({ router }: { router: Router }) {
     const komikaId = komikaRow?.id ?? profile?.id;
     if (!komikaId) {
       setSaving(false);
-      window.alert('Profil komika belum terhubung ke akun kamu. Hubungi admin untuk mengaitkan profil member.');
+      await showAlert('Profil komika belum terhubung ke akun kamu. Hubungi admin untuk mengaitkan profil member.', { title: 'Profil Belum Terhubung', variant: 'warning' });
       return;
     }
 
@@ -291,7 +293,7 @@ export function MemberProfilePage({ router }: { router: Router }) {
             </div>
           </div>
 
-          {profileNotice && <StatusBanner message={profileNotice.message} variant={profileNotice.type} onDismiss={() => setProfileNotice(null)} />}
+          {profileNotice && <StatusBanner message={profileNotice.message} variant={profileNotice.type} onDismiss={() => setProfileNotice(null)} floating />}
 
           {!editingProfile && <MemberStageJourneySummary
             key={journeyRefresh}

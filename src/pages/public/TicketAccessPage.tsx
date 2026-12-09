@@ -8,6 +8,7 @@ import { TicketPagination } from '@/components/TicketPagination';
 import { useSiteSettings } from '@/lib/useSiteSettings';
 import { formatDate, formatPrice, getEventStatus } from '@/lib/format';
 import { downloadETicketPdf } from '@/lib/ticket-pdf';
+import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 const ORDER_PAGE_SIZE = 10;
 
@@ -84,6 +85,7 @@ function getDeviceTag() {
 }
 
 export function TicketAccessPage({ router }: { router: Router }) {
+  const { confirm } = useAppDialog();
   const { settings } = useSiteSettings();
   const [whatsapp, setWhatsapp] = useState('');
   const [accessCode, setAccessCode] = useState('');
@@ -178,7 +180,7 @@ export function TicketAccessPage({ router }: { router: Router }) {
     });
     if (data?.session_conflict && !replaceExisting) {
       setLoading(false);
-      if (window.confirm('Kode Akses ini sedang digunakan di perangkat lain. Pindahkan sesi ke perangkat ini?')) await login(true);
+      if (await confirm('Kode Akses ini sedang digunakan di perangkat lain. Pindahkan sesi ke perangkat ini?', { title: 'Pindahkan Sesi Tiket?', variant: 'warning', confirmLabel: 'Pindahkan Sesi' })) await login(true);
       return;
     }
     if (loginError || !data?.session_token) {

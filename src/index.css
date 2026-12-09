@@ -2,6 +2,76 @@
 @tailwind components;
 @tailwind utilities;
 
+.overflow-marquee-text {
+  position: relative;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.overflow-marquee-text__static {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.overflow-marquee-text__line-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  overflow: visible;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.overflow-marquee-text__ticker-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.overflow-marquee-text__viewport {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.overflow-marquee-text__track {
+  display: flex;
+  width: max-content;
+  flex: none;
+  align-items: center;
+  gap: 2rem;
+  animation: overflow-marquee-text var(--overflow-marquee-duration, 10s) linear infinite;
+}
+
+.overflow-marquee-text__track > span {
+  flex: none;
+}
+
+.overflow-marquee-text:hover .overflow-marquee-text__track,
+.overflow-marquee-text:focus-within .overflow-marquee-text__track {
+  animation-play-state: paused;
+}
+
+@keyframes overflow-marquee-text {
+  to {
+    transform: translateX(calc(0px - var(--overflow-marquee-distance, 0px)));
+  }
+}
+
 .empty-open-mic-state {
   position: relative;
   isolation: isolate;
@@ -1161,6 +1231,11 @@
     transform: translateY(0);
   }
 
+  .scroll-reveal.komika-card-reveal {
+    transition-duration: 460ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .scroll-reveal.guide-step-reveal {
     opacity: 0;
     transform: translateY(44px) scale(0.97);
@@ -2068,6 +2143,10 @@
   .route-return {
     animation: routeReturn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .route-komika-enter {
+    animation: komikaRouteEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: 50% 0;
+  }
   .route-return .animate-fade-in {
     animation: none;
   }
@@ -2146,6 +2225,11 @@
 @keyframes routeReturn {
   from { opacity: 0.92; transform: translateX(-8px); }
   to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes komikaRouteEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2340,7 +2424,8 @@
   .hero-flag-glow,
   .hero-flag-wave,
   .hero-watermark,
-  .route-transition {
+  .route-transition,
+  .route-komika-enter {
     animation: none !important;
   }
 }

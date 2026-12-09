@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Info, Medal, Minus, Send, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowUp, Info, Medal, Send, Trophy } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 import { ShareHomeOpenMicRankingModal } from '@/components/ShareHomeOpenMicRankingModal';
@@ -22,14 +22,16 @@ type RegistrationRow = {
   instagram: string | null;
   created_at: string;
 };
-type OpenMicRow = { id: string; date: string; status: string };
+type OpenMicRow = { id: string; date: string; status: string; created_at: string };
 type PublicKomikaRow = { id: string; slug: string; instagram_url: string | null };
 type RankingAccumulator = RankingEntry & {
   firstAppearanceDate: string;
   firstRegistrationDate: string;
   latestAppearanceDate: string;
 };
-type RankingSnapshot = Record<RankingCategory, Record<string, number>>;
+type RankingsByCategory = Record<RankingCategory, RankingEntry[]>;
+type RankingRanks = Record<RankingCategory, Record<string, number>>;
+type RankingLoadResult = { rankings: RankingsByCategory; previousRanks: RankingRanks };
 
 interface HomeOpenMicRankingProps {
   adminPublished?: boolean;
@@ -77,28 +79,11 @@ function getInstagramProfile(value: string | null | undefined) {
   };
 }
 
-function readRankingSnapshot(key: string): RankingSnapshot {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return { member: {}, 'non-member': {} };
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return { member: {}, 'non-member': {} };
-    const snapshot = parsed as Partial<RankingSnapshot>;
-    return {
-      member: snapshot.member && typeof snapshot.member === 'object' ? snapshot.member : {},
-      'non-member': snapshot['non-member'] && typeof snapshot['non-member'] === 'object' ? snapshot['non-member'] : {},
-    };
-  } catch (snapshotError) {
-    console.warn('Snapshot ranking Home tidak dapat dibaca.', snapshotError);
-    return { member: {}, 'non-member': {} };
-  }
-}
-
-async function loadRankings(year: number): Promise<Record<RankingCategory, RankingEntry[]>> {
+async function loadRankings(year: number): Promise<RankingLoadResult> {
   const today = getJakartaDate();
   const { data: openMics, error: openMicError } = await supabase
     .from('open_mics')
-    .select('id, date, status')
+    .select('id, date, status, created_at')
     .eq('published', true)
     .neq('status', 'cancelled')
     .gte('date', `${year}-01-01`)
@@ -108,7 +93,12 @@ async function loadRankings(year: number): Promise<Record<RankingCategory, Ranki
 
   const micRows = ((openMics ?? []) as OpenMicRow[])
     .filter((mic) => mic.status === 'completed' || mic.date < today);
-  if (micRows.length === 0) return { member: [], 'non-member': [] };
+  if (micRows.length === 0) return {
+    rankings: { member: [], 'non-member': [] },
+    previousRanks: { member: {}, 'non-member': {} },
+  };
+  const latestMic = [...micRows].sort((first, second) => second.date.localeCompare(first.date)
+    || second.created_at.localeCompare(first.created_at))[0];
   const micDateById = new Map(micRows.map((mic) => [mic.id, mic.date]));
   const micIds = micRows.map((mic) => mic.id);
   const registrations: RegistrationRow[] = [];
@@ -143,61 +133,68 @@ async function loadRankings(year: number): Promise<Record<RankingCategory, Ranki
     (data as PublicKomikaRow[] | null)?.forEach((profile) => publicKomikaById.set(profile.id, profile));
   }
 
-  const grouped: Record<RankingCategory, Map<string, RankingAccumulator>> = {
-    member: new Map(),
-    'non-member': new Map(),
-  };
-  const countedAppearances = new Set<string>();
+  const groupRegistrations = (rows: RegistrationRow[]) => {
+    const grouped: Record<RankingCategory, Map<string, RankingAccumulator>> = {
+      member: new Map(),
+      'non-member': new Map(),
+    };
+    const countedAppearances = new Set<string>();
 
-  registrations.forEach((registration) => {
-    const category: RankingCategory = registration.komika_id ? 'member' : 'non-member';
-    const stageName = registration.stage_name.trim();
-    const normalizedName = normalize(stageName);
-    if (!normalizedName) return;
-    const identity = registration.komika_id
-      ? `member:${registration.komika_id}`
-      : `public:${normalizedName}|${normalize(registration.instagram)}`;
-    const appearanceKey = `${registration.open_mic_id}|${identity}`;
-    if (countedAppearances.has(appearanceKey)) return;
-    countedAppearances.add(appearanceKey);
+    rows.forEach((registration) => {
+      const category: RankingCategory = registration.komika_id ? 'member' : 'non-member';
+      const stageName = registration.stage_name.trim();
+      const normalizedName = normalize(stageName);
+      if (!normalizedName) return;
+      const identity = registration.komika_id
+        ? `member:${registration.komika_id}`
+        : `public:${normalizedName}|${normalize(registration.instagram)}`;
+      const appearanceKey = `${registration.open_mic_id}|${identity}`;
+      if (countedAppearances.has(appearanceKey)) return;
+      countedAppearances.add(appearanceKey);
 
-    const appearanceDate = micDateById.get(registration.open_mic_id) ?? '';
-    const entries = grouped[category];
-    const current = entries.get(identity);
-    if (current) {
-      current.appearances += 1;
-      if (!current.instagram && registration.instagram) current.instagram = registration.instagram;
-      if (appearanceDate && appearanceDate < current.firstAppearanceDate) {
-        current.firstAppearanceDate = appearanceDate;
+      const appearanceDate = micDateById.get(registration.open_mic_id) ?? '';
+      const entries = grouped[category];
+      const current = entries.get(identity);
+      if (current) {
+        current.appearances += 1;
+        if (!current.instagram && registration.instagram) current.instagram = registration.instagram;
+        if (appearanceDate && appearanceDate < current.firstAppearanceDate) {
+          current.firstAppearanceDate = appearanceDate;
+        }
+        if (registration.created_at < current.firstRegistrationDate) {
+          current.firstRegistrationDate = registration.created_at;
+        }
+        if (appearanceDate > current.latestAppearanceDate && registration.community) {
+          current.community = registration.community;
+          current.latestAppearanceDate = appearanceDate;
+        }
+        return;
       }
-      if (registration.created_at < current.firstRegistrationDate) {
-        current.firstRegistrationDate = registration.created_at;
-      }
-      if (appearanceDate > current.latestAppearanceDate && registration.community) {
-        current.community = registration.community;
-        current.latestAppearanceDate = appearanceDate;
-      }
-      return;
-    }
 
-    entries.set(identity, {
-      id: identity,
-      stageName,
-      community: registration.community,
-      appearances: 1,
-      instagram: registration.instagram,
-      firstAppearanceDate: appearanceDate,
-      firstRegistrationDate: registration.created_at,
-      latestAppearanceDate: appearanceDate,
+      entries.set(identity, {
+        id: identity,
+        stageName,
+        community: registration.community,
+        appearances: 1,
+        instagram: registration.instagram,
+        firstAppearanceDate: appearanceDate,
+        firstRegistrationDate: registration.created_at,
+        latestAppearanceDate: appearanceDate,
+      });
     });
-  });
 
-  const rank = (entries: Map<string, RankingAccumulator>, category: RankingCategory) => [...entries.values()]
+    return grouped;
+  };
+  const grouped = groupRegistrations(registrations);
+  const previousGrouped = groupRegistrations(registrations.filter((registration) => registration.open_mic_id !== latestMic.id));
+
+  const rank = (entries: Map<string, RankingAccumulator>) => [...entries.values()]
     .sort((first, second) => second.appearances - first.appearances
       || first.firstRegistrationDate.localeCompare(second.firstRegistrationDate)
       || first.firstAppearanceDate.localeCompare(second.firstAppearanceDate)
-      || first.stageName.localeCompare(second.stageName, 'id'))
-    .slice(0, 5)
+      || first.stageName.localeCompare(second.stageName, 'id'));
+  const toRankingEntries = (entries: RankingAccumulator[], category: RankingCategory, limit = Number.POSITIVE_INFINITY) => entries
+    .slice(0, limit)
     .map(({ id, stageName, community, appearances, instagram }) => {
       const profile = category === 'member' ? publicKomikaById.get(id.slice('member:'.length)) : undefined;
       return {
@@ -210,27 +207,37 @@ async function loadRankings(year: number): Promise<Record<RankingCategory, Ranki
       };
     });
 
-  return { member: rank(grouped.member, 'member'), 'non-member': rank(grouped['non-member'], 'non-member') };
+  const currentRankings = {
+    member: toRankingEntries(rank(grouped.member), 'member', 5),
+    'non-member': toRankingEntries(rank(grouped['non-member']), 'non-member', 5),
+  };
+  const previousRanks = {
+    member: Object.fromEntries(rank(previousGrouped.member).map((entry, index) => [entry.id, index + 1])),
+    'non-member': Object.fromEntries(rank(previousGrouped['non-member']).map((entry, index) => [entry.id, index + 1])),
+  };
+
+  return { rankings: currentRankings, previousRanks };
 }
 
 export function HomeOpenMicRanking({ adminPublished, publishing = false, onPublicationChange }: HomeOpenMicRankingProps) {
   const [category, setCategory] = useState<RankingCategory>('member');
-  const [rankings, setRankings] = useState<Record<RankingCategory, RankingEntry[]>>({ member: [], 'non-member': [] });
+  const [rankings, setRankings] = useState<RankingsByCategory>({ member: [], 'non-member': [] });
+  const [previousRankings, setPreviousRankings] = useState<RankingRanks>({ member: {}, 'non-member': {} });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const categoryTabsRef = useRef<HTMLDivElement>(null);
   const year = Number(getJakartaDate().slice(0, 4));
-  const rankingSnapshotKey = `standupindo-home-open-mic-ranking-snapshot-${year}`;
-  const [previousRankings] = useState<RankingSnapshot>(() => readRankingSnapshot(rankingSnapshotKey));
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
-    void loadRankings(year).then((nextRankings) => {
-      if (active) setRankings(nextRankings);
+    void loadRankings(year).then((result) => {
+      if (!active) return;
+      setRankings(result.rankings);
+      setPreviousRankings(result.previousRanks);
     }).catch((loadError: unknown) => {
       console.error('Gagal memuat ranking Open Mic di Home.', loadError);
       if (active) setError('Ranking Open Mic belum dapat dimuat. Silakan coba beberapa saat lagi.');
@@ -244,15 +251,6 @@ export function HomeOpenMicRanking({ adminPublished, publishing = false, onPubli
     member: Object.fromEntries(rankings.member.map((entry, index) => [entry.id, index + 1])),
     'non-member': Object.fromEntries(rankings['non-member'].map((entry, index) => [entry.id, index + 1])),
   }), [rankings]);
-
-  useEffect(() => {
-    if (loading || error) return;
-    try {
-      window.localStorage.setItem(rankingSnapshotKey, JSON.stringify(currentRankings));
-    } catch (snapshotError) {
-      console.warn('Snapshot ranking Home tidak dapat disimpan.', snapshotError);
-    }
-  }, [currentRankings, error, loading, rankingSnapshotKey]);
 
   const entries = rankings[category];
   return (
@@ -340,12 +338,12 @@ export function HomeOpenMicRanking({ adminPublished, publishing = false, onPubli
                         return <span className="rounded-full bg-slate-100 px-1 py-0.5 text-[7px] font-bold text-slate-500">BARU</span>;
                       }
                       if (currentRank < previousRank) {
-                        return <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-green-600" aria-label={`Naik ${previousRank - currentRank} peringkat`}><ArrowUp className="h-3.5 w-3.5" />{previousRank - currentRank}</span>;
+                        return <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-extrabold text-green-700" aria-label={`Naik ${previousRank - currentRank} peringkat`}><ArrowUp className="h-3.5 w-3.5" />{previousRank - currentRank}</span>;
                       }
                       if (currentRank > previousRank) {
-                        return <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-red-600" aria-label={`Turun ${currentRank - previousRank} peringkat`}><ArrowDown className="h-3.5 w-3.5" />{currentRank - previousRank}</span>;
+                        return <span className="inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[9px] font-extrabold text-red-700" aria-label={`Turun ${currentRank - previousRank} peringkat`}><ArrowDown className="h-3.5 w-3.5" />{currentRank - previousRank}</span>;
                       }
-                      return <Minus className="h-3.5 w-3.5 text-slate-400" aria-label="Peringkat tetap" />;
+                      return <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[7px] font-extrabold text-slate-500" aria-label="Peringkat tetap">TETAP</span>;
                     })()}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -438,6 +436,7 @@ export function HomeOpenMicRanking({ adminPublished, publishing = false, onPubli
                   ['Apa yang dihitung?', 'Jumlah kehadiran Open Mic pada tahun berjalan. Setiap komika dihitung maksimal satu kali pada setiap acara.'],
                   ['Kehadiran mana yang masuk?', 'Pendaftaran harus berstatus confirmed dan kehadiran tercatat attended. Acara harus sudah berlangsung, dipublikasikan, dan tidak dibatalkan.'],
                   ['Apakah acara eksternal ikut dihitung?', 'Bisa, selama acara dan kehadiran komika tercatat di website ini dengan status yang memenuhi ketentuan.'],
+                  ['Bagaimana membaca perubahan peringkat?', 'Panah hijau berarti naik dan panah merah berarti turun dibandingkan ranking sebelum Open Mic terakhir. Perubahan dihitung dari semua kehadiran yang sudah tercatat, bukan riwayat perangkat.'],
                   ['Bagaimana pengelompokan komika?', 'Komika yang terhubung ke akun member masuk kategori Komika Member. Pendaftar tanpa akun member masuk kategori Komika Lainnya.'],
                 ].map(([title, description], index) => (
                   <div key={title} className="rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2.5">

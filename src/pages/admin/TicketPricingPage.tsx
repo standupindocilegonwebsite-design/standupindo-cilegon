@@ -7,6 +7,7 @@ import { SearchableEventSelect } from '@/components/ui/SearchableEventSelect';
 import { TicketWorkspaceHeader } from '@/pages/admin/TicketWorkspaceHeader';
 import { AdminModal as Modal } from '@/components/admin/AdminModal';
 import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
+import { StatusBanner } from '@/components/ui/StatusBanner';
 
 type Tab = 'fees' | 'vouchers';
 type FeeSetting = {
@@ -504,6 +505,7 @@ export function TicketPricingPage({ events, initialTab, onBack }: {
 
   return (
     <div className="space-y-5">
+      {notice && <StatusBanner message={notice} variant="success" onDismiss={() => setNotice('')} floating />}
       <TicketWorkspaceHeader
         title={tab === 'fees' ? 'Pajak / Biaya Tambahan' : 'Kelola Voucher'}
         subtitle={tab === 'fees'
@@ -544,7 +546,6 @@ export function TicketPricingPage({ events, initialTab, onBack }: {
         {!selectedEvent && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Tidak ada Event dalam scope Admin Tiket akun ini.</p>}
         {loading && <p className="text-sm text-slate-500">Memuat pengaturan...</p>}
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">{error}</p>}
-        {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700 ring-1 ring-emerald-200">{notice}</p>}
       </section>
 
       {tab === 'fees' && selectedEvent && <>

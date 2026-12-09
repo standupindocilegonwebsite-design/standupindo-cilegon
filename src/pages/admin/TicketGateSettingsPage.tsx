@@ -3,6 +3,7 @@ import { DoorOpen, Plus, Save, Trash2 } from 'lucide-react';
 import type { EventItem } from '@/lib/types';
 import { SearchableEventSelect } from '@/components/ui/SearchableEventSelect';
 import { TicketWorkspaceHeader } from '@/pages/admin/TicketWorkspaceHeader';
+import { StatusBanner } from '@/components/ui/StatusBanner';
 import { getEventStatus } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 
@@ -171,6 +172,7 @@ export function TicketGateSettingsPage({ events }: { events: EventItem[] }) {
 
   return (
     <div className="space-y-5">
+      {notice && <StatusBanner message={notice} variant="success" onDismiss={() => setNotice('')} floating />}
       <TicketWorkspaceHeader
         title="Pengaturan Gate"
         subtitle="Secara default, semua kategori bisa check-in kapan saja pada hari Event. Pembatasan jam dan Gate bersifat opsional."
@@ -249,7 +251,6 @@ export function TicketGateSettingsPage({ events }: { events: EventItem[] }) {
               </div>
 
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>}
-              {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{notice}</p>}
               <button type="submit" disabled={saving || loading} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-55">
                 {saving ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-white" /> Menyimpan...</> : <><Save className="h-4 w-4" /> Simpan Pengaturan Gate</>}
               </button>

@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { accessCodeHash, createAccessCode, encryptSecret, normalizeWhatsapp, randomToken, sha256, decryptSecret, whatsappAccessCodeHash } from '../_shared/ticketing.ts';
-import { paymentConfirmationEmailHtml } from '../_shared/ticket-email.ts';
+import { communityTicketAccessEmailHtml, paymentConfirmationEmailHtml } from '../_shared/ticket-email.ts';
 import { chunkValues, fetchAllPages } from '../_shared/pagination.ts';
 
 const corsHeaders = {
@@ -317,7 +317,7 @@ serve(async (request) => {
       ticketRows.sort((first, second) => second.issued_at.localeCompare(first.issued_at));
       const orderIds = [...new Set(ticketRows.map((ticket) => ticket.ticket_order_id))];
       const eventIds = [...new Set(ticketRows.map((ticket) => ticket.event_id))];
-      const orders: Array<{ id: string; order_number: string | null; full_name: string; whatsapp: string; ticket_category: string; status: string; order_type: 'paid' | 'free_pass'; sale_channel: 'online' | 'ots' | 'free_pass'; free_pass_reason: string | null }> = [];
+      const orders: Array<{ id: string; order_number: string | null; full_name: string; whatsapp: string; ticket_category: string; status: string; order_type: 'paid' | 'free_pass'; sale_channel: 'online' | 'ots' | 'community' | 'free_pass'; free_pass_reason: string | null }> = [];
       for (const ids of chunkValues(orderIds)) {
         const { data, error } = await fetchAllPages((from, to) => serviceClient.from('ticket_orders')
           .select('id, order_number, full_name, whatsapp, ticket_category, status, order_type, sale_channel, free_pass_reason').in('id', ids).order('id', { ascending: true }).range(from, to));
@@ -797,8 +797,8 @@ serve(async (request) => {
       const { data: order, error: orderError } = await serviceClient.from('ticket_orders')
         .select('id, event_id, sale_channel, ots_payment_status')
         .eq('id', body.order_id).maybeSingle();
-      if (orderError) return json({ error: 'Transaksi OTS gagal dimuat.' }, 500);
-      if (!order || order.sale_channel !== 'ots') return json({ error: 'Transaksi OTS tidak ditemukan.' }, 404);
+      if (orderError) return json({ error: 'Transaksi gagal dimuat.' }, 500);
+      if (!order || (order.sale_channel !== 'ots' && order.sale_channel !== 'community')) return json({ error: 'Transaksi tidak ditemukan.' }, 404);
       if (!await hasEventScope(order.event_id, 'admin_ticket')) return json({ error: 'Transaksi berada di luar scope Admin Tiket.' }, 403);
       const { data: changed, error: confirmError } = await serviceClient.rpc('confirm_ticket_ots_payment', {
         p_order_id: order.id,
@@ -808,8 +808,19 @@ serve(async (request) => {
       return json({ payment_status: 'confirmed', changed: changed === true });
     }
 
-    if (body.action === 'issue-ots-sale') {
+    if (body.action === 'issue-ots-sale' || body.action === 'issue-community-sale') {
+      const isCommunitySale = body.action === 'issue-community-sale';
+      const saleLabel = isCommunitySale ? 'Tiket Komunitas' : 'OTS';
       if (!encryptionKey || !accessCodePepper) return json({ error: 'Secret Ticketing belum dikonfigurasi.' }, 500);
+      if (isCommunitySale && body.email != null && typeof body.email !== 'string') {
+        return json({ error: 'Alamat email penerima tidak valid.' }, 400);
+      }
+      const communityEmail = isCommunitySale && typeof body.email === 'string'
+        ? body.email.trim().toLowerCase()
+        : '';
+      if (communityEmail && (communityEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(communityEmail))) {
+        return json({ error: 'Alamat email penerima tidak valid.' }, 400);
+      }
       const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       if ((body.request_id && !uuidPattern.test(body.request_id))
         || !body.event_id || !uuidPattern.test(body.event_id) || !body.ticket_id || !uuidPattern.test(body.ticket_id)
@@ -824,13 +835,16 @@ serve(async (request) => {
 
       const [{ data: event, error: eventError }, { data: category, error: categoryError }] = await Promise.all([
         serviceClient.from('events').select('id, title, status, date, time, venue, location, poster, event_rules').eq('id', body.event_id).maybeSingle(),
-        serviceClient.from('event_tickets').select('id, event_id, name, status, available_ots, ots_price, qr_per_purchase')
+        serviceClient.from('event_tickets').select('id, event_id, name, status, available_ots, ots_price, available_community, community_price, qr_per_purchase')
           .eq('id', body.ticket_id).eq('event_id', body.event_id).maybeSingle(),
       ]);
       if (eventError || categoryError) return json({ error: 'Informasi Event atau kategori gagal dimuat.' }, 500);
+      const saleUnitPrice = category
+        ? isCommunitySale ? category.community_price : category.ots_price
+        : null;
       if (!event || event.status !== 'upcoming' || !category || category.status !== 'active'
-        || !category.available_ots || category.ots_price === null) {
-        return json({ error: 'Event atau kategori tiket tidak tersedia untuk penjualan OTS.' }, 404);
+        || (isCommunitySale ? !category.available_community : !category.available_ots) || saleUnitPrice === null) {
+        return json({ error: `Event atau kategori tiket tidak tersedia untuk penjualan ${saleLabel}.` }, 404);
       }
 
       const paymentMethod = body.ots_payment_method;
@@ -838,11 +852,11 @@ serve(async (request) => {
       let paymentMethodId: string | null = null;
       let paymentSnapshot: Record<string, string | null> | null = null;
       if (!paymentMethod || !['cash', 'qris', 'bank_transfer'].includes(paymentMethod)) {
-        return json({ error: 'Pilih metode pembayaran OTS.' }, 400);
+        return json({ error: `Pilih metode pembayaran ${saleLabel}.` }, 400);
       }
       if (paymentMethod !== 'cash') {
         if (!body.ots_payment_source || !['website', 'other'].includes(body.ots_payment_source)) {
-          return json({ error: 'Pilih tujuan pembayaran OTS.' }, 400);
+          return json({ error: `Pilih tujuan pembayaran untuk ${saleLabel}.` }, 400);
         }
         paymentSource = body.ots_payment_source;
         let destination: {
@@ -943,7 +957,7 @@ serve(async (request) => {
         const qrTokens = await Promise.all(qrTokenValues.map(async (token) => {
           return { hash: await sha256(token), ciphertext: await encryptSecret(token, encryptionKey) };
         }));
-        const result = await serviceClient.rpc('issue_ticket_ots_with_payment', {
+        const result = await serviceClient.rpc(isCommunitySale ? 'issue_ticket_community_with_payment' : 'issue_ticket_ots_with_payment', {
           p_order_number: orderNumber,
           p_event_id: body.event_id,
           p_ticket_id: body.ticket_id,
@@ -959,6 +973,7 @@ serve(async (request) => {
           p_ots_payment_source: paymentSource,
           p_ots_payment_method_id: paymentMethodId,
           p_ots_payment_snapshot: paymentSnapshot,
+          ...(isCommunitySale ? { p_email: communityEmail || null } : {}),
         });
         issuedData = result.data;
         issueError = result.error;
@@ -967,7 +982,7 @@ serve(async (request) => {
       if (issueError) return json({ error: issueError.message }, 400);
       const issued = Array.isArray(issuedData) ? issuedData[0] : issuedData as Record<string, unknown> | null;
       if (!issued?.issued_order_id || typeof issued.resolved_access_code_id !== 'string') {
-        return json({ error: 'Penjualan OTS tidak berhasil diterbitkan.' }, 500);
+        return json({ error: `Penjualan ${saleLabel} tidak berhasil diterbitkan.` }, 500);
       }
 
       const { data: codeRecord, error: codeError } = await serviceClient.from('ticket_access_codes')
@@ -986,15 +1001,105 @@ serve(async (request) => {
         sequence_no: ticket.sequence_no,
         qr_token: await decryptSecret(ticket.qr_token_ciphertext, encryptionKey),
       })));
-      const message = `Halo *${body.full_name.trim()}*, tiket OTS untuk *${event.title}* sudah berhasil dibuat.\n\nOrder *#${orderNumber}* · ${body.quantity} tiket ${category.name}\nKode Akses: *${accessCode}*\n\nBuka tiket dan QR: ${ticketPageUrl}\n\nMasuk menggunakan nomor WhatsApp yang terdaftar dan Kode Akses tersebut.`;
+      const ticketDescription = isCommunitySale ? 'Tiket Komunitas' : 'tiket OTS';
+      const message = `Halo *${body.full_name.trim()}*, ${ticketDescription} untuk *${event.title}* sudah berhasil dibuat.\n\nOrder *#${orderNumber}* · ${body.quantity} tiket ${category.name}\nKode Akses: *${accessCode}*\n\nBuka tiket dan QR: ${ticketPageUrl}\n\nMasuk menggunakan nomor WhatsApp yang terdaftar dan Kode Akses tersebut.`;
+      let emailStatus: 'sent' | 'failed' | 'skipped' = 'skipped';
+      let emailMessage = isCommunitySale
+        ? communityEmail ? 'Email belum terkirim.' : 'Email dilewati karena alamat email tidak diisi.'
+        : 'Email tidak digunakan untuk penjualan OTS.';
+
+      if (isCommunitySale) {
+        const recipientEmail = communityEmail || null;
+        const { data: emailLog, error: emailLogError } = await serviceClient.from('ticket_email_logs')
+          .insert({
+            order_id: issued.issued_order_id,
+            recipient_email: recipientEmail,
+            email_type: 'community_access',
+            status: recipientEmail ? 'pending' : 'skipped',
+            error_message: recipientEmail ? null : 'Email penerima Tiket Komunitas tidak diisi.',
+          })
+          .select('id')
+          .maybeSingle();
+
+        if (emailLogError || !emailLog) {
+          emailStatus = 'failed';
+          emailMessage = 'Tiket terbit, tetapi status email tidak dapat dicatat.';
+          console.error('community ticket email log could not be reserved');
+        } else if (recipientEmail) {
+          const resendApiKey = Deno.env.get('RESEND_API_KEY');
+          const emailContent = communityTicketAccessEmailHtml({
+            full_name: body.full_name.trim(),
+            whatsapp: normalizedPhone,
+            ticket_category: category.name,
+            quantity: body.quantity!,
+            order_number: orderNumber,
+            total_price: saleUnitPrice * body.quantity!,
+          }, event, accessCode, ticketPageUrl);
+          if (!resendApiKey) {
+            emailStatus = 'failed';
+            emailMessage = 'Tiket terbit, tetapi konfigurasi layanan email belum tersedia.';
+            const { error: logUpdateError } = await serviceClient.from('ticket_email_logs')
+              .update({ status: 'failed', error_message: 'Konfigurasi Resend belum tersedia.' }).eq('id', emailLog.id);
+            if (logUpdateError) console.error('community ticket email failure could not be saved');
+          } else {
+            try {
+              const resendResponse = await fetch('https://api.resend.com/emails', {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${resendApiKey}`,
+                  'Content-Type': 'application/json',
+                  'Idempotency-Key': `community-ticket-access/${String(issued.issued_order_id)}`,
+                  'User-Agent': 'standupindo-cilegon-ticketing/1.0',
+                },
+                body: JSON.stringify({
+                  from: 'Standupindo Cilegon <noreply@standupindocilegon.id>',
+                  to: [recipientEmail],
+                  subject: emailContent.subject,
+                  html: emailContent.html,
+                  text: emailContent.text,
+                }),
+                signal: AbortSignal.timeout(10000),
+              });
+              const resendResult = await resendResponse.clone().json().catch(() => null) as { id?: string } | null;
+              if (!resendResponse.ok) {
+                emailStatus = 'failed';
+                emailMessage = 'Tiket terbit, tetapi email gagal dikirim. Kirim akses lewat WhatsApp.';
+                const errorMessage = await resendErrorMessage(resendResponse, [resendApiKey, accessCode]);
+                const { error: logUpdateError } = await serviceClient.from('ticket_email_logs')
+                  .update({ status: 'failed', error_message: errorMessage }).eq('id', emailLog.id);
+                if (logUpdateError) console.error('community ticket email failure could not be saved');
+              } else {
+                emailStatus = 'sent';
+                emailMessage = 'Email tiket dan Kode Akses berhasil dikirim.';
+                const { error: sentLogError } = await serviceClient.from('ticket_email_logs')
+                  .update({
+                    status: 'sent',
+                    resend_message_id: typeof resendResult?.id === 'string' ? resendResult.id : null,
+                    error_message: null,
+                    sent_at: new Date().toISOString(),
+                  }).eq('id', emailLog.id);
+                if (sentLogError) console.error('community ticket email sent but its log could not be updated');
+              }
+            } catch {
+              emailStatus = 'failed';
+              emailMessage = 'Tiket terbit, tetapi koneksi email gagal. Kirim akses lewat WhatsApp.';
+              const { error: logUpdateError } = await serviceClient.from('ticket_email_logs')
+                .update({ status: 'failed', error_message: 'Koneksi ke layanan Resend gagal atau melewati batas waktu.' }).eq('id', emailLog.id);
+              if (logUpdateError) console.error('community ticket email failure could not be saved');
+            }
+          }
+        }
+      }
+
       return json({
         order_number: orderNumber,
+        sale_channel: isCommunitySale ? 'community' : 'ots',
         access_code: accessCode,
         whatsapp_url: whatsappUrl(normalizedPhone, message),
         whatsapp_message: message,
         ticket_count: body.quantity * (category.qr_per_purchase ?? 1),
-        unit_price: category.ots_price,
-        total_price: category.ots_price * body.quantity,
+        unit_price: saleUnitPrice,
+        total_price: saleUnitPrice * body.quantity,
         tickets,
         event: {
           title: event.title,
@@ -1007,6 +1112,8 @@ serve(async (request) => {
         },
         category: category.name,
         full_name: body.full_name.trim(),
+        email_status: emailStatus,
+        email_message: emailMessage,
         payment_status: 'pending',
       });
     }

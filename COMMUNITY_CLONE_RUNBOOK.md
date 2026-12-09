@@ -2,9 +2,15 @@
 
 Panduan ini untuk membuat website komunitas baru yang mandiri sepenuhnya dari Standupindo Cilegon. Contoh: Standupindo Serang, Standupindo Rangkasbitung, dan Standupindo Pandeglang.
 
-## Status audit 1 November 2026
+## Pembaruan dokumentasi 18 November 2026
 
-Audit ini bersifat dokumentasi dan tidak menjalankan SQL, tidak mengubah database, serta tidak mengubah kode aplikasi. Kesimpulan saat ini:
+Audit status migration di bawah tetap merupakan snapshot **1 November 2026**, bukan hasil audit ulang schema/ledger pada 18 November. Folder lokal sekarang berisi **130 file migration**; delapan file bertanggal 2–10 November ditambahkan setelah snapshot tersebut. Jumlah remote dan keadaan schema project sumber belum diverifikasi ulang. Karena itu, blocker baseline clone tetap berlaku sampai rekonsiliasi schema dan pengujian database kosong dilakukan.
+
+Perubahan source aplikasi sejak catatan 2 November dirangkum pada bagian “Perubahan aplikasi 2–18 November 2026”. Clone harus memakai source dan migration yang sama versinya; daftar migration lokal bukan baseline yang otomatis aman untuk dijalankan.
+
+## Status audit database 1 November 2026 (snapshot historis)
+
+Audit ini bersifat dokumentasi dan tidak menjalankan SQL, tidak mengubah database, serta tidak mengubah kode aplikasi. Kesimpulan pada saat snapshot:
 
 - **Aplikasi/frontend:** secara konsep dapat dijadikan template dengan fitur yang sama, tetapi masih memiliki fallback, SEO, API, Service Worker, dan Edge Function yang spesifik Cilegon.
 - **Database:** belum ada satu baseline clone netral yang terbukti berhasil dari database Supabase kosong.
@@ -28,11 +34,39 @@ Hasil pemeriksaan statis terhadap seluruh migration saat ini:
 | **MEDIUM** | Beberapa migration Storage melakukan `INSERT INTO storage.buckets` tanpa pola `ON CONFLICT`, dan ada bucket yang didefinisikan oleh jalur lama/baru. | Rerun manual dapat gagal atau menghasilkan konfigurasi bucket yang tidak konsisten. |
 | **MEDIUM** | `20261002120000`, `20261003050000`, dan `20261006110000` memakai `pg_cron`; push juga memakai `pg_net` dan Vault. | Migration atau scheduler dapat gagal jika extension, Vault, secret, atau function belum tersedia. |
 | **MEDIUM** | `20261010100000_update_community_logo.sql` mengisi path logo Cilegon; beberapa RPC/arsip/CCS juga memiliki teks atau aturan Cilegon. | Branding clone dapat kembali ke identitas sumber setelah migration dijalankan. |
-| **MEDIUM** | Project Cilegon menunjukkan 122 file lokal tetapi hanya 47 record migration remote; 75 file lokal tidak punya record remote. | Tidak ada kepastian bahwa urutan file lokal merepresentasikan schema production saat ini. |
+| **MEDIUM** | Snapshot 1 November menunjukkan 122 file lokal tetapi hanya 47 record migration remote; 75 file lokal tidak punya record remote. | Tidak ada kepastian bahwa urutan file lokal merepresentasikan schema production pada snapshot tersebut. Lihat pembaruan 18 November untuk jumlah file lokal terbaru. |
 
 **Kesimpulan audit:** migration saat ini **belum “benar dan siap clone”**. Fitur aplikasi dapat menjadi target clone, tetapi perlu paket migration canonical baru yang dibangun dari hasil rekonsiliasi schema production dan diuji dari database kosong. Jangan mengubah urutan timestamp atau menghapus migration production secara langsung; perbaikan harus dilakukan melalui baseline clone terpisah atau migration kompensasi yang terdokumentasi.
 
-## Perubahan aplikasi 2 November 2026
+## Rekomendasi: cara menandai migration untuk master clone
+
+Jangan menjadikan file di `supabase/migrations` saat ini sebagai daftar centang “jalankan/tidak” hanya berdasarkan nama atau urutan tanggal. Folder itu adalah histori perubahan source Cilegon, bukan paket setup clone yang sudah dibuktikan. Rekomendasi paling aman dan mudah dirawat:
+
+1. **Pertahankan 130 migration source apa adanya.** Jangan menghapus, memindahkan, mengganti nama, atau mengubah migration historis hanya agar clone terlihat rapi; migration tersebut mungkin tetap dibutuhkan untuk histori project sumber.
+2. **Buat master clone terpisah dari histori source.** Untuk commit aplikasi yang dipilih, susun satu baseline database netral yang mencakup semua schema, RPC, trigger, grant, RLS, Storage, dan dependency fitur yang masih dipakai aplikasi. Perubahan berikutnya untuk master clone ditambahkan sebagai migration baru dengan dependency yang jelas. Jangan menaruh dua jalur fondasi ke dalam paket clone.
+3. **Jadikan daftar per-file sebagai manifest audit, bukan perintah eksekusi.** Beri setiap file salah satu label:
+   - **JANGAN SALIN MENTAH** — seed/akun/data/config khusus Cilegon, perbaikan data baris tertentu, atau SQL yang berbahaya untuk komunitas baru.
+   - **DUPLIKAT / PILIH SATU** — isi identik atau jalur schema yang tumpang tindih; bandingkan hasil akhirnya, lalu representasikan sekali di baseline.
+   - **KANDIDAT FITUR** — perubahan schema atau fungsi yang dibutuhkan source saat ini; pertahankan perilakunya, tetapi masukkan ke baseline menurut dependency, bukan otomatis menjalankan file historis tersebut.
+   - **BELUM TERPASTIKAN** — punya prerequisite yang tidak ditemukan, bergantung pada perubahan manual/remote, atau memerlukan extension, secret, scheduler, atau policy yang belum direkonsiliasi.
+4. **Catat bukti dan versi.** Manifest harus menyebut commit aplikasi yang dicocokkan, file/objek yang masuk baseline, yang dikecualikan beserta alasannya, dependency, serta bukti validasi yang tersedia. Jika staging clone memang sudah pernah lulus, catat commit dan hasil uji yang cocok; jangan mengulang setup staging tanpa kebutuhan. Namun audit file saja tidak membuktikan bahwa baseline dapat diterapkan atau aman.
+5. **Jangan gunakan label “benar/siap clone” untuk kandidat statis.** Jika belum ada bukti baseline pada commit yang sama, status paket tetap **KANDIDAT — BELUM TERVERIFIKASI**. Ini mencegah daftar hasil audit disalahartikan sebagai urutan SQL untuk dijalankan.
+
+### Contoh klasifikasi awal dari audit statis
+
+| File/kelompok | Label awal | Tindakan yang disarankan |
+| --- | --- | --- |
+| `20260826072748_create_standup_indo_cilegon_schema.sql` dan `20260903035848_create_standup_indo_cilegon_schema.sql` | **OVERLAP / REBUILD — jangan salin mentah** | Keduanya fondasi yang tumpang tindih tetapi bukan file identik, dan membawa seed Cilegon. Ambil kebutuhan schema finalnya, lalu representasikan dalam baseline netral; jangan menjalankan kedua file atau menganggap salah satunya siap clone. |
+| `20260903040009_create_admin_auth_user.sql` | **JANGAN SALIN MENTAH** | Membuat akun/password Admin Cilegon. Buat akun komunitas baru melalui Auth dengan prosedur aman, bukan dari migration berisi credential. |
+| `20260912000000_restore_public_select_grants.sql` dan `20260912010000_add_komika_featured_order.sql` | **KANDIDAT FITUR — dependency salah urut** | `featured_order` harus tersedia sebelum grant kolom. Gabungkan/reorder representasinya dalam baseline clone; jangan memakai urutan file sekarang sebagai urutan apply. |
+| `20261004090000_isolate_pwa_push_subscriptions.sql` | **BELUM TERPASTIKAN / BLOCKER dependency** | File mengubah `push_subscriptions`, tetapi pembuat tabel belum ditemukan pada audit lokal. Telusuri definisi dan pemakai tabel sebelum memasukkan schema push ke baseline. |
+| `20261004100000_add_event_documentation_photos.sql` dan `20261004110000_ensure_event_documentation_schema.sql` | **DUPLIKAT** | Hash isi kedua file identik. Representasikan perubahan tersebut satu kali, setelah memastikan tidak ada prerequisite lain. |
+| Migration rekonsiliasi lineup dan penghapusan riwayat member tertentu | **JANGAN SALIN MENTAH** | Audit SQL `UPDATE`/`DELETE` yang menunjuk data/ID orang atau event tertentu. Pertahankan perubahan struktur yang relevan bila ada, tetapi jangan membawa perbaikan data produksi ke database komunitas baru. |
+| Migration fitur lain sampai commit aplikasi yang dipilih | **KANDIDAT FITUR atau BELUM TERPASTIKAN** | Cocokkan setiap objek yang dibuat/diubah dengan pemakaian source, dependency migration, RLS, Edge Function, dan konfigurasi layanan sebelum memasukkannya. Belum ada whitelist final dari audit statis ini. |
+
+Label di atas adalah hasil klasifikasi awal, bukan keputusan final untuk menjalankan file. Audit per-file tetap perlu mencakup seluruh migration; contoh di atas hanya file yang sudah memiliki bukti konkret dari pemeriksaan saat ini.
+
+## Perubahan aplikasi 2–18 November 2026
 
 Bagian ini mencatat perubahan yang harus ikut diverifikasi ketika aplikasi ini dijadikan sumber clone. Perubahan berikut bersifat additive dan tidak menghapus histori evaluasi atau data tiket lama.
 
@@ -67,6 +101,17 @@ Saat melakukan clone, pastikan tabel dan policy berikut tersedia dan tetap konsi
 - UI admin memakai stepper QR dengan default `1`; tiket lama tetap kompatibel melalui default tersebut.
 - Migration QR sudah diterapkan pada project Supabase sumber secara target-only dan dicatat sebagai `applied`. Untuk clone baru, migration tetap harus masuk dalam baseline canonical yang diuji dari database kosong; jangan menyalin ledger project sumber secara manual.
 
+### Perubahan 3–18 November
+
+- **Pengaturan konten publik:** Settings dapat mengelola copy publik dan cerita komunitas (judul, tagline, dan isi). Migration terkait mengisi default bermerek Cilegon; saat clone, tinjau dan ganti default tersebut dengan identitas komunitas baru.
+- **Partner:** profil partner dapat memiliki PIC internal berupa member Komika atau nama manual. Uji pemilihan, penyimpanan, dan tampilan data PIC; jangan menyalin data partner sumber.
+- **Ticketing:** selain QR per pembelian, source menambahkan perbaikan alokasi QR pembayaran, penolakan email tersamarkan untuk order, serta penerbitan Free Pass yang idempotent. Paket clone harus merekonsiliasi migration `20261103100000_fix_ticket_payment_qr_allocation.sql`, `20261103110000_reject_masked_ticket_order_emails.sql`, dan `20261103120000_idempotent_free_pass_issuance.sql` dengan RPC ticketing canonical.
+- **Ketersediaan tiket publik:** daftar kategori tetap berasal dari Admin Tiket. Untuk event mode gratis tanpa kategori, halaman publik menampilkan keterangan gratis; mode berbayar tanpa kategori menampilkan bahwa tiket belum tersedia/penjualan mungkin belum dibuka. Jika kategori tersedia, kategori tetap ditampilkan. Uji mode gratis/berbayar baik dengan maupun tanpa kategori aktif, termasuk kegagalan layanan availability.
+- **Home Open Mic:** terdapat ranking Open Mic di Home dan pengaturan `home_open_mic_ranking_enabled` (`20261110150000_add_home_open_mic_ranking_setting.sql`), beserta tampilan berbagi ranking. Uji pengaturan tampil/sembunyi, urutan/perhitungan ranking, dan berbagi.
+- **Recap dan laporan tiket:** flow Annual Recap publik/statistik serta laporan check-in tiket mengalami pembaruan. Uji pembacaan statistik publik dan laporan berdasarkan role, tanpa membuka data privat.
+- **Popup promosi publik:** popup Instagram lama telah digantikan oleh promosi event berbayar terdekat yang memiliki tiket online publik tersedia; jika tidak ada, popup mencoba Open Mic terdekat. Popup menunggu sekitar 4 detik, hanya untuk pengunjung anonim, tidak muncul pada halaman tiket/pendaftaran, dan hanya diklaim sekali per tab sesi. Uji seluruh kondisi tersebut pada browser bersih.
+- **Bio Komika:** input Admin Penuh dan Member dibatasi maksimal **500 karakter**, menampilkan penghitung, dan membatasi nilai yang dimuat/disimpan. Uji kedua jalur edit serta profil lama yang melebihi batas.
+
 ### Verifikasi minimum setelah clone
 
 - Buat satu Open Mic dengan pendaftar `confirmed`, tandai `attended`, lalu pastikan jumlah Open Mic season bertambah satu.
@@ -75,13 +120,16 @@ Saat melakukan clone, pastikan tabel dan policy berikut tersedia dan tetap konsi
 - Pastikan evaluator yang belum submit muncul pada modal ikon mata dan link WhatsApp menunjuk ke Open Mic yang benar.
 - Cari Open Mic dengan selector, pilih Open Mic terbaru, pilih `Semua Open Mic`, dan uji empty state.
 - Buat tiket dengan `qr_per_purchase` 1, 2, dan 10; pastikan kuota serta jumlah token QR sesuai.
+- Uji event mode GRATIS dan TIKET BERBAYAR dengan kategori tiket aktif maupun tanpa kategori; pastikan pesan status sesuai dan kategori Admin Tiket tetap muncul.
+- Uji Bio melalui Admin dan Member pada 500 karakter, serta pastikan input tidak menerima karakter ke-501.
+- Uji popup promosi dengan event berbayar yang memiliki tiket online, tanpa event tersebut (fallback Open Mic), pada pengguna login, dan pada rute pembelian.
 
 ### Temuan yang harus ditangani sebelum clone pertama
 
 | Area | Temuan audit | Rekomendasi |
 | --- | --- | --- |
 | Baseline database | Jalur `202608...` dan `202609030358...` sama-sama berisi fondasi schema; beberapa migration feature juga memiliki pasangan lama/baru. | Tetapkan satu baseline netral yang idempotent dan simpan daftar file yang benar-benar termasuk. Jangan menjalankan kedua jalur. |
-| Migration terbaru | Daftar kandidat lama belum mencakup seluruh fitur sampai migration `20261029130000_add_merch_banner_settings_and_bucket.sql`, termasuk voucher, OTS, Midtrans, notifikasi persisten, arsip Event, dan kontrol publikasi partner. | Buat ulang dependency map dari seluruh migration yang dipilih untuk commit aplikasi yang akan dipakai clone. |
+| Migration terbaru | Catatan kandidat lama berhenti pada `20261029130000_add_merch_banner_settings_and_bucket.sql`; source sekarang memiliki migration sampai `20261110150000_add_home_open_mic_ranking_setting.sql`, termasuk perubahan konten publik, About, PIC partner, QR, email order, Free Pass, dan ranking Home. | Buat ulang dependency map dari seluruh migration yang dipilih untuk commit aplikasi yang akan dipakai clone. |
 | SQL manual | Menjalankan SQL Editor tidak otomatis menyamakan `supabase_migrations.schema_migrations` dengan source migration. Riwayat yang tidak cocok dapat menyebabkan `db push` mengulang, melewati, atau menolak perubahan. | Inventarisasikan SQL yang pernah dijalankan, cocokkan schema/function/policy aktual, lalu gunakan satu mekanisme resmi untuk baseline baru. |
 | Seed dan Auth | Fondasi lama memasukkan data contoh Cilegon; ada migration lama yang membuat/mengubah akun Auth tertentu. | Buat seed demo terpisah dan opt-in. Buat Admin Penuh melalui Auth API/Dashboard, bukan password atau `INSERT` Auth dari migration. |
 | RLS dan Storage | Sebagian policy awal terlalu luas untuk semua `authenticated`; bucket media juga harus diuji terhadap member/evaluator biasa. | Uji anon, member, evaluator, admin operasional, Admin Event/Tiket, dan Admin Penuh pada setiap tabel serta `storage.objects`. |
@@ -97,7 +145,7 @@ Perintah berikut aman untuk audit karena hanya membaca daftar migration yang dik
 supabase migration list --linked
 ```
 
-Hasil pada 1 November 2026:
+Snapshot hasil pada 1 November 2026:
 
 ```text
 local migration files: 122
@@ -106,6 +154,8 @@ local files without matching remote record: 75
 ```
 
 Interpretasinya harus hati-hati. Angka tersebut menunjukkan **ledger migration tidak menjadi sumber kebenaran tunggal** untuk project lama. Sebelum membuat baseline clone, teknisi harus membandingkan ledger dengan schema aktual, function/RPC, trigger, policy, Storage, extension, dan scheduler. Jangan memperbaiki mismatch dengan mengisi tabel migration secara manual atau menghapus ledger.
+
+Pada pemeriksaan dokumentasi 18 November, terdapat 130 file migration lokal (delapan lebih banyak daripada snapshot 1 November). Angka remote 47 dan selisih 75 di atas tidak diperbarui atau dianggap berlaku untuk kondisi sekarang.
 
 Dump schema dari project sumber juga harus dilakukan dari environment yang memiliki Docker/Podman, karena Supabase CLI memerlukannya untuk menjalankan `pg_dump`. Dump tersebut hanya bahan rekonsiliasi; jangan dipakai mentah sebagai data clone dan jangan menyalin secret, Auth user, order, pendaftar, atau file Storage.
 
@@ -288,9 +338,11 @@ Perubahan hanya untuk identitas dan konfigurasi layanan. Jangan menghapus atau m
 
 Jangan menjalankan seluruh file dalam `supabase/migrations` secara membabi buta dan jangan langsung menjalankan `supabase db push` terhadap project baru berdasarkan urutan yang ada sekarang.
 
-Audit daftar berkas menemukan rangkaian schema awal yang berulang/duplikat, migration seed akun admin, dan banyak migration fitur sesudah baseline lama. Migration fitur terbaru sebelum proposal Annual Recap adalah `20261008120000_add_komika_card_photo.sql`. File `20261009100000_create_annual_recaps.sql` adalah proposal Annual Recap yang masih menunggu persetujuan; **jangan masukkan atau jalankan** sebagai bagian clone sebelum disetujui secara eksplisit. Jika migration proposal itu masih berada di folder dan belum tercatat di database baru, `supabase db push` dapat mencoba menerapkannya sebagai migration pending. Daftar kandidat di bawah menunjukkan source memuat fitur baru, tetapi **bukan** urutan yang aman untuk database kosong. Nama dan timestamp file saja tidak membuktikan urutan, dependensi, keamanan, atau keberhasilan pada project baru.
+Catatan dan daftar kandidat A/B/C pada subbagian ini merupakan **snapshot audit 1 November 2026**. Daftar tersebut berhenti sebelum sejumlah migration dan fitur source terbaru; jangan perlakukan sebagai inventaris lengkap atau urutan canonical terkini.
 
-Migration `20261029114944_add_partner_publication_controls.sql` disiapkan setelah audit tersebut. Dry-run terisolasi hanya menampilkan migration ini, tetapi belum membuktikan eksekusi SQL; migration **belum diterapkan** dan memerlukan persetujuan terpisah sebelum deployment.
+Status Annual Recap berubah sejak audit snapshot: Annual Recap sekarang digunakan oleh aplikasi dan termasuk feature parity yang harus dipertahankan. Migration `20261009100000_create_annual_recaps.sql` dan migration pendukungnya harus diperiksa sebagai bagian kebutuhan baseline clone; jangan lagi mengecualikannya hanya karena catatan proposal pada audit lama. Namun, status penerapan di project Supabase sumber belum diverifikasi ulang dan file tersebut tetap tidak boleh dijalankan sendirian tanpa dependency map serta uji staging kosong.
+
+Catatan audit 1 November menyatakan `20261029114944_add_partner_publication_controls.sql` belum diverifikasi penerapannya. Karena source sekarang menggunakan kontrol publikasi partner, periksa kondisi schema/ledger project sumber sebelum menetapkan migration canonical; jangan menganggap catatan status lama masih berlaku.
 
 Migration seed admin berikut tidak boleh dijalankan untuk produksi:
 
@@ -310,13 +362,13 @@ Panduan arsip `DUPLICATE_DEPLOY_GUIDE.md` pernah mencantumkan urutan yang hanya 
 6. Simpan urutan migration yang lolos, hasil pengujian, dan commit paketnya. Setelah itu barulah pengelola dapat mengikuti instruksi migration yang spesifik pada paket tersebut untuk project production.
 7. Deploy Edge Functions yang cocok dengan commit aplikasi dan set secret milik komunitas. Jangan mengaktifkan job push sebelum secrets dan endpoint project baru benar.
 
-**Status praktis pada pemeriksaan 1 November 2026:** dependency migration sudah ditelusuri sebagian dan urutan kandidat di bawah hanya membantu penanggung jawab teknis. Namun urutan itu **belum diuji/diaplikasikan pada database kosong**, belum mencakup seluruh migration terbaru, dan bukan perintah deploy siap pakai. Migration prasyarat `public.push_subscriptions` belum ditemukan, beberapa policy/seed Cilegon perlu dibersihkan, dan ada migration dokumentasi Event yang tumpang tindih. Tahan deployment publik sampai blocker tersebut dibereskan dan seluruh paket lolos uji.
+**Status praktis pada pemeriksaan 1 November 2026 (historis):** dependency migration sudah ditelusuri sebagian dan urutan kandidat di bawah hanya membantu penanggung jawab teknis. Namun urutan itu **belum diuji/diaplikasikan pada database kosong**, belum mencakup seluruh migration terbaru, dan bukan perintah deploy siap pakai. Migration prasyarat `public.push_subscriptions` belum ditemukan, beberapa policy/seed Cilegon perlu dibersihkan, dan ada migration dokumentasi Event yang tumpang tindih. Pemeriksaan dokumentasi 18 November belum menguji ulang database/ledger atau menyelesaikan blocker tersebut; tahan deployment publik sampai blocker diverifikasi dan seluruh paket lolos uji.
 
-Jangan pernah menganggap daftar A/B/C sebagai urutan resmi hanya karena sudah dikelompokkan. Penanggung jawab teknis harus menghasilkan satu paket/commit final dengan urutan yang benar-benar diuji, serta menyatakan migration mana yang termasuk dan tidak termasuk. Proposal Annual Recap tetap dikecualikan sampai pemilik proyek menyetujuinya.
+Jangan pernah menganggap daftar A/B/C sebagai urutan resmi hanya karena sudah dikelompokkan. Penanggung jawab teknis harus menghasilkan satu paket/commit final dengan urutan yang benar-benar diuji, serta menyatakan migration mana yang termasuk dan tidak termasuk. Paket harus mencakup dependency seluruh fitur source yang dipertahankan, termasuk Annual Recap.
 
-### Urutan kandidat hasil telaah dependensi
+### Urutan kandidat hasil telaah dependensi (snapshot 1 November 2026)
 
-Ini adalah daftar file yang tampak membentuk jalur fitur source saat ini, disusun ulang bila suatu migration memakai kolom yang ditambahkan migration sesudahnya. Daftar bukan instruksi untuk paste ke SQL Editor, dan belum membuktikan bahwa tiap file berhasil pada project Supabase kosong.
+Daftar berikut adalah bahan telaah pada snapshot audit 1 November, bukan inventaris source terkini. Daftar disusun ulang bila suatu migration memakai kolom yang ditambahkan migration sesudahnya, tetapi tidak mencakup migration yang ditambahkan setelah tanggal audit. Daftar bukan instruksi untuk paste ke SQL Editor, dan belum membuktikan bahwa tiap file berhasil pada project Supabase kosong.
 
 **A. Fondasi, Open Mic, profil, dan event**
 
@@ -509,7 +561,7 @@ Fitur di bawah sudah ada pada source saat runbook ini diperbarui. Jika fitur dip
 | Email dan akses tiket | `ticketing-admin` saat ini memakai `noreply@standupindocilegon.id` dan tautan `https://standupindocilegon.id/tiket` secara hardcode. Ganti keduanya dengan domain komunitas clone, verifikasi domain di Resend, dan set `RESEND_API_KEY` milik komunitas. Buat nilai rahasia unik untuk `TICKET_ACCESS_CODE_ENCRYPTION_KEY`, `TICKET_ACCESS_CODE_PEPPER`, dan `TICKET_ACCESS_RATE_LIMIT_PEPPER` sesuai kebutuhan `ticketing-admin`/`ticketing-public`; jangan gunakan ulang nilai Cilegon. |
 | Ketersediaan tiket | Uji kategori yang kuotanya benar-benar habis (tidak dapat dipesan dan tidak ditawarkan sebagai tiket tersedia) terpisah dari kategori yang kuotanya sedang tertahan order belum selesai (tetap terlihat tetapi pemesanan nonaktif). Pastikan pemeriksaan server pada `ticketing-public` tetap menjadi otoritas, bukan hanya status UI. |
 | Notifikasi Admin dan Member | Buat order tiket uji dan pastikan notifikasi Admin Tiket menampilkan nama pembeli, event, dan kategori/status yang tepat. Pastikan badge mengikuti menu tujuan untuk setiap role Admin dan Member, bukan hanya total lonceng. Uji perubahan status/realtime dan hak akses tiap role. |
-| Popup Instagram | Isi `instagram_url` pada Settings dengan URL HTTPS Instagram komunitas baru. Popup hanya untuk pengunjung yang belum login, menunggu sekitar 4 detik, dan tidak tampil di halaman tiket/pendaftaran. Batas saat ini maksimal 3 kali per 30 hari, minimal jeda 1 hari, jeda 7 hari setelah ditutup, dan 30 hari setelah follow. Status tersimpan di browser, bukan di akun; uji tampil/tutup/follow pada browser bersih. |
+| Popup promosi Event/Open Mic | Popup memprioritaskan event berbayar terdekat yang memiliki tiket online publik tersedia, lalu memakai Open Mic terdekat sebagai fallback. Popup hanya untuk pengunjung anonim, menunggu sekitar 4 detik, tidak tampil di rute tiket/pendaftaran, dan hanya sekali per tab sesi. Tidak lagi bergantung pada `instagram_url`; uji kandidat Event, fallback Open Mic, kondisi tidak ada kandidat, tab sesi baru, serta pengguna login. |
 
 ## Tahap 6 — Isi data dan branding
 
@@ -615,7 +667,7 @@ Perubahan `.env` frontend memerlukan build dan upload ulang `dist`.
 - [ ] Secrets ticket-access unik; sender email dan tautan tiket tidak lagi menunjuk ke Cilegon.
 - [ ] Login lintas perangkat diuji setelah migration aktif dan sebelum frontend dirilis.
 - [ ] Ketersediaan tiket, notifikasi pembeli, serta badge per-menu diuji untuk role terkait.
-- [ ] Popup Instagram memakai URL komunitas baru dan aturan tampilnya diuji.
+- [ ] Popup promosi Event/Open Mic dan aturan tampilnya diuji tanpa ketergantungan pada Instagram.
 - [ ] Branding statis dan dinamis sudah diperiksa.
 - [ ] `.env` hanya berisi URL/key publik dari project baru dan tidak di-commit.
 - [ ] `npm run typecheck`, `npm run lint`, dan `npm run build` lulus.

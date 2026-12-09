@@ -6,6 +6,7 @@ import { useSiteSettings } from '@/lib/useSiteSettings';
 import { supabase } from '@/lib/supabase';
 import { TicketWorkspaceHeader } from '@/pages/admin/TicketWorkspaceHeader';
 import { SearchableEventSelect } from '@/components/ui/SearchableEventSelect';
+import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 interface PaymentGroup {
   key: string;
@@ -24,11 +25,13 @@ interface CategoryReport {
   sold: number;
   onlineSold: number;
   otsSold: number;
+  communitySold: number;
   freePass: number;
   unsold: number | null;
   revenue: number;
   onlineRevenue: number;
   otsRevenue: number;
+  communityRevenue: number;
 }
 
 interface EventReport {
@@ -38,10 +41,12 @@ interface EventReport {
   sold: number;
   onlineSold: number;
   otsSold: number;
+  communitySold: number;
   freePass: number;
   revenue: number;
   onlineRevenue: number;
   otsRevenue: number;
+  communityRevenue: number;
   financials: FinancialSummary;
   transactions: TicketOrder[];
 }
@@ -91,8 +96,15 @@ function nearestReportEventId(events: EventItem[]) {
 }
 
 function revenueIsRecognized(order: TicketOrder) {
-  if (order.sale_channel === 'ots') return order.ots_payment_status === 'confirmed' || order.ots_payment_status == null;
+  if (order.sale_channel === 'ots' || order.sale_channel === 'community') return order.ots_payment_status === 'confirmed' || order.ots_payment_status == null;
   return order.status === 'Lunas' && order.order_type !== 'free_pass';
+}
+
+function saleChannelLabel(order: TicketOrder) {
+  if (order.sale_channel === 'community') return 'Tiket Komunitas';
+  if (order.sale_channel === 'ots') return 'OTS';
+  if (order.sale_channel === 'free_pass') return 'Free Pass';
+  return 'Online';
 }
 
 function finiteAmount(value: unknown): number | null {
@@ -194,9 +206,10 @@ function orderFeeAmounts(financials: OrderFinancials) {
 }
 
 function transactionPaymentStatus(order: TicketOrder) {
-  if (order.sale_channel === 'ots') {
-    if (order.ots_payment_status === 'confirmed') return 'OTS terkonfirmasi';
-    if (order.ots_payment_status == null) return 'OTS historis · detail tidak tercatat';
+  if (order.sale_channel === 'ots' || order.sale_channel === 'community') {
+    const channelLabel = order.sale_channel === 'community' ? 'Tiket Komunitas' : 'OTS';
+    if (order.ots_payment_status === 'confirmed') return `${channelLabel} terkonfirmasi`;
+    if (order.ots_payment_status == null) return `${channelLabel} historis · detail tidak tercatat`;
   }
   return order.status;
 }
@@ -267,6 +280,7 @@ function paymentDetails(order: TicketOrder) {
 }
 
 export function TicketSalesReportPage({ events, orders, onBack, onReload }: { events: EventItem[]; orders: TicketOrder[]; onBack: () => void; onReload: () => Promise<void> }) {
+  const { confirm } = useAppDialog();
   const { settings } = useSiteSettings();
   const [categories, setCategories] = useState<EventTicket[]>([]);
   const [eventFilter, setEventFilter] = useState(() => nearestReportEventId(events));
@@ -276,6 +290,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
   const [otsMethodFilter, setOtsMethodFilter] = useState('all');
   const [otsStatusFilter, setOtsStatusFilter] = useState('all');
   const [otsRecipientSearch, setOtsRecipientSearch] = useState('');
+  const [manualChannelFilter, setManualChannelFilter] = useState<'ots' | 'community'>('ots');
   const [otsFiltersOpen, setOtsFiltersOpen] = useState(false);
   const [detailsOrderId, setDetailsOrderId] = useState('');
   const [categorySections, setCategorySections] = useState<Record<string, boolean>>({});
@@ -339,8 +354,9 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
           || (!order.ticket_id && order.ticket_category.trim().toLocaleLowerCase('id-ID') === category.name.trim().toLocaleLowerCase('id-ID')));
         const recognizedOrders = categoryOrders.filter(revenueIsRecognized);
         const sold = categoryOrders.reduce((total, order) => total + order.quantity, 0);
-        const onlineOrders = categoryOrders.filter((order) => order.sale_channel !== 'ots');
+        const onlineOrders = categoryOrders.filter((order) => order.sale_channel === 'online');
         const otsOrders = categoryOrders.filter((order) => order.sale_channel === 'ots');
+        const communityOrders = categoryOrders.filter((order) => order.sale_channel === 'community');
         const freePass = categoryFreePasses.reduce((total, order) => total + order.quantity, 0);
         const quota = category.quota ?? null;
         return {
@@ -348,11 +364,13 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
           sold,
           onlineSold: onlineOrders.reduce((total, order) => total + order.quantity, 0),
           otsSold: otsOrders.reduce((total, order) => total + order.quantity, 0),
+          communitySold: communityOrders.reduce((total, order) => total + order.quantity, 0),
           freePass,
           unsold: quota == null ? null : Math.max(0, quota - sold - freePass),
           revenue: recognizedOrders.reduce((total, order) => total + order.total_price, 0),
-          onlineRevenue: onlineOrders.reduce((total, order) => total + order.total_price, 0),
-          otsRevenue: otsOrders.reduce((total, order) => total + order.total_price, 0),
+          onlineRevenue: recognizedOrders.filter((order) => order.sale_channel === 'online').reduce((total, order) => total + order.total_price, 0),
+          otsRevenue: recognizedOrders.filter((order) => order.sale_channel === 'ots').reduce((total, order) => total + order.total_price, 0),
+          communityRevenue: recognizedOrders.filter((order) => order.sale_channel === 'community').reduce((total, order) => total + order.total_price, 0),
         };
       });
       const unmatchedByCategory = new Map<string, TicketOrder[]>();
@@ -365,13 +383,15 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
         categoriesReport.push({
           category: { id: `legacy-${name}`, name: `${name} (kategori lama)`, price: null, quota: null },
           sold: categoryOrders.reduce((total, order) => total + order.quantity, 0),
-          onlineSold: categoryOrders.filter((order) => order.sale_channel !== 'ots').reduce((total, order) => total + order.quantity, 0),
+          onlineSold: categoryOrders.filter((order) => order.sale_channel === 'online').reduce((total, order) => total + order.quantity, 0),
           otsSold: categoryOrders.filter((order) => order.sale_channel === 'ots').reduce((total, order) => total + order.quantity, 0),
+          communitySold: categoryOrders.filter((order) => order.sale_channel === 'community').reduce((total, order) => total + order.quantity, 0),
           freePass: 0,
           unsold: null,
           revenue: recognizedOrders.reduce((total, order) => total + order.total_price, 0),
-          onlineRevenue: categoryOrders.filter((order) => order.sale_channel !== 'ots').reduce((total, order) => total + order.total_price, 0),
+          onlineRevenue: recognizedOrders.filter((order) => order.sale_channel === 'online').reduce((total, order) => total + order.total_price, 0),
           otsRevenue: recognizedOrders.filter((order) => order.sale_channel === 'ots').reduce((total, order) => total + order.total_price, 0),
+          communityRevenue: recognizedOrders.filter((order) => order.sale_channel === 'community').reduce((total, order) => total + order.total_price, 0),
         });
       });
       const unmatchedFreePasses = freePassOrders.filter((order) => !eventCategories.some((category) => category.id === order.ticket_id
@@ -382,15 +402,17 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
           sold: 0,
           onlineSold: 0,
           otsSold: 0,
+          communitySold: 0,
           freePass: unmatchedFreePasses.reduce((total, order) => total + order.quantity, 0),
           unsold: null,
           revenue: 0,
           onlineRevenue: 0,
           otsRevenue: 0,
+          communityRevenue: 0,
         });
       }
       const paymentMap = new Map<string, PaymentGroup>();
-      paidOrders.filter((order) => order.sale_channel !== 'ots').forEach((order) => {
+      paidOrders.filter((order) => order.sale_channel === 'online').forEach((order) => {
         const payment = paymentDetails(order);
         const group = paymentMap.get(payment.key) ?? {
           ...payment,
@@ -408,12 +430,14 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
         categories: categoriesReport,
         payments: [...paymentMap.values()].sort((first, second) => second.revenue - first.revenue),
         sold: paidOrders.reduce((total, order) => total + order.quantity, 0),
-        onlineSold: paidOrders.filter((order) => order.sale_channel !== 'ots').reduce((total, order) => total + order.quantity, 0),
+        onlineSold: paidOrders.filter((order) => order.sale_channel === 'online').reduce((total, order) => total + order.quantity, 0),
         otsSold: paidOrders.filter((order) => order.sale_channel === 'ots').reduce((total, order) => total + order.quantity, 0),
+        communitySold: paidOrders.filter((order) => order.sale_channel === 'community').reduce((total, order) => total + order.quantity, 0),
         freePass: freePassOrders.reduce((total, order) => total + order.quantity, 0),
         revenue: paidOrders.filter(revenueIsRecognized).reduce((total, order) => total + order.total_price, 0),
-        onlineRevenue: paidOrders.filter((order) => order.sale_channel !== 'ots').reduce((total, order) => total + order.total_price, 0),
+        onlineRevenue: paidOrders.filter((order) => order.sale_channel === 'online' && revenueIsRecognized(order)).reduce((total, order) => total + order.total_price, 0),
         otsRevenue: paidOrders.filter((order) => order.sale_channel === 'ots' && revenueIsRecognized(order)).reduce((total, order) => total + order.total_price, 0),
+        communityRevenue: paidOrders.filter((order) => order.sale_channel === 'community' && revenueIsRecognized(order)).reduce((total, order) => total + order.total_price, 0),
         financials: summarizeFinancials(recognizedOrders),
         transactions: recognizedOrders,
       };
@@ -437,8 +461,8 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
   const selectedTransactionNetTicketValue = selectedTransactionFinancials?.subtotal === null || selectedTransactionFinancials?.discount === null
     ? null
     : (selectedTransactionFinancials?.subtotal ?? 0) - (selectedTransactionFinancials?.discount ?? 0);
-  const filteredOtsOrders = orders.filter((order) => {
-    if (order.sale_channel !== 'ots' || (eventFilter !== 'all' && order.event_id !== eventFilter)) return false;
+  const filterManualOrders = (channel: 'ots' | 'community') => orders.filter((order) => {
+    if (order.sale_channel !== channel || (eventFilter !== 'all' && order.event_id !== eventFilter)) return false;
     const transactionDate = localDateKey(order.created_at);
     if (otsDateFrom && transactionDate < otsDateFrom) return false;
     if (otsDateTo && transactionDate > otsDateTo) return false;
@@ -455,6 +479,10 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
     ].join(' ').toLocaleLowerCase('id-ID').includes(query)) return false;
     return true;
   });
+  const filteredOtsOrders = filterManualOrders(manualChannelFilter);
+  const filteredCommunityOrders = filterManualOrders('community');
+  const filteredOtsSummaryOrders = filterManualOrders('ots');
+  const manualChannelLabel = manualChannelFilter === 'community' ? 'Tiket Komunitas' : 'OTS';
   const otsTotalValue = filteredOtsOrders.reduce((total, order) => total + order.total_price, 0);
   const otsConfirmedRevenue = filteredOtsOrders
     .filter((order) => order.ots_payment_status === 'confirmed')
@@ -504,7 +532,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
       .order('created_at', { ascending: true });
     setHistoryLoading(false);
     if (historyError) {
-      console.error('Riwayat pembayaran OTS gagal dimuat.', historyError);
+      console.error('Riwayat pembayaran tiket gagal dimuat.', historyError);
       setActionError(`Riwayat pembayaran gagal dimuat: ${historyError.message}`);
       return;
     }
@@ -512,7 +540,8 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
   }
 
   async function confirmOtsPayment(order: TicketOrder) {
-    if (!window.confirm(`Konfirmasi bahwa pembayaran ${otsPaymentMethodLabel(order)} untuk order ${order.order_number ?? order.id} sudah diterima dan diperiksa?`)) return;
+    const saleLabel = order.sale_channel === 'community' ? 'Tiket Komunitas' : 'OTS';
+    if (!await confirm(`Konfirmasi bahwa pembayaran ${saleLabel} (${otsPaymentMethodLabel(order)}) untuk order ${order.order_number ?? order.id} sudah diterima dan diperiksa?`, { title: 'Konfirmasi Pembayaran?', confirmLabel: 'Ya, Konfirmasi' })) return;
     setBusyOrderId(order.id);
     setActionError('');
     setActionNotice('');
@@ -531,14 +560,14 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
           message = invokeError.message;
         }
       }
-      setActionError(`Konfirmasi pembayaran OTS gagal: ${message}`);
+      setActionError(`Konfirmasi pembayaran ${saleLabel} gagal: ${message}`);
       return;
     }
     if (data?.payment_status !== 'confirmed') {
       setActionError('Server tidak mengembalikan status konfirmasi pembayaran yang valid.');
       return;
     }
-    setActionNotice(data.changed === false ? 'Pembayaran OTS ini sudah pernah dikonfirmasi.' : 'Pembayaran OTS berhasil dikonfirmasi.');
+    setActionNotice(data.changed === false ? `Pembayaran ${saleLabel} ini sudah pernah dikonfirmasi.` : `Pembayaran ${saleLabel} berhasil dikonfirmasi.`);
     await onReload();
     if (detailsOrderId === order.id) {
       setHistoryLoading(true);
@@ -548,7 +577,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
         .order('created_at', { ascending: true });
       setHistoryLoading(false);
       if (historyError) {
-        console.error('Riwayat pembayaran OTS gagal dimuat.', historyError);
+        console.error('Riwayat pembayaran tiket gagal dimuat.', historyError);
         setActionError(`Pembayaran terkonfirmasi, tetapi riwayat gagal dimuat: ${historyError.message}`);
       } else {
         setPaymentHistory((history as OtsPaymentHistory[]) ?? []);
@@ -580,7 +609,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
     <div className="space-y-5">
       <TicketWorkspaceHeader
         title="Laporan Tiket"
-        subtitle="Ringkasan kuota, penjualan Online/OTS, pendapatan, dan pembayaran per Event."
+        subtitle="Ringkasan kuota, penjualan Online/OTS/Tiket Komunitas, pendapatan, dan pembayaran per Event."
         onBack={onBack}
         action={<button type="button" onClick={printReport} disabled={loading || Boolean(error) || reports.length === 0} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-blue-800 shadow-sm transition hover:bg-blue-50 disabled:opacity-50" aria-label="Cetak laporan tiket" title="Cetak laporan tiket"><Printer className="h-4 w-4" /></button>}
       />
@@ -589,12 +618,13 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
       {loading ? <div className="h-24 skeleton rounded-2xl" /> : !error && <>
         <div className="flex flex-col gap-5">
         <section className="order-1 space-y-3 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
-          <div><h2 className="font-extrabold text-slate-950">Ringkasan Penjualan</h2><p className="mt-1 text-xs text-slate-500">Mengikuti event terpilih; nilai OTS mengikuti filter pada bagian OTS.</p></div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div><h2 className="font-extrabold text-slate-950">Ringkasan Penjualan</h2><p className="mt-1 text-xs text-slate-500">Mengikuti event terpilih; transaksi OTS dan Tiket Komunitas hanya dihitung setelah dikonfirmasi.</p></div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <div className="rounded-xl border border-slate-200 border-l-4 border-l-blue-800 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-blue-900">Total Tiket Terjual</p><p className="mt-1 text-xl font-black text-slate-950">{totalSold}</p></div>
             <div className="rounded-xl border border-slate-200 border-l-4 border-l-emerald-800 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Pendapatan Tercatat</p><p className="mt-1 break-words text-sm font-black text-slate-950">{formatPrice(totalRevenue)}</p></div>
             <div className="rounded-xl border border-slate-200 border-l-4 border-l-indigo-800 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-indigo-900">Online</p><p className="mt-1 text-xl font-black text-slate-950">{reports.reduce((total, report) => total + report.onlineSold, 0)} tiket</p><p className="mt-1 text-xs font-semibold text-indigo-900">{formatPrice(reports.reduce((total, report) => total + report.onlineRevenue, 0))}</p></div>
-            <div className="rounded-xl border border-slate-200 border-l-4 border-l-violet-800 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-violet-900">OTS Terkonfirmasi</p><p className="mt-1 text-xl font-black text-slate-950">{filteredOtsOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)} tiket</p><p className="mt-1 text-xs font-semibold text-violet-900">{formatPrice(otsConfirmedRevenue)}</p></div>
+            <div className="rounded-xl border border-slate-200 border-l-4 border-l-violet-800 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-violet-900">OTS Terkonfirmasi</p><p className="mt-1 text-xl font-black text-slate-950">{filteredOtsSummaryOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)} tiket</p><p className="mt-1 text-xs font-semibold text-violet-900">{formatPrice(filteredOtsSummaryOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((total, order) => total + order.total_price, 0))}</p></div>
+            <div className="rounded-xl border border-slate-200 border-l-4 border-l-emerald-800 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Komunitas Terkonfirmasi</p><p className="mt-1 text-xl font-black text-slate-950">{filteredCommunityOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)} tiket</p><p className="mt-1 text-xs font-semibold text-emerald-900">{formatPrice(filteredCommunityOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((total, order) => total + order.total_price, 0))}</p></div>
             <div className="rounded-xl border border-slate-200 border-l-4 border-l-amber-700 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-amber-900">Free Pass</p><p className="mt-1 text-xl font-black text-slate-950">{reports.reduce((total, report) => total + report.freePass, 0)}</p></div>
           </div>
         </section>
@@ -615,9 +645,16 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
             && <p className="text-xs text-slate-500">Sebagian rincian harga historis tidak tercatat; ditampilkan sebagai — dan tidak dihitung ulang.</p>}
         </section>
         <section className="order-6 space-y-4 rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
-          <div>
-            <h2 className="font-extrabold text-slate-950">Pembayaran OTS</h2>
-            <p className="mt-1 text-xs leading-5 text-slate-500">Filter tanggal, metode, dan status berlaku untuk daftar OTS ini. Metode atau penerima yang tidak tercatat ditampilkan sebagai —.</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="font-extrabold text-slate-950">Pembayaran {manualChannelLabel}</h2>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Transaksi dan konfirmasi pembayaran ditampilkan terpisah berdasarkan channel.</p>
+            </div>
+            <label className="text-[11px] font-semibold text-slate-600 sm:min-w-48">Channel Penjualan
+              <select value={manualChannelFilter} onChange={(event) => setManualChannelFilter(event.target.value as typeof manualChannelFilter)} className="input-field mt-1 bg-white">
+                <option value="ots">OTS</option><option value="community">Tiket Komunitas</option>
+              </select>
+            </label>
           </div>
           {actionError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700">{actionError}</p>}
           {actionNotice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800">{actionNotice}</p>}
@@ -671,7 +708,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
               {activeOtsFilterCount > 0 && <button type="button" onClick={() => { setOtsDateFrom(''); setOtsDateTo(''); setOtsMethodFilter('all'); setOtsStatusFilter('all'); }} className="col-span-2 justify-self-start text-xs font-bold text-blue-700 hover:text-blue-900 sm:col-span-4">Hapus semua filter</button>}
             </div>}
           </div>
-          <p className="text-xs font-semibold text-slate-600">Menampilkan {filteredOtsOrders.length} dari {orders.filter((order) => order.sale_channel === 'ots' && (eventFilter === 'all' || order.event_id === eventFilter)).length} transaksi OTS</p>
+          <p className="text-xs font-semibold text-slate-600">Menampilkan {filteredOtsOrders.length} dari {orders.filter((order) => order.sale_channel === manualChannelFilter && (eventFilter === 'all' || order.event_id === eventFilter)).length} transaksi {manualChannelLabel}</p>
           <div className="space-y-2 md:hidden">
             {filteredOtsOrders.map((order) => {
               const isExpanded = detailsOrderId === order.id;
@@ -697,7 +734,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
                 </div>}
               </article>;
             })}
-            {!filteredOtsOrders.length && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Tidak ada transaksi yang cocok. Coba ubah pencarian atau filter.</p>}
+            {!filteredOtsOrders.length && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Tidak ada transaksi {manualChannelLabel} yang cocok. Coba ubah pencarian atau filter.</p>}
           </div>
           <div className="hidden overflow-x-auto rounded-xl border border-slate-200 md:block">
             <table className="w-full min-w-[1120px] text-left text-xs">
@@ -743,7 +780,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
                     </td></tr>}
                   </Fragment>;
                 })}
-                {!filteredOtsOrders.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-xs text-slate-500">Tidak ada transaksi OTS untuk filter ini.</td></tr>}
+                {!filteredOtsOrders.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-xs text-slate-500">Tidak ada transaksi {manualChannelLabel} untuk filter ini.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -752,7 +789,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
           {reports.map((report) => <article key={report.event.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
               <div className="min-w-0"><h2 className="text-sm font-extrabold text-slate-950">{report.event.title}</h2><p className="mt-0.5 text-xs text-slate-500">{formatDate(report.event.date)}</p></div>
-              <div className="shrink-0 text-right"><p className="text-xs font-bold text-blue-800">{report.onlineSold} ONLINE · {report.otsSold} OTS · {report.freePass} FREE PASS</p><p className="mt-0.5 text-xs font-extrabold text-emerald-800">{formatPrice(report.revenue)}</p></div>
+              <div className="shrink-0 text-right"><p className="text-xs font-bold text-blue-800">{report.onlineSold} ONLINE · {report.otsSold} OTS · {report.communitySold} KOMUNITAS · {report.freePass} FREE PASS</p><p className="mt-0.5 text-xs font-extrabold text-emerald-800">{formatPrice(report.revenue)}</p></div>
             </header>
             <div className="flex flex-col gap-4 p-3 sm:p-4">
                 <section className="order-2">
@@ -775,9 +812,10 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
                           <Eye className="h-4 w-4" />
                         </button>
                       </div>
-                      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2 text-center">
+                      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-center sm:grid-cols-4">
                         <div><p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-900">Online</p><p className="mt-0.5 text-sm font-bold text-slate-950">{row.onlineSold}</p></div>
                         <div><p className="text-[10px] font-semibold uppercase tracking-wide text-violet-900">OTS</p><p className="mt-0.5 text-sm font-bold text-slate-950">{row.otsSold}</p></div>
+                        <div><p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-900">Komunitas</p><p className="mt-0.5 text-sm font-bold text-slate-950">{row.communitySold}</p></div>
                         <div><p className="text-[10px] font-semibold uppercase tracking-wide text-amber-900">Free Pass</p><p className="mt-0.5 text-sm font-bold text-slate-950">{row.freePass}</p></div>
                       </div>
                       <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-xs">
@@ -797,7 +835,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
                     <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200">
                       <table className="w-full min-w-[1320px] text-left text-xs">
                         <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-600 shadow-[0_1px_0_0_#e2e8f0]"><tr>
-                          <th className="whitespace-nowrap px-2.5 py-2.5">ID Pesanan</th><th className="px-2.5 py-2.5">Pembeli</th><th className="px-2.5 py-2.5">Event</th><th className="whitespace-nowrap px-2.5 py-2.5">Kategori / Jumlah</th><th className="whitespace-nowrap px-2.5 py-2.5 text-right">Subtotal</th><th className="px-2.5 py-2.5">Voucher / Diskon</th><th className="whitespace-nowrap px-2.5 py-2.5 text-right">Pajak</th><th className="px-2.5 py-2.5">Biaya Lainnya</th><th className="whitespace-nowrap px-2.5 py-2.5 text-right">Total Pembayaran</th><th className="px-2.5 py-2.5">Status</th><th className="px-2.5 py-2.5">Aksi</th>
+                          <th className="whitespace-nowrap px-2.5 py-2.5">ID Pesanan</th><th className="px-2.5 py-2.5">Channel</th><th className="px-2.5 py-2.5">Pembeli</th><th className="px-2.5 py-2.5">Event</th><th className="whitespace-nowrap px-2.5 py-2.5">Kategori / Jumlah</th><th className="whitespace-nowrap px-2.5 py-2.5 text-right">Subtotal</th><th className="px-2.5 py-2.5">Voucher / Diskon</th><th className="whitespace-nowrap px-2.5 py-2.5 text-right">Pajak</th><th className="px-2.5 py-2.5">Biaya Lainnya</th><th className="whitespace-nowrap px-2.5 py-2.5 text-right">Total Pembayaran</th><th className="px-2.5 py-2.5">Status</th><th className="px-2.5 py-2.5">Aksi</th>
                         </tr></thead>
                         <tbody className="divide-y divide-slate-200">{report.transactions.map((order) => {
                           const financials = orderFinancials(order);
@@ -805,6 +843,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
                           return <Fragment key={order.id}>
                             <tr className="align-middle odd:bg-white even:bg-slate-50/50">
                               <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] text-slate-600">{order.order_number ?? order.id}</td>
+                              <td className="whitespace-nowrap px-2.5 py-2 font-semibold text-slate-700">{saleChannelLabel(order)}</td>
                               <td className="max-w-40 truncate px-2.5 py-2 font-semibold text-slate-900" title={order.full_name}>{order.full_name}</td>
                               <td className="max-w-48 truncate px-2.5 py-2 text-slate-700" title={report.event.title}>{report.event.title}</td>
                               <td className="whitespace-nowrap px-2.5 py-2">{order.ticket_category} · {order.quantity} tiket</td>
@@ -856,6 +895,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
               <div className="mt-2 divide-y divide-slate-200 rounded-xl border border-slate-300 px-3">
                 <div className="flex items-center justify-between py-2.5 text-sm"><span className="text-slate-700">Online</span><span className="font-bold text-indigo-900">{selectedCategory.category.onlineSold} tiket</span></div>
                 <div className="flex items-center justify-between py-2.5 text-sm"><span className="text-slate-700">OTS</span><span className="font-bold text-violet-900">{selectedCategory.category.otsSold} tiket</span></div>
+                <div className="flex items-center justify-between py-2.5 text-sm"><span className="text-slate-700">Tiket Komunitas</span><span className="font-bold text-emerald-900">{selectedCategory.category.communitySold} tiket</span></div>
                 <div className="flex items-center justify-between py-2.5 text-sm"><span className="text-slate-700">Free Pass</span><span className="font-bold text-amber-900">{selectedCategory.category.freePass} tiket</span></div>
               </div>
             </section>
@@ -869,6 +909,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
               <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-500">Informasi pembeli</h3>
               <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-slate-300 bg-white p-3">
                 <div className="min-w-0"><p className="text-[10px] font-semibold text-slate-700">Status Pembayaran</p><p className="mt-0.5 inline-flex rounded-full bg-emerald-800 px-2 py-0.5 text-[11px] font-bold text-white">{transactionPaymentStatus(selectedTransaction.order)}</p></div>
+                <div className="min-w-0"><p className="text-[10px] font-semibold text-slate-700">Channel Penjualan</p><p className="mt-0.5 text-xs font-bold text-slate-950">{saleChannelLabel(selectedTransaction.order)}</p></div>
                 <div className="min-w-0"><p className="text-[10px] font-semibold text-slate-700">Kategori &amp; Jumlah</p><p className="mt-0.5 truncate text-xs font-bold text-slate-950" title={`${selectedTransaction.order.ticket_category} · ${selectedTransaction.order.quantity} Tiket`}>{selectedTransaction.order.ticket_category} · {selectedTransaction.order.quantity} Tiket</p></div>
                 <div className="col-span-2 min-w-0"><p className="text-[10px] font-semibold text-slate-700">WhatsApp</p><p className="mt-0.5 break-all text-xs font-semibold text-slate-950">{selectedTransaction.order.whatsapp || '—'}</p></div>
               </div>
@@ -901,7 +942,7 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
       </div>}
       <div className="print-sheet ticket-sales-report-print">
         <div className="print-brand"><img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt="" /><div><h1>LAPORAN PENJUALAN TIKET</h1><p>{eventFilter === 'all' ? 'Semua Event dalam scope Admin Tiket' : reports[0]?.event.title}</p><p>Dicetak: {new Date().toLocaleString('id-ID')}</p></div></div>
-        <table><thead><tr><th>Total Event</th><th>Total Online</th><th>OTS Terkonfirmasi</th><th>Total Free Pass</th><th>Pendapatan Tercatat</th></tr></thead><tbody><tr><td>{reports.length}</td><td>{reports.reduce((total, report) => total + report.onlineSold, 0)}</td><td>{filteredOtsOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)}</td><td>{reports.reduce((total, report) => total + report.freePass, 0)}</td><td>{formatPrice(totalRevenue)}</td></tr></tbody></table>
+        <table><thead><tr><th>Total Event</th><th>Total Online</th><th>OTS Terkonfirmasi</th><th>Tiket Komunitas Terkonfirmasi</th><th>Total Free Pass</th><th>Pendapatan Tercatat</th></tr></thead><tbody><tr><td>{reports.length}</td><td>{reports.reduce((total, report) => total + report.onlineSold, 0)}</td><td>{filteredOtsSummaryOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)}</td><td>{filteredCommunityOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)}</td><td>{reports.reduce((total, report) => total + report.freePass, 0)}</td><td>{formatPrice(totalRevenue)}</td></tr></tbody></table>
         <h2>Rekap Pendapatan dan Rincian Harga</h2>
         <p className="ticket-report-print-note">Rekap memakai transaksi yang diakui sistem dan snapshot harga saat order dibuat. Nilai tiket setelah diskon belum dikurangi pajak/biaya layanan. Pendapatan bersih penyelenggara tidak ditetapkan tanpa klasifikasi akuntansi yang valid.</p>
         <table className="ticket-report-print-financials">
@@ -920,20 +961,20 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
         {reports.map((report) => <section key={report.event.id} className="ticket-report-print-event">
           <h2>{report.event.title}</h2><p>{formatDate(report.event.date)} · {report.event.venue}</p>
           <h3>Penjualan dan Free Pass per Kategori</h3>
-          <table><thead><tr><th>Kategori</th><th>Harga Publik</th><th>Kuota</th><th>Online</th><th>OTS</th><th>Free Pass</th><th>Sisa</th><th>Pendapatan</th></tr></thead><tbody>{report.categories.map((row) => <tr key={row.category.id}><td>{row.category.name}</td><td>{row.category.price === null ? '—' : formatPrice(row.category.price)}</td><td>{row.category.quota == null ? 'Tanpa batas' : row.category.quota}</td><td>{row.onlineSold}</td><td>{row.otsSold}</td><td>{row.freePass}</td><td>{row.unsold == null ? '—' : row.unsold}</td><td>{formatPrice(row.revenue)}</td></tr>)}</tbody></table>
+          <table><thead><tr><th>Kategori</th><th>Harga Publik</th><th>Kuota</th><th>Online</th><th>OTS</th><th>Tiket Komunitas</th><th>Free Pass</th><th>Sisa</th><th>Pendapatan</th></tr></thead><tbody>{report.categories.map((row) => <tr key={row.category.id}><td>{row.category.name}</td><td>{row.category.price === null ? '—' : formatPrice(row.category.price)}</td><td>{row.category.quota == null ? 'Tanpa batas' : row.category.quota}</td><td>{row.onlineSold}</td><td>{row.otsSold}</td><td>{row.communitySold}</td><td>{row.freePass}</td><td>{row.unsold == null ? '—' : row.unsold}</td><td>{formatPrice(row.revenue)}</td></tr>)}</tbody></table>
           <h3>Pendapatan per Rekening / Metode</h3>
           {report.payments.length ? <table><thead><tr><th>Bank / Metode</th><th>Nomor Rekening</th><th>Penerima</th><th>Penerima QRIS</th><th>Order</th><th>Tiket</th><th>Pendapatan</th></tr></thead><tbody>{report.payments.map((payment) => <tr key={payment.key}><td>{payment.bank} · {payment.method}</td><td>{payment.account}</td><td>{payment.recipient}</td><td>{payment.qrisRecipient || '—'}</td><td>{payment.orders}</td><td>{payment.quantity}</td><td>{formatPrice(payment.revenue)}</td></tr>)}</tbody></table> : <p>Belum ada pembayaran lunas.</p>}
           <h3>Rincian Transaksi Lunas</h3>
-          {report.transactions.length ? <table><thead><tr><th>ID Pesanan</th><th>Nama Pembeli</th><th>Event</th><th>Kategori / Jumlah</th><th>Harga Tiket</th><th>Kode Voucher</th><th>Diskon Voucher</th><th>Nilai Tiket Setelah Diskon</th><th>Pajak</th><th>Biaya Lainnya</th><th>Total Pembayaran</th><th>Status</th></tr></thead><tbody>{report.transactions.map((order) => {
+          {report.transactions.length ? <table><thead><tr><th>ID Pesanan</th><th>Channel</th><th>Nama Pembeli</th><th>Event</th><th>Kategori / Jumlah</th><th>Harga Tiket</th><th>Kode Voucher</th><th>Diskon Voucher</th><th>Nilai Tiket Setelah Diskon</th><th>Pajak</th><th>Biaya Lainnya</th><th>Total Pembayaran</th><th>Status</th></tr></thead><tbody>{report.transactions.map((order) => {
             const financials = orderFinancials(order);
             const fees = orderFeeAmounts(financials);
             const ticketValueAfterDiscount = financials.subtotal === null || financials.discount === null ? null : financials.subtotal - financials.discount;
-            return <tr key={order.id}><td>{order.order_number ?? order.id}</td><td>{order.full_name}</td><td>{report.event.title}</td><td>{order.ticket_category} · {order.quantity}</td><td>{financials.subtotal === null ? '—' : formatPrice(financials.subtotal)}</td><td>{financials.voucherCode ?? '—'}</td><td>{financials.discount === null ? '—' : financials.discount > 0 ? `− ${formatPrice(financials.discount)}` : formatPrice(0)}</td><td>{ticketValueAfterDiscount === null ? '—' : formatPrice(ticketValueAfterDiscount)}</td><td>{fees.tax === null ? '—' : formatPrice(fees.tax)}</td><td>{fees.otherFees.map((fee) => `${fee.label}: ${formatPrice(fee.amount)}`).join(' · ') || formatPrice(0)}</td><td>{formatPrice(order.total_price)}</td><td>{transactionPaymentStatus(order)}</td></tr>;
+            return <tr key={order.id}><td>{order.order_number ?? order.id}</td><td>{saleChannelLabel(order)}</td><td>{order.full_name}</td><td>{report.event.title}</td><td>{order.ticket_category} · {order.quantity}</td><td>{financials.subtotal === null ? '—' : formatPrice(financials.subtotal)}</td><td>{financials.voucherCode ?? '—'}</td><td>{financials.discount === null ? '—' : financials.discount > 0 ? `− ${formatPrice(financials.discount)}` : formatPrice(0)}</td><td>{ticketValueAfterDiscount === null ? '—' : formatPrice(ticketValueAfterDiscount)}</td><td>{fees.tax === null ? '—' : formatPrice(fees.tax)}</td><td>{fees.otherFees.map((fee) => `${fee.label}: ${formatPrice(fee.amount)}`).join(' · ') || formatPrice(0)}</td><td>{formatPrice(order.total_price)}</td><td>{transactionPaymentStatus(order)}</td></tr>;
           })}</tbody></table> : <p>Belum ada transaksi yang dihitung sebagai pendapatan.</p>}
-          <h3>Rincian Pembayaran OTS</h3>
+          <h3>Rincian Pembayaran {manualChannelLabel}</h3>
           {filteredOtsOrders.filter((order) => order.event_id === report.event.id).length
             ? <table><thead><tr><th>Tanggal / Order</th><th>Pembeli / WhatsApp</th><th>Metode / Penerima</th><th>Tiket</th><th>Nilai</th><th>Status Pembayaran</th></tr></thead><tbody>{filteredOtsOrders.filter((order) => order.event_id === report.event.id).map((order) => <tr key={order.id}><td>{new Date(order.created_at).toLocaleString('id-ID')} · {order.order_number ?? order.id}</td><td>{order.full_name} · {order.whatsapp}</td><td>{otsPaymentMethodLabel(order)} · {otsRecipientLabel(order)}</td><td>{order.quantity}</td><td>{formatPrice(order.total_price)}</td><td>{order.ots_payment_status === 'confirmed' ? 'Terkonfirmasi' : order.ots_payment_status === 'pending' ? 'Menunggu Konfirmasi' : 'Historis · Tidak Tercatat'}</td></tr>)}</tbody></table>
-            : <p>Tidak ada transaksi OTS untuk filter ini.</p>}
+            : <p>Tidak ada transaksi {manualChannelLabel} untuk filter ini.</p>}
           <p className="ticket-report-print-total">Total Event: {report.sold} tiket terjual · {report.freePass} Free Pass · Pendapatan {formatPrice(report.revenue)}</p>
         </section>)}
       </div>

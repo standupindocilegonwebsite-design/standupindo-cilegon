@@ -4,6 +4,7 @@ import type { MemberStageExperience, MemberStageRole } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { MemberModal } from '@/components/member/MemberModal';
 import { formatDate, safeExternalUrl } from '@/lib/format';
+import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 const ROLE_OPTIONS: MemberStageRole[] = [
   'Special Show',
@@ -31,6 +32,7 @@ const EMPTY_FORM = {
 };
 
 export function MemberStageExperienceModal({ komikaId, onClose }: { komikaId: string; onClose: () => void }) {
+  const { confirm } = useAppDialog();
   const [rows, setRows] = useState<MemberStageExperience[]>([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
@@ -140,7 +142,7 @@ export function MemberStageExperienceModal({ komikaId, onClose }: { komikaId: st
   }
 
   async function deleteRow(row: MemberStageExperience) {
-    if (!window.confirm(`Hapus pengalaman "${row.event_name}"?`)) return;
+    if (!await confirm(`Hapus pengalaman "${row.event_name}"?`, { title: 'Hapus Pengalaman?', destructive: true, confirmLabel: 'Ya, Hapus' })) return;
     setError('');
     const { error: deleteError } = await supabase.from('member_stage_experiences')
       .delete().eq('id', row.id).eq('komika_id', komikaId);

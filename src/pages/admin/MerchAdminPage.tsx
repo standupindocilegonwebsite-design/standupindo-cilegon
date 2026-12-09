@@ -81,7 +81,7 @@ export function MerchAdminPage({ settings, onSaved }: { settings: SiteSettings; 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [notice, setNotice] = useState<{ message: string; variant: StatusBannerVariant } | null>(null);
+  const [notice, setNotice] = useState<{ message: string; variant: StatusBannerVariant; floating?: boolean } | null>(null);
   const stagedImageUrls = useRef(new Set<string>());
 
   useEffect(() => {
@@ -117,7 +117,7 @@ export function MerchAdminPage({ settings, onSaved }: { settings: SiteSettings; 
     setIsFormOpen(false);
     setPreviewOpen(false);
     setNotice(cleanupFailures.length
-      ? { message: 'Perubahan dibatalkan, tetapi foto sementara gagal dibersihkan.', variant: 'warning' }
+      ? { message: 'Perubahan dibatalkan, tetapi foto sementara gagal dibersihkan.', variant: 'warning', floating: true }
       : null);
   }
 
@@ -129,7 +129,7 @@ export function MerchAdminPage({ settings, onSaved }: { settings: SiteSettings; 
 
     if (previousImageUrl && previousImageUrl !== savedImageUrl && previousImageUrl !== imageUrl) {
       void removeMerchImageIfUnused(previousImageUrl).then((failure) => {
-        if (failure) setNotice({ message: 'Gambar pengganti baru dipilih, tetapi foto sementara sebelumnya gagal dibersihkan.', variant: 'warning' });
+        if (failure) setNotice({ message: 'Gambar pengganti baru dipilih, tetapi foto sementara sebelumnya gagal dibersihkan.', variant: 'warning', floating: true });
         else stagedImageUrls.current.delete(previousImageUrl);
       });
     }
@@ -171,6 +171,7 @@ export function MerchAdminPage({ settings, onSaved }: { settings: SiteSettings; 
           ? 'Perubahan Merch gagal disimpan. Foto lama tetap digunakan, tetapi foto sementara gagal dibersihkan.'
           : 'Perubahan Merch gagal disimpan. Konfigurasi dan foto lama tetap dipertahankan.',
         variant: 'error',
+        floating: true,
       });
       return;
     }
@@ -185,7 +186,7 @@ export function MerchAdminPage({ settings, onSaved }: { settings: SiteSettings; 
     } catch (refreshError) {
       console.error('Konfigurasi Merch tersimpan, tetapi pengaturan website gagal diperbarui.', refreshError);
       setIsFormOpen(false);
-      setNotice({ message: 'Konfigurasi Merch tersimpan, tetapi tampilan website gagal diperbarui. Muat ulang halaman untuk memastikan hasilnya.', variant: 'warning' });
+      setNotice({ message: 'Konfigurasi Merch tersimpan, tetapi tampilan website gagal diperbarui. Muat ulang halaman untuk memastikan hasilnya.', variant: 'warning', floating: true });
       return;
     }
     setIsFormOpen(false);
@@ -195,6 +196,7 @@ export function MerchAdminPage({ settings, onSaved }: { settings: SiteSettings; 
         ? 'Konfigurasi Merch berhasil disimpan, tetapi sebagian file gambar lama atau sementara gagal dibersihkan.'
         : 'Konfigurasi Merch berhasil disimpan.',
       variant: oldImageCleanupFailure || cleanupFailures.length ? 'warning' : 'success',
+      floating: true,
     });
   }
 
@@ -207,7 +209,7 @@ export function MerchAdminPage({ settings, onSaved }: { settings: SiteSettings; 
         title="Merch Standupindo Cilegon"
         subtitle="Kelola satu banner promosi dan tautan toko marketplace Standupindo Cilegon."
       />
-      {notice && !isFormOpen && <StatusBanner message={notice.message} variant={notice.variant} onDismiss={() => setNotice(null)} />}
+      {notice?.floating && <StatusBanner message={notice.message} variant={notice.variant} onDismiss={() => setNotice(null)} floating />}
 
       {hasMerchConfiguration(settings) && !isFormOpen && (
         <section className="max-w-3xl overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm">
@@ -260,7 +262,7 @@ export function MerchAdminPage({ settings, onSaved }: { settings: SiteSettings; 
         size="lg"
       >
         <form onSubmit={(event) => void saveChanges(event)} className="space-y-4">
-        {notice && <StatusBanner message={notice.message} variant={notice.variant} onDismiss={() => setNotice(null)} />}
+        {notice && !notice.floating && <StatusBanner message={notice.message} variant={notice.variant} onDismiss={() => setNotice(null)} />}
         <div>
           <div>
             <p className="text-sm leading-5 text-slate-600">Satu konfigurasi untuk banner promosi dan tautan toko Standupindo Cilegon.</p>

@@ -4,6 +4,7 @@ import { useRouter, matchRoute } from '@/lib/router';
 import { useSiteSettings } from '@/lib/useSiteSettings';
 import { AuthProvider } from '@/lib/auth';
 import { NotificationProvider } from '@/lib/notification-context.tsx';
+import { AppDialogProvider } from '@/components/ui/AppDialogProvider';
 import { useAuth } from '@/lib/auth-context';
 import { AppShell } from '@/components/AppShell';
 import { HomePage } from '@/pages/public/HomePage';
@@ -318,12 +319,12 @@ function RoutedApp() {
   );
 
   return <AppShell router={router} settings={settings}>
-    <Suspense fallback={<RouteLoading />}><div key={router.path} className={router.path === '/tiket' ? '' : returningToList ? 'route-return' : 'route-transition'}>{content}</div></Suspense>
+    <Suspense fallback={<RouteLoading />}><div key={router.path} className={router.path === '/tiket' ? '' : returningToList ? 'route-return' : router.path === '/komika' ? 'route-komika-enter' : 'route-transition'}>{content}</div></Suspense>
   </AppShell>;
 }
 
 function App() {
-  return <AuthProvider><NotificationProvider><RoutedApp /></NotificationProvider></AuthProvider>;
+  return <AuthProvider><NotificationProvider><AppDialogProvider><RoutedApp /></AppDialogProvider></NotificationProvider></AuthProvider>;
 }
 
 export default App;

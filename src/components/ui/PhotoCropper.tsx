@@ -5,6 +5,7 @@ import 'react-easy-crop/react-easy-crop.css';
 import { Check, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getImageFileExtension, processImageForUpload, type ImageProcessingProfile } from '@/lib/image-processing';
+import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 type CropArea = { x: number; y: number; width: number; height: number };
 
@@ -68,6 +69,7 @@ async function uploadPhoto(folder: string, file: Blob, type: string, bucket: str
 }
 
 export function PhotoCropper({ src, originalFile, folder, bucket = 'standupindo-media', processingProfile, cropAspect, cropToFrame = false, adjustLogo = false, onSave, onCancel }: { src: string; originalFile: File; folder: string; bucket?: string; processingProfile: ImageProcessingProfile; cropAspect?: number; cropToFrame?: boolean; adjustLogo?: boolean; onSave: (url: string, cardUrl?: string) => void | Promise<void>; onCancel: () => void }) {
+  const { showAlert } = useAppDialog();
   const [saving, setSaving] = useState(false);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -125,7 +127,7 @@ export function PhotoCropper({ src, originalFile, folder, bucket = 'standupindo-
     } catch (error) {
       console.error('Failed to save profile image', error);
       const detail = error instanceof Error ? ` ${error.message}` : '';
-      window.alert(`Gagal menyimpan foto.${detail}`);
+      await showAlert(`Gagal menyimpan foto.${detail}`, { title: 'Foto Gagal Disimpan', variant: 'error' });
     } finally {
       setSaving(false);
     }

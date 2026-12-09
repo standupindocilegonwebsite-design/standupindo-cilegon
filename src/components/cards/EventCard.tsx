@@ -8,6 +8,7 @@ import { LocationLink } from '@/components/ui/LocationLink';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
 import { NoSmokeAreaNotice } from '@/components/ui/NoSmokeAreaNotice';
 import { EventPosterFallback } from '@/components/cards/EventPosterFallback';
+import { OverflowMarqueeText } from '@/components/ui/OverflowMarqueeText';
 
 export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'maps_url' | 'description' | 'status' | 'ticket_sales_mode'>; router: Router; price?: number | null }) {
   const [lightbox, setLightbox] = useState(false);
@@ -57,7 +58,9 @@ export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id
           {!isCompleted && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-3 pb-3 pt-20 sm:px-4 sm:pb-4 sm:pt-24">
               <p className="mb-2 w-fit rounded-sm bg-blue-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white sm:text-xs">Event</p>
-              <h3 className="mb-2 line-clamp-2 break-words text-left text-base font-extrabold leading-5 text-white sm:text-lg sm:leading-6">{event.title}</h3>
+              <h3 className="mb-2 text-left text-base font-extrabold leading-5 text-white sm:text-lg sm:leading-6">
+                <OverflowMarqueeText text={event.title} className="break-words" />
+              </h3>
               <div className="space-y-1.5 text-left text-xs font-semibold leading-4 text-white sm:text-sm">
                 <div className="flex w-fit max-w-full min-w-0 items-center gap-2 rounded-md border border-white/20 bg-slate-950/55 px-2 py-1 backdrop-blur-sm">
                   <Calendar className="h-4 w-4 shrink-0 text-sky-200" />
@@ -78,7 +81,9 @@ export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id
               <p className="w-fit rounded-sm bg-blue-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white sm:text-xs">Event</p>
               <StatusBadge status={currentStatus} label="Event Selesai" />
             </div>
-            <h3 className="line-clamp-2 break-words text-base font-extrabold tracking-[-0.02em] text-slate-900 sm:text-lg">{event.title}</h3>
+            <h3 className="text-base font-extrabold tracking-[-0.02em] text-slate-900 sm:text-lg">
+              <OverflowMarqueeText text={event.title} className="break-words" />
+            </h3>
           </>}
 
           {isCompleted && <div className="mt-2 space-y-1.5 text-sm text-slate-600">
@@ -95,7 +100,7 @@ export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id
                   <span className="text-sm font-extrabold leading-none text-slate-950">{formatPrice(displayPrice)}</span>
                 </div>
               )}
-              {displayPrice === null && event.ticket_sales_mode === 'paid' && <div className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5"><Ticket className="h-4 w-4 shrink-0 text-amber-800" /><span className="text-xs font-bold leading-none text-amber-900">Cek informasi ketersediaan tiket</span></div>}
+              {displayPrice === null && event.ticket_sales_mode === 'paid' && <div className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5"><Ticket className="h-4 w-4 shrink-0 text-amber-800" /><span className="text-xs font-bold leading-none text-amber-900">PENJUALAN TIKET BELUM DIBUKA</span></div>}
               <NoSmokeAreaNotice />
             </div>
           ) : (

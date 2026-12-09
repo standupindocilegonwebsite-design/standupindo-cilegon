@@ -11,6 +11,7 @@ import { ImageUpload } from '@/components/ui/ImageUpload';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
 import { MemberModal } from '@/components/member/MemberModal';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 type FormState = { title: string; organizer_name: string; event_date: string; event_time: string; venue: string; city: string; notes: string; proof_url: string };
 type PageMode = 'overview' | 'choices' | 'mc-kind' | 'internal-mics' | 'performance-form' | 'mc-external-form';
@@ -50,6 +51,7 @@ function SubmissionCard({ item, deleting, onDelete, showType = false }: { item: 
 }
 
 export function MemberOpenMicHistoryPage({ router }: { router: Router }) {
+  const { confirm } = useAppDialog();
   const { user } = useAuth();
   const [komikaId, setKomikaId] = useState<string | null>(null);
   const [submissions, setSubmissions] = useState<MemberOpenMicHistorySubmission[]>([]);
@@ -212,7 +214,7 @@ export function MemberOpenMicHistoryPage({ router }: { router: Router }) {
   }
 
   async function deleteRejectedSubmission(item: MemberOpenMicHistorySubmission) {
-    if (item.status !== 'rejected' || !window.confirm(`Hapus pengajuan "${item.title}"?`)) return;
+    if (item.status !== 'rejected' || !await confirm(`Hapus pengajuan "${item.title}"?`, { title: 'Hapus Pengajuan?', destructive: true, confirmLabel: 'Ya, Hapus' })) return;
     setDeletingId(item.id);
     setError('');
     setOperationNotice(null);
@@ -231,7 +233,7 @@ export function MemberOpenMicHistoryPage({ router }: { router: Router }) {
       <PageHeader router={router} title="Riwayat Open Mic" subtitle="Catat pengalaman tampil Open Mic dan pengalaman menjadi MC." />
       <div className="container-app py-6 sm:py-8">
         {error && <div role="alert" className="mb-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
-        {operationNotice && <StatusBanner message={operationNotice.message} variant={operationNotice.type} onDismiss={() => setOperationNotice(null)} className="mb-4" />}
+        {operationNotice && <StatusBanner message={operationNotice.message} variant={operationNotice.type} onDismiss={() => setOperationNotice(null)} floating />}
         <div className="mx-auto max-w-2xl space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div><h2 className="text-lg font-extrabold text-slate-900">Aktivitas Open Mic</h2><p className="mt-0.5 text-xs text-slate-500">Riwayat tampil dan pengalaman MC tercatat terpisah.</p></div>

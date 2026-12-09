@@ -24,6 +24,66 @@ Siapkan identitas
 
 > **Peringatan penting:** pada status repository saat ini belum ada satu paket migration canonical yang terbukti berhasil dari database Supabase kosong. Jangan menjalankan semua file di folder `supabase/migrations`, jangan copy-paste SQL secara acak, dan jangan menyatakan website siap produksi sebelum teknisi menyelesaikan validasi migration.
 
+> **Pembaruan source 18 November 2026:** source lokal berisi 130 file migration, delapan lebih banyak daripada hitungan audit 1 November. Ini hanya hitungan file, bukan bukti migration aman atau sudah diterapkan ke project sumber. Audit schema/ledger remote belum diperbarui; gunakan catatan terbaru di [COMMUNITY_CLONE_RUNBOOK.md](./COMMUNITY_CLONE_RUNBOOK.md) dan tetap perlakukan baseline clone sebagai blocker sampai lulus uji database kosong.
+
+## Petunjuk untuk pemula: siapa melakukan apa?
+
+Anda **tidak perlu menulis kode atau SQL sendiri**. Namun beberapa hal tetap harus Anda lakukan karena memerlukan kepemilikan akun, pembayaran, atau persetujuan:
+
+| Siapa | Tugas |
+| --- | --- |
+| **Anda/pengelola komunitas** | Menentukan nama dan branding; membuat/memiliki akun GitHub, Supabase, domain/DNS, Vercel, Resend, dan Midtrans jika dipakai; menyimpan password/secret; mengisi Settings; menyetujui perubahan dan waktu publish. |
+| **AI coding assistant** | Mengaudit repository, menyiapkan perubahan kode di repository clone, mengganti branding, menjalankan typecheck/lint/build, dan membuat checklist uji. Beri AI instruksi satu tahap sekali. |
+| **Teknisi yang paham Supabase** | Menyusun migration canonical, menguji database kosong, RLS/Storage/RPC, Edge Functions, scheduler, dan pemulihan database. Minta teknisi jika AI tidak dapat membuktikan hasil ini di staging. |
+
+AI tidak otomatis membuat akun layanan, membeli domain, mengatur billing/DNS, atau membuktikan konfigurasi dashboard hanya dari kode. Ikuti langkah dashboard sendiri; jangan memberikan akses akun atau password melalui chat. Jika instruksi dashboard berbeda dari panduan karena tampilan layanan berubah, ikuti dashboard resmi dan minta teknisi memeriksa hasilnya.
+
+### Checklist persiapan — kumpulkan sebelum meminta AI mengubah apa pun
+
+Centang dan simpan semua catatan di **password manager atau dokumen privat yang tidak ada di repository**:
+
+- [ ] Nama resmi dan nama singkat komunitas, kota/alamat, deskripsi.
+- [ ] Warna utama, warna hover, warna aksen dalam format HEX (contoh `#123ABC`).
+- [ ] Nomor WhatsApp admin, pendaftaran, partnership, dan tiket.
+- [ ] URL Instagram, TikTok, YouTube, dan domain website.
+- [ ] Logo utama, favicon, logo PWA Public/Member/Admin, dan gambar share bila ada.
+- [ ] Akun email komunitas yang akan dijadikan admin/pemilik layanan.
+- [ ] Akun GitHub/organisasi dan nama repository baru.
+- [ ] Akun Supabase, Vercel, DNS/domain, Resend; akun Midtrans bila pembayaran digunakan.
+- [ ] Orang teknis yang dapat menjalankan Docker/Podman, Supabase CLI, dan menguji RLS di project staging.
+- [ ] Keputusan fitur operasional yang dipakai (misalnya email, pembayaran Midtrans, push). Mematikan secret/integrasi bukan alasan menghapus menu atau fitur; bila suatu fitur tidak akan digunakan, tandai sebagai belum dikonfigurasi dan jangan mengklaimnya lulus.
+
+Jangan masukkan nilai password/API key/private key/service-role key ke checklist yang dibagikan. Catat hanya **nama secret dan tempat penyimpanannya**.
+
+### Peta: nilai ini dimasukkan ke mana?
+
+| Yang disiapkan | Masukkan/simpan di sini | Jangan taruh di sini |
+| --- | --- | --- |
+| Nama, logo utama, warna, kontak, sosial, alamat, deskripsi komunitas | Setelah website berjalan, isi melalui menu **Admin Penuh → Settings**. Logo PWA/favicons yang berupa file repository dipasang oleh AI/teknisi pada aset `public/` dan manifest yang sesuai. | Jangan berharap Settings otomatis mengganti teks/URL statis. Minta AI mencari dan mengganti branding statis juga. |
+| Project URL Supabase dan publishable/anon key | Dashboard Vercel project baru → **Settings → Environment Variables** sebagai `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY`. Pilih environment yang digunakan (Production, Preview, Development), lalu redeploy. | Jangan gunakan URL/key Cilegon. Jangan menaruh service-role key di variabel `VITE_*`. |
+| Database password, password admin, dan token pemulihan | Password manager. Database password hanya diberikan langsung kepada teknisi melalui cara aman saat diperlukan. | Jangan masuk prompt AI, source code, SQL migration, screenshot, issue publik, atau Git. |
+| Service-role key, Resend API key, Midtrans secret, VAPID private key, webhook/pepper/encryption keys | Supabase project baru → **Edge Functions → Secrets** atau Vault sesuai instruksi teknisi/function. Masukkan sendiri di dashboard; teknisi cukup diberi nama secret, bukan nilainya. | Jangan masukkan ke Vercel frontend, browser, `VITE_*`, chat AI, atau repository. |
+| VAPID public key | Vercel → **Settings → Environment Variables** sebagai `VITE_VAPID_PUBLIC_KEY`; pasangan private key tetap hanya di Supabase secret. | Jangan tertukar: hanya public key yang masuk frontend. |
+| Domain website dan domain email | Domain dibeli/dikelola di registrar; record website mengikuti instruksi Vercel dan record email mengikuti instruksi Resend di halaman DNS registrar. | Jangan menebak atau menghapus record DNS lama. Jangan mengarahkan domain ke project Cilegon. |
+| Auth Site URL dan callback | Supabase project baru → **Authentication → URL Configuration**; gunakan domain Vercel preview selama uji, lalu domain resmi untuk production. | Jangan isi URL Cilegon. |
+| Migration, tabel, RLS, RPC, Storage policy, scheduler | Dikerjakan AI/teknisi pada repository clone dan **project Supabase staging kosong** setelah rencana disetujui. | Jangan copy-paste SQL satu-satu atau menjalankan semua migration lokal. |
+
+**Catatan keselamatan penting untuk versi source ini:** belum ada baseline migration canonical yang terbukti berhasil dari database kosong. Karena itu, kalau Anda belum punya teknisi/staging untuk menyelesaikan tahap migration, berhenti setelah audit; jangan lanjut menghubungkan Supabase production atau publish.
+
+### Jalur kerja sederhana dari nol sampai publish
+
+| Langkah | Yang Anda lakukan | Tanda boleh lanjut |
+| --- | --- | --- |
+| 1. Persiapan | Lengkapi checklist, buat akun layanan baru, siapkan aset dan domain. | Semua akun milik komunitas baru; data dan password disimpan aman. |
+| 2. Clone kode | Buat repository GitHub baru dari commit source yang disetujui; buka repository tersebut di VS Code. | Git remote menunjukkan repository baru, tidak ada `.env`/secret, fitur source masih utuh. |
+| 3. Audit AI | Berikan Prompt 1 dan Prompt 2 pada Tahap 4A **tanpa izin edit atau menjalankan SQL**. | Anda menerima daftar file, blocker, dependency, dan rencana uji yang dapat dipahami. |
+| 4. Database staging | Teknisi menyiapkan baseline canonical di project staging kosong dan menguji reset, schema, RLS, Storage, RPC, serta Edge Functions. | Ada bukti reset dari nol berhasil dan matriks role/fitur lulus. Jika belum, **jangan lanjut**. |
+| 5. Branding clone | AI mengubah branding hanya di branch clone; Anda memeriksa preview diff dan menyetujui perubahan. | Tidak ada fitur yang hilang; pencarian nama/domain sumber sudah ditinjau. |
+| 6. Konfigurasi layanan | Anda mengisi sendiri environment publik di Vercel dan secrets di dashboard yang benar; teknisi deploy function yang sesuai. | Semua URL mengarah ke project baru; function diuji tanpa membocorkan secret. |
+| 7. Preview dan uji | Deploy preview Vercel, uji seluruh role/menu dan integrasi menggunakan data uji. | Tidak ada blocker; typecheck, lint, build, dan smoke test lulus. |
+| 8. Publish | Hubungkan domain resmi, set Auth URL, redeploy, lalu ulangi pemeriksaan publik di domain resmi. | HTTPS aktif, domain/email benar, akses dan fitur penting lolos uji. |
+| 9. Serah terima | Simpan commit, daftar layanan, nama secret, hasil uji, backup dan prosedur pemulihan. | Pengelola tahu cara menjaga akses, backup, dan meminta bantuan. |
+
 ## Aturan wajib: feature parity 100%
 
 Clone **tidak boleh menjadi versi yang lebih sederhana** dari website sumber. Sebelum dinyatakan selesai, clone wajib memiliki:
@@ -59,6 +119,19 @@ AI/teknisi harus membuat matriks sebelum rilis:
 | Integrasi | Email, pembayaran, PDF, push, PWA, scheduler | Ya/Tidak | Sesuai fitur | Edge Function, secret, extension | Lulus/Gagal |
 
 Matriks harus membandingkan source pada commit yang sama dengan clone. Build frontend yang berhasil **tidak cukup** untuk menyatakan feature parity.
+
+### Perubahan source yang wajib ikut clone (audit 18 November 2026)
+
+Pastikan clone memakai source dan dependency database dari versi yang sama. Perubahan sejak audit fitur 2 November meliputi:
+
+- **Settings dan konten publik:** pengaturan copy publik, cerita komunitas, dan PIC internal partner. Ganti nilai default bermerek Cilegon sebelum publikasi; migration tidak boleh membawa data operasional sumber.
+- **Ticketing:** kuota QR per pembelian (1–10), perbaikan alokasi QR pembayaran, validasi email order, dan penerbitan Free Pass idempotent. Verifikasi RPC, function, kuota, QR, dan pembayaran secara menyeluruh.
+- **Event publik:** event mode GRATIS tanpa kategori tetap menampilkan keterangan gratis; mode berbayar tanpa kategori menampilkan tiket belum tersedia/penjualan belum dibuka. Kategori yang dibuat Admin Tiket tetap harus muncul saat tersedia.
+- **Home:** ranking Open Mic dengan pengaturan tampil/sembunyi, tombol berbagi, dan popup promosi yang memprioritaskan event berbayar bertiket online tersedia lalu fallback ke Open Mic terdekat. Popup hanya untuk pengunjung anonim, tertunda sekitar 4 detik, dan dikecualikan dari rute tiket/pendaftaran.
+- **Annual Recap dan laporan check-in:** perubahan statistik publik, halaman cerita, dan laporan harus diuji dengan kontrol role yang benar.
+- **Bio Komika:** input Admin Penuh dan Member memiliki batas serta penghitung 500 karakter.
+
+Daftar migration terbaru yang perlu direkonsiliasi antara lain `20261102150000_add_ticket_qr_per_purchase.sql`, migration perubahan Settings/About/partner pada 3 November, migration perbaikan ticketing pada 3 November, dan `20261110150000_add_home_open_mic_ranking_setting.sql`. Jangan menerapkan daftar ini terpisah dari dependency map canonical; lihat runbook untuk rincian fitur dan blocker database.
 
 ## Tahap 1 — Tentukan identitas komunitas
 
@@ -109,7 +182,7 @@ Semua resource harus dibuat atas nama komunitas baru, bukan memakai resource Cil
 8. Jangan menyalin `.env`.
 9. Jangan memasukkan password, token, atau secret ke repository.
 
-**Yang diberikan kepada AI:** URL repository baru, branch yang digunakan, dan commit source yang disetujui. Jangan memberikan token GitHub melalui chat.
+**Yang diberikan kepada AI:** URL repository baru, branch yang digunakan, dan commit source yang disetujui. Jika AI bekerja langsung di folder yang terbuka di VS Code, pastikan folder itu repository clone, bukan repository sumber. Jangan memberikan token GitHub melalui chat.
 
 **Prompt AI GitHub siap-copas:**
 
@@ -142,7 +215,7 @@ Periksa repository ini sebagai clone komunitas baru. Pastikan source berasal dar
 **Prompt AI Supabase siap-copas:**
 
 ```text
-Siapkan repository ini untuk Supabase project baru. Audit dahulu kebutuhan schema, migration canonical, Auth, Storage, RLS, RPC, Edge Functions, extension, dan scheduler. Jangan menjalankan semua file supabase/migrations, jangan menebak urutan SQL, dan jangan memakai project sumber. Jika baseline migration belum terbukti berhasil dari database kosong, berhenti dan jelaskan blocker. Jika sudah tervalidasi, gunakan hanya baseline tersebut, lalu laporkan object database, role, bucket, function, secret name, dan hasil pengujiannya tanpa menampilkan nilai secret.
+Siapkan repository ini untuk Supabase project baru. Audit dahulu kebutuhan schema, migration canonical, Auth, Storage, RLS, RPC, Edge Functions, extension, dan scheduler. Jangan menjalankan semua file supabase/migrations, jangan menebak urutan SQL, dan jangan memakai project sumber. Jika baseline migration belum terbukti berhasil dari database kosong, berhenti dan jelaskan blocker. Jangan meminta atau menampilkan password/key/secret. Jangan menghubungkan database production; berikan hanya petunjuk langkah yang aman dan daftar prasyarat yang harus dilakukan teknisi. Laporkan object database, role, bucket, function, nama secret, dan bukti pengujian tanpa menampilkan nilai rahasia.
 ```
 
 ### 3.3 Supabase Auth — akun login
@@ -161,7 +234,7 @@ Setelah database canonical lulus:
 **Prompt AI Auth siap-copas:**
 
 ```text
-Siapkan akun Admin Penuh untuk komunitas baru menggunakan prosedur Auth yang aman. Jangan membuat atau menampilkan password di source code, SQL, prompt, log, atau commit. Periksa role berbasis database/RLS, uji login Admin, lalu uji bahwa member biasa tidak bisa melakukan operasi admin.
+Jelaskan langkah aman untuk membuat akun Admin Penuh di Supabase Dashboard setelah teknisi menyetujui prosedur role. Jangan meminta password dan jangan membuat akun melalui SQL/source code. Tunjukkan cara memeriksa role berbasis database/RLS dan buat test plan untuk memastikan Admin dapat bekerja sementara member biasa tidak bisa melakukan operasi admin. Pengelola akan memasukkan password sendiri langsung ke dashboard.
 ```
 
 ### 3.4 Supabase Storage — logo dan file media
@@ -177,7 +250,7 @@ Siapkan akun Admin Penuh untuk komunitas baru menggunakan prosedur Auth yang ama
 **Prompt AI Storage siap-copas:**
 
 ```text
-Periksa Storage project komunitas baru. Pastikan bucket dan policy berasal dari baseline canonical, file publik hanya dapat dibaca sesuai kebutuhan, dan upload/update/delete dibatasi role yang benar. Hubungkan logo utama, logo PWA, poster, foto, QRIS, dan aset lain tanpa memakai Storage komunitas sumber. Uji anon, member, admin operasional, dan Admin Penuh.
+Audit kode dan konfigurasi Storage untuk project staging komunitas baru. Cocokkan bucket dan policy dengan baseline canonical; pastikan file publik hanya dapat dibaca sesuai kebutuhan dan upload/update/delete dibatasi role yang benar. Jangan meminta kredensial dashboard atau mengubah project production. Berikan petunjuk langkah yang akan dilakukan pengelola/teknisi, lalu buat test plan anon, member, admin operasional, dan Admin Penuh. Jangan memakai Storage komunitas sumber.
 ```
 
 ### 3.5 Supabase Edge Functions dan secrets
@@ -211,7 +284,7 @@ Gunakan hanya secret yang benar-benar diminta oleh function pada commit tersebut
 **Prompt AI Edge Functions siap-copas:**
 
 ```text
-Inventarisasi semua Supabase Edge Functions yang dipakai aplikasi ini. Untuk setiap function, tampilkan hanya nama function, tujuan, dan NAMA secret yang diperlukan; jangan tampilkan nilai secret. Deploy function dari commit yang sama, periksa dependency schema/RPC, lalu uji endpoint dan log tanpa membocorkan token, password, kode akses, atau data pribadi.
+Inventarisasi semua Supabase Edge Functions yang dipakai aplikasi ini. Untuk setiap function, tampilkan hanya nama function, tujuan, dan NAMA secret yang diperlukan; jangan tampilkan nilai secret. Jangan deploy ke production atau menjalankan function yang mengirim email/push/pembayaran tanpa persetujuan. Berikan langkah deploy yang bisa saya/teknisi lakukan di project staging dari commit yang sama, lalu uji endpoint dan log tanpa membocorkan token, password, kode akses, atau data pribadi.
 ```
 
 ### 3.6 Resend — email tiket dan notifikasi
@@ -238,7 +311,7 @@ Inventarisasi semua Supabase Edge Functions yang dipakai aplikasi ini. Untuk set
 **Prompt AI Resend siap-copas:**
 
 ```text
-Konfigurasikan email komunitas baru menggunakan domain Resend yang sudah diverifikasi. Ganti sender name, alamat from, URL tiket, logo email, dan link email agar memakai komunitas baru. Jangan menampilkan atau commit RESEND_API_KEY. Kirim email uji dan laporkan hanya status berhasil/gagal serta error yang aman.
+Audit kode email dan berikan instruksi konfigurasi untuk domain Resend komunitas baru yang sudah diverifikasi. Ganti sender name, alamat from, URL tiket, logo email, dan link email agar memakai komunitas baru. Jangan meminta/menampilkan/commit RESEND_API_KEY dan jangan mengirim email sungguhan tanpa persetujuan. Buat langkah bagi pengelola/teknisi untuk mengirim email uji dari staging, lalu laporkan hasil tanpa data pribadi.
 ```
 
 ### 3.7 Domain dan DNS — alamat website dan email
@@ -285,7 +358,7 @@ Hanya nilai `VITE_*` publik yang boleh berada di Vercel frontend. Secret backend
 **Prompt AI Vercel siap-copas:**
 
 ```text
-Siapkan deployment Vercel untuk repository komunitas baru. Gunakan build command npm run build dan output dist. Periksa environment variable VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, dan VITE_VAPID_PUBLIC_KEY agar menunjuk project baru. Jangan memasukkan service-role key atau secret backend. Buat preview deployment, uji route SPA dan refresh langsung, lalu laporkan hasilnya.
+Berikan langkah dashboard untuk menghubungkan repository komunitas baru sebagai Vercel Preview dengan build command npm run build dan output dist. Jelaskan cara pengelola memasukkan VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, dan VITE_VAPID_PUBLIC_KEY sendiri tanpa mengirim nilainya kepada AI. Jangan memasukkan service-role key atau secret backend. Jangan mempromosikan ke Production atau mengubah DNS; uji route SPA dan refresh pada Preview, lalu laporkan hasilnya.
 ```
 
 ## Tahap 4 — Berikan data awal kepada AI
@@ -308,9 +381,9 @@ WhatsApp admin: [NOMOR]
 WhatsApp pendaftaran: [NOMOR]
 WhatsApp partnership: [NOMOR]
 WhatsApp tiket: [NOMOR]
-Domain: [DOMAIN]
-Supabase URL: [URL SUPABASE BARU]
-Supabase publishable/anon key: [KEY PUBLIK]
+Domain yang akan dipakai: [DOMAIN — jangan sertakan password/kode verifikasi]
+Supabase project baru sudah dibuat: [YA/BELUM — jangan sertakan URL atau key]
+Environment variable publik akan saya masukkan sendiri di Vercel: [YA/BELUM]
 Resend sender: [EMAIL PENGIRIM]
 Lokasi logo: [PATH FILE LOGO]
 Lokasi logo PWA Public: [PATH FILE]
@@ -323,6 +396,7 @@ Jangan menyalin data atau secret komunitas sumber.
 Audit repository dan migration terlebih dahulu.
 Jika migration canonical belum tervalidasi dari database kosong, berhenti dan jelaskan blocker.
 Jangan menjalankan seluruh folder migration secara otomatis.
+Jangan isi atau kirim URL/key Supabase, password, database password, API key, service-role key, VAPID key, atau secret di prompt ini. Saya akan memasukkan nilai konfigurasi langsung pada dashboard layanan yang sesuai. Nomor kontak pribadi hanya diberikan jika memang disetujui untuk ditampilkan ke publik.
 ```
 
 Untuk instruksi lengkap dan aturan keamanan, gunakan [COMMUNITY_BRANDING_CLONE_PROMPT.md](./COMMUNITY_BRANDING_CLONE_PROMPT.md).
@@ -505,7 +579,7 @@ Minta laporan tertulis sebelum database dibuat. Jangan lanjut jika AI hanya meng
 
 ### 6.1 Yang tidak boleh dilakukan
 
-- Jangan menjalankan 122 migration lokal langsung.
+- Jangan menjalankan 130 migration lokal yang terhitung pada 18 November 2026 secara langsung; hitungan file dapat berubah.
 - Jangan menjalankan migration lama dan baru sekaligus.
 - Jangan menjalankan file seed akun Admin.
 - Jangan copy-paste SQL dari chat tanpa catatan.
@@ -613,11 +687,16 @@ Pastikan deployment memakai repository dan branch komunitas baru.
 
 ## Tahap 12 — Smoke test sebelum diumumkan
 
+Jalankan semua uji di **Preview dan Supabase staging**, bukan production. Minta teknisi membuat akun uji terpisah untuk setiap role dan data uji yang aman. Isi matriks feature parity dari tahap awal satu per satu; simpan hasil Lulus/Gagal/Belum diuji beserta bukti yang tidak memuat password, token, atau data pribadi. Semua item harus lulus sebelum publish.
+
 ### Publik
 
 - Home tampil dengan nama, logo, dan warna baru.
 - Header/footer benar.
 - Open Mic dan Event dapat dibuka.
+- Event mode GRATIS tanpa kategori menunjukkan acara gratis; event TIKET BERBAYAR tanpa kategori menunjukkan tiket/penjualan belum tersedia.
+- Jika kategori tiket online tersedia dari Admin Tiket, kategori, harga, kuota, status sold out, dan link pembelian tampil dengan benar.
+- Popup promosi memilih event berbayar dengan tiket online tersedia atau fallback ke Open Mic; pastikan tidak muncul untuk pengguna login maupun di rute pembelian.
 - Pendaftaran publik berhasil.
 - Data pribadi pendaftar tidak terlihat publik.
 - Tiket dan halaman order memakai domain baru.
@@ -627,6 +706,7 @@ Pastikan deployment memakai repository dan branch komunitas baru.
 
 - Login dan logout berhasil.
 - Profil dapat dibuka.
+- Bio dapat diedit sampai 500 karakter dan tidak menerima karakter ke-501.
 - Riwayat dan materi sesuai role.
 - Member tidak dapat mengakses menu admin.
 
@@ -639,6 +719,7 @@ Pastikan deployment memakai repository dan branch komunitas baru.
 ### Admin
 
 - Admin Penuh dapat mengelola Settings.
+- Bio Komika pada form Admin juga dibatasi 500 karakter.
 - Admin Event hanya mendapat scope Event.
 - Admin Tiket hanya mendapat scope Tiket.
 - Upload Storage sesuai role.

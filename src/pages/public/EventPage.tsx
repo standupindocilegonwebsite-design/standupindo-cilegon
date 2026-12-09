@@ -4,6 +4,7 @@ import { useHistoryEntryState, useRestoreScrollPosition, type Router } from '@/l
 import type { EventItem, EventLineupEntry, EventTicket } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { EventCard } from '@/components/cards/EventCard';
+import { OverflowMarqueeText } from '@/components/ui/OverflowMarqueeText';
 import { EventPosterFallback } from '@/components/cards/EventPosterFallback';
 import { PageHeader } from '@/components/PageHeader';
 import { AnimatedCount } from '@/components/ui/AnimatedCount';
@@ -413,7 +414,7 @@ function CompletedEventCard({ event, router }: { event: EventItem; router: Route
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-slate-950/40 to-transparent opacity-70" />
       </span>
       <span className="mt-1.5 block overflow-hidden text-base font-black uppercase leading-5 tracking-normal text-white transition-colors group-hover:text-blue-200 sm:text-lg sm:leading-6">
-        <span className="line-clamp-2">{event.title}</span>
+        <OverflowMarqueeText text={event.title} />
       </span>
       <span className="mt-0.5 block h-4 truncate text-[9px] font-extrabold tracking-normal text-amber-300 sm:text-[10px]">
         {shortDate}

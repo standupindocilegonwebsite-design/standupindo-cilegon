@@ -11,6 +11,7 @@ import { MemberModal } from '@/components/member/MemberModal';
 import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 import { MaterialDurationInput } from '@/components/MaterialDurationInput';
 import { formatEstimatedDuration, isEstimatedDurationInputValid, parseEstimatedDuration } from '@/lib/material-duration';
+import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 type DetailTab = 'current' | 'previous';
 type ReadingTheme = 'light' | 'dark';
@@ -32,6 +33,7 @@ function renderMaterialBlocks(blocks: MaterialContentBlock[], readingTheme?: Rea
 
 export function MemberMaterialDetailPage({ router, id }: { router: Router; id: string }) {
   const { user } = useAuth();
+  const { confirm } = useAppDialog();
   const [material, setMaterial] = useState<Material | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -265,7 +267,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
   }
 
   async function restorePrevious() {
-    if (!user?.id || !material?.previous_content || !window.confirm('Pulihkan versi sebelumnya menjadi versi sekarang?')) return;
+    if (!user?.id || !material?.previous_content || !await confirm('Pulihkan versi sebelumnya menjadi versi sekarang?', { title: 'Pulihkan Versi Sebelumnya?', confirmLabel: 'Ya, Pulihkan' })) return;
     setSaving(true);
     const { error: restoreError } = await supabase.from('materials').update({
       content: material.previous_content,
@@ -316,7 +318,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
     }
 
   async function deleteNode(node: MaterialNode) {
-      if (!window.confirm(`Hapus node "${node.title}" beserta cabangnya?`)) return;
+      if (!await confirm(`Hapus node "${node.title}" beserta cabangnya?`, { title: 'Hapus Bagian Materi?', destructive: true, confirmLabel: 'Ya, Hapus' })) return;
       const { error: deleteError } = await supabase.from('material_nodes').delete().eq('id', node.id).eq('material_id', material?.id);
       if (deleteError) {
         setError(`Node gagal dihapus: ${deleteError.message}`);

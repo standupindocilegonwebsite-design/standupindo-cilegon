@@ -289,7 +289,7 @@ export function TicketAdminOrdersPage({ orders, events, loading, onReload, initi
   function exportCsv() {
     const rows: Array<Array<string | number>> = [
       ['Order', 'Event', 'Nama', 'WhatsApp', 'Tiket', 'Jumlah', 'Sumber Transaksi', 'Metode Pembayaran', 'Jenis order', 'Alasan Free Pass', 'Total', 'Status', 'Waktu'],
-      ...filteredOrders.map((order) => [order.order_number ?? order.id, eventById.get(order.event_id)?.title ?? '', order.full_name, order.whatsapp, order.ticket_category, order.quantity, order.sale_channel === 'ots' ? 'OTS' : order.order_type === 'free_pass' ? 'Free Pass' : 'Online', order.payment_channel === 'midtrans' ? 'Midtrans' : order.payment_channel === 'manual' ? 'Manual' : 'Tidak tercatat', order.order_type === 'free_pass' ? 'Free Pass' : 'Berbayar', order.free_pass_reason ?? '', order.order_type === 'free_pass' ? 'Gratis' : order.total_price, order.status, order.created_at]),
+      ...filteredOrders.map((order) => [order.order_number ?? order.id, eventById.get(order.event_id)?.title ?? '', order.full_name, order.whatsapp, order.ticket_category, order.quantity, order.sale_channel === 'community' ? 'Tiket Komunitas' : order.sale_channel === 'ots' ? 'OTS' : order.order_type === 'free_pass' ? 'Free Pass' : 'Online', order.payment_channel === 'midtrans' ? 'Midtrans' : order.payment_channel === 'manual' ? 'Manual' : 'Tidak tercatat', order.order_type === 'free_pass' ? 'Free Pass' : 'Berbayar', order.free_pass_reason ?? '', order.order_type === 'free_pass' ? 'Gratis' : order.total_price, order.status, order.created_at]),
     ];
     const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
@@ -395,6 +395,7 @@ export function TicketAdminOrdersPage({ orders, events, loading, onReload, initi
           <div className="mt-2 flex flex-wrap gap-1.5">
             {order.payment_channel === 'midtrans' && <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-extrabold uppercase text-indigo-800 ring-1 ring-indigo-100">MIDTRANS</span>}
             {order.sale_channel === 'ots' && <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-extrabold text-violet-800 ring-1 ring-violet-100">OTS</span>}
+            {order.sale_channel === 'community' && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 ring-1 ring-emerald-100">TIKET KOMUNITAS</span>}
             {order.order_type === 'free_pass' && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-900 ring-1 ring-amber-100"><Gift className="h-3 w-3" />Free Pass</span>}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -175,9 +175,15 @@ export function KomikaDetailPage({ router, slug }: Props) {
   const karyaUrl = safeExternalUrl(komika.karya_url);
   const specialties = normalizeSpecialties(komika.specialties);
   const profileCardPhoto = komika.photo_card || komika.photo;
+  const profilePhotoUrl = safeExternalUrl(profileCardPhoto)
+    ?? (profileCardPhoto?.startsWith('/') ? new URL(profileCardPhoto, window.location.origin).toString() : null);
   const stageName = formatStageName(komika.stage_name);
   const partnershipWhatsapp = settings.whatsapp_partnership || settings.whatsapp_admin;
-  const partnershipMessage = `Halo, saya ingin menanyakan informasi mengenai kerja sama dan penawaran penampilan untuk komika *${stageName}* dari *Standupindo Cilegon*.\n\nSaya menemukan profil komika tersebut melalui website resmi ${pageUrl}.\n\nMohon informasi lebih lanjut mengenai prosedur booking, ketersediaan jadwal, serta ketentuan atau penawaran untuk kebutuhan acara.\n\nTerima kasih atas waktu dan informasinya. Saya menantikan kabar selanjutnya.`;
+  const partnershipLinks = [
+    profilePhotoUrl ? `Foto Komika: ${profilePhotoUrl}` : null,
+    `Profil website: ${pageUrl}`,
+  ].filter(Boolean).join('\n');
+  const partnershipMessage = `Halo, saya ingin menanyakan informasi mengenai kerja sama dan penawaran penampilan untuk komika *${stageName}* dari *Standupindo Cilegon*.\n\n${partnershipLinks}\n\nMohon informasi lebih lanjut mengenai prosedur booking, ketersediaan jadwal, serta ketentuan atau penawaran untuk kebutuhan acara.\n\nTerima kasih atas waktu dan informasinya. Saya menantikan kabar selanjutnya.`;
   const partnershipUrl = waLink(partnershipWhatsapp, partnershipMessage);
   return (
     <div className="animate-fade-in">

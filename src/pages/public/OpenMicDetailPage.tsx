@@ -444,7 +444,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                   <Info className="h-4 w-4" />
                 </button>
               </div>
-              <p className={`mt-1 text-sm font-semibold ${isMemberArea ? 'text-slate-600' : 'text-slate-300'}`}>{currentStatus === 'completed' ? `${confirmed.length} KOMIKA PERFORM` : `${confirmed.length} KOMIKA TERDAFTAR`}</p>
+              <p className={`mt-1 text-sm font-semibold ${isMemberArea ? 'text-slate-600' : 'text-slate-300'}`}>{currentStatus === 'completed' ? `${confirmed.length} KOMIKA PERFORM` : `${confirmed.length} KOMIKA DI LINEUP`}</p>
             </div>
             <button onClick={() => currentStatus === 'completed' ? setShareLineupOpen(true) : void shareLineup()} onPointerEnter={() => void preparePosterShareFile()} onFocus={() => void preparePosterShareFile()} aria-label={copied ? 'Link lineup berhasil disalin' : 'Bagikan lineup'} title={copied ? 'Link lineup berhasil disalin' : 'Bagikan lineup'} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 ${isMemberArea ? 'text-blue-700 focus-visible:ring-blue-500/70' : 'text-white focus-visible:ring-white/70'}`}>
               {copied ? <Check className="h-5 w-5" /> : <Send className="h-5 w-5" />}
@@ -480,6 +480,8 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                   {filteredLineup.map((r, index) => {
                     const ig = normalizeInstagram(r.instagram);
                     const linkedKomika = Array.isArray(r.komika) ? r.komika[0] : r.komika;
+                    const isAttended = r.attendance_status === 'attended';
+                    const statusLabel = currentStatus === 'completed' ? 'Tampil' : isAttended ? 'Hadir' : 'Terdaftar';
                     const memberSlug = !authLoading
                       && !isAuthenticated
                       && currentStatus === 'completed'
@@ -507,8 +509,8 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                             </a>}
                         </td>
                         <td className="px-3 py-3 text-center sm:px-4">
-                          <span className={`inline-flex ${currentStatus === 'completed' ? 'text-green-600' : 'text-blue-600'}`} title={currentStatus === 'completed' ? 'Tampil' : 'Terdaftar'} aria-label={currentStatus === 'completed' ? 'Tampil' : 'Terdaftar'}>
-                            {currentStatus === 'completed' ? <CheckCircle2 className="h-5 w-5" /> : <Ticket className="h-5 w-5" />}
+                          <span className={`inline-flex ${isAttended ? 'text-green-600' : 'text-blue-600'}`} title={statusLabel} aria-label={statusLabel}>
+                            {isAttended ? <CheckCircle2 className="h-5 w-5" /> : <Ticket className="h-5 w-5" />}
                           </span>
                         </td>
                       </tr>
@@ -540,7 +542,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
           <p className="text-sm leading-6 text-slate-600">
             {currentStatus === 'completed'
               ? 'Daftar ini adalah arsip komika yang hadir dan sudah tampil di Open Mic ini.'
-              : 'Lineup sementara berisi komika yang sudah dikonfirmasi admin dan belum ditandai hadir. MC dapat melihat daftar ini sebagai acuan antrean.'}
+              : 'Lineup sementara tetap menampilkan komika yang sudah dikonfirmasi admin sebagai acuan antrean MC. Ikon centang hijau menandakan komika sudah hadir; ikon tiket biru menandakan belum hadir. Peserta yang ditandai tidak hadir tidak ditampilkan.'}
           </p>
 
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -554,10 +556,16 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                   <div><p className="text-sm font-bold text-slate-900">Hadir dan tampil</p><p className="mt-0.5 text-xs leading-5 text-slate-600">Centang hijau menandakan komika tercatat hadir dan sudah tampil. Hanya peserta dengan status ini yang masuk ke arsip lineup selesai.</p></div>
                 </div>
               ) : (
-                <div className="flex items-start gap-3 p-3.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white"><Ticket className="h-5 w-5" /></span>
-                  <div><p className="text-sm font-bold text-slate-900">Terkonfirmasi</p><p className="mt-0.5 text-xs leading-5 text-slate-600">Ikon tiket biru menandakan komika telah dikonfirmasi admin dan tercantum di lineup. Setelah ditandai hadir, namanya keluar dari lineup sementara agar tidak dipanggil kembali. Peserta yang tidak hadir juga tidak ditampilkan.</p></div>
-                </div>
+                <>
+                  <div className="flex items-start gap-3 p-3.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white"><Ticket className="h-5 w-5" /></span>
+                    <div><p className="text-sm font-bold text-slate-900">Terkonfirmasi, belum hadir</p><p className="mt-0.5 text-xs leading-5 text-slate-600">Ikon tiket biru menandakan komika sudah dikonfirmasi admin dan belum ditandai hadir.</p></div>
+                  </div>
+                  <div className="flex items-start gap-3 p-3.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white"><CheckCircle2 className="h-5 w-5" /></span>
+                    <div><p className="text-sm font-bold text-slate-900">Sudah hadir</p><p className="mt-0.5 text-xs leading-5 text-slate-600">Centang hijau menandakan komika sudah ditandai hadir. Namanya tetap tercantum di lineup sementara. Peserta yang ditandai tidak hadir tidak ditampilkan.</p></div>
+                  </div>
+                </>
               )}
             </div>
           </section>
@@ -602,7 +610,7 @@ function publicLineupQuery(openMicId: string, onlyAttended: boolean) {
     .eq('open_mic_id', openMicId)
     .eq('status', 'confirmed')
     .order('created_at', { ascending: true });
-  return onlyAttended ? query.eq('attendance_status', 'attended') : query.eq('attendance_status', 'unmarked');
+  return onlyAttended ? query.eq('attendance_status', 'attended') : query.in('attendance_status', ['unmarked', 'attended']);
 }
 
 function normalizeInstagram(value: string | null): { label: string; url: string } | null {

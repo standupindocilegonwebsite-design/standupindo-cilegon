@@ -139,6 +139,8 @@ export interface EventTicket {
   available_public: boolean;
   available_ots: boolean;
   ots_price: number | null;
+  available_community: boolean;
+  community_price: number | null;
   quota?: number | null;
   description: string | null;
   ticket_url: string | null;
@@ -183,7 +185,7 @@ export interface TicketOrder {
   review_note?: string | null;
   access_code_id?: string | null;
   order_type?: 'paid' | 'free_pass';
-  sale_channel?: 'online' | 'ots' | 'free_pass';
+  sale_channel?: 'online' | 'ots' | 'community' | 'free_pass';
   free_pass_reason?: string | null;
   issued_by?: string | null;
   ots_payment_method?: 'cash' | 'qris' | 'bank_transfer' | null;
@@ -445,6 +447,7 @@ export interface SiteSettings {
   affiliation_name?: string | null;
   affiliation_website?: string | null;
   affiliation_logo_url?: string | null;
+  public_komika_sort_order: 'alphabetical' | 'random';
   home_open_mic_ranking_enabled?: boolean;
   merch_banner_image_url?: string | null;
   merch_banner_title?: string;

@@ -3,6 +3,7 @@ import { Upload, X, ImageIcon, AlertCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { PhotoCropper } from '@/components/ui/PhotoCropper';
 import { getImageFileExtension, processImageForUpload, validateImageFile, type ImageProcessingProfile } from '@/lib/image-processing';
+import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 interface ImageUploadProps {
   label: string;
@@ -28,6 +29,7 @@ interface ImageUploadProps {
 }
 
 export function ImageUpload({ label, folder, bucket = 'standupindo-media', value, onChange, aspect = 'auto', objectFit = 'cover', required = false, onUploadingChange, compact = false, avatar = false, onPreview, skipCrop = false, cropAspect, processingProfile, cropToFrame = false, adjustLogo = false, onSaveImmediately, cleanupOnUnmount = false, seamlessPreview = false }: ImageUploadProps) {
+  const { confirm } = useAppDialog();
   const inputRef = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
   const [uploading, setUploading] = useState(false);
@@ -99,7 +101,7 @@ export function ImageUpload({ label, folder, bucket = 'standupindo-media', value
   }
 
   async function handleRemove() {
-    if (value && !window.confirm('Hapus foto ini?')) return;
+    if (value && !await confirm('Hapus foto ini?', { title: 'Hapus Foto?', destructive: true, confirmLabel: 'Ya, Hapus' })) return;
     setError('');
     if (!onSaveImmediately) {
       onChange('');
