@@ -116,7 +116,7 @@ export function AppShell({ router, settings, children }: AppShellProps) {
   }, [router.path]);
 
   return (
-    <div ref={shellRef} className={`flex min-h-screen flex-col ${isTicketAccessPage ? 'bg-slate-200' : isEventDocumentationPage ? 'bg-[#030712]' : isPublicNavyPage ? 'bg-[#0B1F44]' : 'bg-slate-50'}`}>
+    <div ref={shellRef} className={`flex min-h-screen flex-col ${isTicketAccessPage ? 'bg-slate-200' : isEventDocumentationPage ? 'bg-[#030712]' : isPublicNavyPage ? 'public-navy-background' : 'bg-slate-50'}`}>
       {!isTicketAccessPage && !isEventDocumentationPage && <DesktopNavbar router={router} settings={settings} />}
       {showMerchBanner && merchConfig && (
         <div className="pointer-events-none fixed inset-x-0 top-16 z-[35] md:top-[4.5rem]">

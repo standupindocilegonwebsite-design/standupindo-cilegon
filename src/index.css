@@ -2,6 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+.public-navy-background {
+  background-color: #071A38;
+  background-image:
+    radial-gradient(ellipse at 4% 2%, rgba(0, 96, 230, 0.48), transparent 28%),
+    radial-gradient(ellipse at 96% 9%, rgba(0, 75, 205, 0.38), transparent 31%),
+    radial-gradient(ellipse at 98% 98%, rgba(0, 86, 220, 0.42), transparent 30%),
+    linear-gradient(136deg, transparent 0 12%, rgba(16, 65, 139, 0.32) 12.1% 23%, transparent 23.1%),
+    linear-gradient(156deg, transparent 0 72%, rgba(20, 77, 158, 0.32) 72.1% 83%, transparent 83.1%),
+    linear-gradient(180deg, #0A1F43 0%, #071A38 48%, #091D40 100%);
+}
+
 .overflow-marquee-text {
   position: relative;
   display: block;
@@ -2294,6 +2305,83 @@
   animation: homeEventCtaLightLeak 0.55s ease-in-out both;
 }
 
+.komika-coverflow-viewport {
+  touch-action: pan-y;
+}
+
+.komika-coverflow-track {
+  --komika-slide-width: max(240px, min(64vw, 320px));
+  position: relative;
+  width: 100%;
+  gap: clamp(0.75rem, 2.4vw, 1.5rem);
+  padding-inline: max(0px, calc((100% - var(--komika-slide-width)) / 2));
+  will-change: transform;
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.komika-coverflow-track[data-transition-disabled='true'] {
+  transition: none;
+}
+
+.komika-coverflow-track[data-dragging='true'] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.komika-coverflow-slide {
+  z-index: 0;
+  flex: 0 0 var(--komika-slide-width);
+  width: var(--komika-slide-width);
+  transform: scale(0.76);
+  transform-origin: center;
+  opacity: 0.26;
+  filter: saturate(0.68);
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease, filter 500ms ease;
+}
+
+.komika-coverflow-slide[data-coverflow-position='previous'] {
+  z-index: 1;
+  transform: rotateY(8deg) scale(0.82) translateX(8px);
+  transform-origin: right center;
+  opacity: 0.78;
+  filter: saturate(0.84);
+}
+
+.komika-coverflow-slide[data-coverflow-position='next'] {
+  z-index: 1;
+  transform: rotateY(-8deg) scale(0.82) translateX(-8px);
+  transform-origin: left center;
+  opacity: 0.78;
+  filter: saturate(0.84);
+}
+
+.komika-coverflow-slide[data-coverflow-position='active'] {
+  z-index: 2;
+  transform: scale(1.02);
+  opacity: 1;
+  filter: none;
+}
+
+.komika-coverflow-slide[data-coverflow-position='active'] .komika-card-light-leak {
+  border-color: #60a5fa;
+  box-shadow: inset 0 0 14px rgba(96, 165, 250, 0.32), 0 0 20px rgba(37, 99, 235, 0.72), 0 0 42px rgba(37, 99, 235, 0.32), 0 18px 34px rgba(2, 8, 30, 0.38);
+}
+
+.komika-coverflow-slide[data-coverflow-clone='true'] {
+  pointer-events: none;
+}
+
+.komika-coverflow-track[data-light-leak-active='true'] > .komika-coverflow-slide[data-coverflow-position='active'] > .komika-card-light-leak::after {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  content: '';
+  transform: translateX(-130%) skewX(-18deg);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.02) 43%, rgba(255, 255, 255, 0.34) 50%, rgba(191, 219, 254, 0.08) 56%, transparent 64%);
+  pointer-events: none;
+  animation: homeCardLightLeak 1.8s ease-in-out 1 both;
+}
+
 .home-open-mic-cta:hover,
 .home-open-mic-cta:focus-visible {
   background-color: #2563eb;
@@ -2374,12 +2462,25 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .komika-coverflow-track {
+    transition: none;
+  }
+
   .home-hero-cta-icon,
   .home-open-mic-cta::after,
   .home-event-cta-light-leak::after,
   .event-ticket-light-leak::after,
   .komika-card-light-leak::after {
     animation: none;
+  }
+
+  .komika-coverflow-slide {
+    transition: none;
+  }
+
+  .komika-coverflow-track[data-light-leak-active='true'] > .komika-coverflow-slide[data-coverflow-position='active'] > .komika-card-light-leak::after {
+    animation: none;
+    opacity: 0;
   }
 
   .home-open-mic-cta:hover,

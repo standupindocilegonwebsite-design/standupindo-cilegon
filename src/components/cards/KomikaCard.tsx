@@ -3,27 +3,28 @@ import type { Router } from '@/lib/router';
 import { SocialIconButton } from '@/components/ui/SocialIconButton';
 import { formatStageName, normalizeSpecialties } from '@/lib/format';
 
-export function KomikaCard({ komika, router }: { komika: Pick<Komika, 'stage_name' | 'slug' | 'photo' | 'photo_card' | 'instagram_url' | 'tiktok_url' | 'youtube_url' | 'specialties'>; router: Router }) {
+export function KomikaCard({ komika, router, interactive = true }: { komika: Pick<Komika, 'stage_name' | 'slug' | 'photo' | 'photo_card' | 'instagram_url' | 'tiktok_url' | 'youtube_url' | 'specialties'>; router: Router; interactive?: boolean }) {
   const specialties = normalizeSpecialties(komika.specialties);
   const cardPhoto = komika.photo_card || komika.photo;
   const stageName = formatStageName(komika.stage_name);
 
   return (
     <article
-      onClick={(event) => {
+      onClick={interactive ? (event) => {
         if ((event.target as HTMLElement).closest('a')) return;
         router.navigate(`/komika/${komika.slug}`);
-      }}
-      onKeyDown={(event) => {
+      } : undefined}
+      onKeyDown={interactive ? (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           router.navigate(`/komika/${komika.slug}`);
         }
-      }}
+      } : undefined}
       className="komika-card-light-leak group relative isolate aspect-[3/5] min-w-0 cursor-pointer overflow-hidden rounded-[22px] border-[3px] border-blue-600 bg-slate-900 shadow-[inset_2px_0_8px_rgba(255,255,255,0.62),inset_-2px_0_10px_rgba(96,165,250,0.76),inset_0_-3px_12px_rgba(37,99,235,0.64),0_0_12px_rgba(37,99,235,0.42),0_10px_22px_rgba(30,64,175,0.3)] ring-1 ring-blue-500/80 transition-[transform,box-shadow] duration-300 active:scale-[0.98] hover:-translate-y-1 hover:shadow-[inset_2px_0_10px_rgba(255,255,255,0.72),inset_-2px_0_12px_rgba(147,197,253,0.88),inset_0_-3px_14px_rgba(96,165,250,0.78),0_0_20px_rgba(37,99,235,0.68),0_16px_30px_rgba(30,64,175,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-      role="button"
-      tabIndex={0}
-      aria-label={`Lihat profil ${stageName}`}
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : -1}
+      aria-label={interactive ? `Lihat profil ${stageName}` : undefined}
+      aria-hidden={interactive ? undefined : true}
     >
       {cardPhoto ? (
         <img
@@ -46,7 +47,7 @@ export function KomikaCard({ komika, router }: { komika: Pick<Komika, 'stage_nam
           {stageName}
         </h3>
         <div className="mt-2 scale-90 origin-left [&_a]:drop-shadow-[0_2px_5px_rgba(0,0,0,0.8)]">
-          <SocialIconButton instagram={komika.instagram_url} tiktok={komika.tiktok_url} youtube={komika.youtube_url} size="sm" iconOnly />
+          <SocialIconButton instagram={komika.instagram_url} tiktok={komika.tiktok_url} youtube={komika.youtube_url} size="sm" iconOnly interactive={interactive} />
         </div>
         {specialties.length > 0 && (
           <div className="mt-2 border-t border-blue-200/30 pt-2 text-[11px] font-semibold leading-relaxed text-white [text-shadow:0_1px_5px_rgba(0,0,0,0.9)] sm:text-sm">

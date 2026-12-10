@@ -6,6 +6,7 @@ interface Props {
   youtube?: string | null;
   size?: 'sm' | 'md';
   iconOnly?: boolean;
+  interactive?: boolean;
 }
 
 function TikTokIcon({ className }: { className?: string }) {
@@ -16,7 +17,7 @@ function TikTokIcon({ className }: { className?: string }) {
   );
 }
 
-export function SocialIconButton({ instagram, tiktok, youtube, size = 'md', iconOnly = false }: Props) {
+export function SocialIconButton({ instagram, tiktok, youtube, size = 'md', iconOnly = false, interactive = true }: Props) {
   const sz = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
   const box = iconOnly ? (size === 'sm' ? 'h-6 w-6' : 'h-7 w-7') : (size === 'sm' ? 'h-8 w-8' : 'h-9 w-9');
   const items: { url: string; label: string; icon: React.ReactNode; className: string }[] = [];
@@ -35,6 +36,7 @@ export function SocialIconButton({ instagram, tiktok, youtube, size = 'md', icon
           target="_blank"
           rel="noopener noreferrer"
           aria-label={it.label}
+          tabIndex={interactive ? undefined : -1}
           className={`${box} inline-flex items-center justify-center transition-all ${iconOnly ? 'rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80' : 'rounded-full'} ${it.className}`}
         >
           {it.icon}

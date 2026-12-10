@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useSiteSettings } from '@/lib/useSiteSettings';
 import { OpenMicCard } from '@/components/cards/OpenMicCard';
 import { EventCard } from '@/components/cards/EventCard';
-import { KomikaCard } from '@/components/cards/KomikaCard';
+import { KomikaCoverflowCarousel } from '@/components/KomikaCoverflowCarousel';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -175,7 +175,7 @@ export function HomePage({ router }: Props) {
         }
       });
 
-      const randomKomika = shuffleItems(komikaList).slice(0, 15);
+      const randomKomika = shuffleItems(komikaList);
 
       const groupedPartners: Record<'sponsor' | 'support' | 'media_partner', HomePartner[]> = { sponsor: [], support: [], media_partner: [] };
       if (partnerError) {
@@ -279,13 +279,28 @@ export function HomePage({ router }: Props) {
 
         {/* EVENT MENDATANG */}
         <section data-home-reveal className={`home-reveal ${!loading && events.length === 0 ? 'home-empty-section' : ''}`}>
-          <div className={`home-section-header flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4 ${!loading && events.length === 0 ? 'home-empty-section-header' : ''}`}>
-            <div className={`min-w-0 flex-1 ${events.length === 0 && !loading ? 'home-empty-section-title' : 'border-l-4 border-l-amber-600 pl-3 sm:pl-4'}`}><SectionHeader title="Event Mendatang" subtitle="Malam penuh tawa bersama komika terbaik." align={!loading && events.length === 0 ? 'center' : 'left'} /></div>
-            <button type="button" onClick={() => router.navigate('/event')} aria-label="Lihat semua Event" className="mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center text-amber-700 sm:mr-2"><CalendarDays aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" /></button>
-            <button onClick={() => router.navigate('/event')} className="hidden items-center gap-1 text-sm font-semibold text-blue-700 hover:gap-2 transition-all sm:inline-flex">
-              Lihat semua <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
+          {events.length > 0 ? (
+            <div className="home-section-header flex items-center justify-between gap-3 px-1 py-2 sm:gap-4 sm:px-2">
+              <div className="min-w-0 flex-1 border-l-2 border-blue-400 pl-3 sm:pl-4">
+                <h2 className="text-2xl font-black tracking-[-0.04em] text-white sm:text-3xl">Event Mendatang</h2>
+                <p className="mt-1 text-sm font-medium text-blue-100/80 sm:text-base">Malam penuh tawa bersama komika terbaik.</p>
+              </div>
+              <button type="button" onClick={() => router.navigate('/event')} aria-label="Lihat semua Event" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-300/25 bg-blue-400/10 text-blue-200 transition hover:bg-blue-400/20">
+                <CalendarDays aria-hidden="true" className="h-6 w-6" />
+              </button>
+              <button onClick={() => router.navigate('/event')} className="hidden items-center gap-1 text-sm font-semibold text-blue-200 transition-all hover:gap-2 hover:text-white sm:inline-flex">
+                Lihat semua <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <div className={`home-section-header flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4 ${!loading ? 'home-empty-section-header' : ''}`}>
+              <div className={`min-w-0 flex-1 ${!loading ? 'home-empty-section-title' : 'border-l-4 border-l-amber-600 pl-3 sm:pl-4'}`}><SectionHeader title="Event Mendatang" subtitle="Malam penuh tawa bersama komika terbaik." align={!loading ? 'center' : 'left'} /></div>
+              <button type="button" onClick={() => router.navigate('/event')} aria-label="Lihat semua Event" className="mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center text-amber-700 sm:mr-2"><CalendarDays aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" /></button>
+              <button onClick={() => router.navigate('/event')} className="hidden items-center gap-1 text-sm font-semibold text-blue-700 hover:gap-2 transition-all sm:inline-flex">
+                Lihat semua <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
           <div className={`home-section-content ${!loading && events.length === 0 ? '' : 'mt-6'}`}>
             {loading ? (
               <div className={`-mx-4 flex gap-4 overflow-x-auto pl-4 ${carouselEndPadding(5)} pt-4 pb-8 snap-x snap-mandatory scroll-px-4 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:p-0 lg:scroll-p-0`}>
@@ -317,13 +332,28 @@ export function HomePage({ router }: Props) {
 
         {/* OPEN MIC TERDEKAT */}
         <section data-home-reveal className={`home-reveal ${!loading && mics.length === 0 ? 'home-empty-section' : ''}`}>
-          <div className={`home-section-header flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4 ${!loading && mics.length === 0 ? 'home-empty-section-header' : ''}`}>
-            <div className={`min-w-0 flex-1 ${mics.length === 0 && !loading ? 'home-empty-section-title' : 'border-l-4 border-l-blue-700 pl-3 sm:pl-4'}`}><SectionHeader title="Open Mic Terdekat" subtitle="Panggung terbuka untuk kamu tampil." align={!loading && mics.length === 0 ? 'center' : 'left'} /></div>
-            <button type="button" onClick={() => router.navigate('/open-mic')} aria-label="Lihat semua Open Mic" className="mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center text-blue-700 sm:mr-2"><Mic aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" /></button>
-            <button onClick={() => router.navigate('/open-mic')} className="hidden items-center gap-1 text-sm font-semibold text-blue-700 hover:gap-2 transition-all sm:inline-flex">
-              Lihat semua <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
+          {mics.length > 0 ? (
+            <div className="home-section-header flex items-center justify-between gap-3 px-1 py-2 sm:gap-4 sm:px-2">
+              <div className="min-w-0 flex-1 border-l-2 border-blue-400 pl-3 sm:pl-4">
+                <h2 className="text-2xl font-black tracking-[-0.04em] text-white sm:text-3xl">Open Mic Terdekat</h2>
+                <p className="mt-1 text-sm font-medium text-blue-100/80 sm:text-base">Panggung terbuka untuk kamu tampil.</p>
+              </div>
+              <button type="button" onClick={() => router.navigate('/open-mic')} aria-label="Lihat semua Open Mic" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-300/25 bg-blue-400/10 text-blue-200 transition hover:bg-blue-400/20">
+                <Mic aria-hidden="true" className="h-6 w-6" />
+              </button>
+              <button onClick={() => router.navigate('/open-mic')} className="hidden items-center gap-1 text-sm font-semibold text-blue-200 transition-all hover:gap-2 hover:text-white sm:inline-flex">
+                Lihat semua <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <div className={`home-section-header flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4 ${!loading ? 'home-empty-section-header' : ''}`}>
+              <div className={`min-w-0 flex-1 ${!loading ? 'home-empty-section-title' : 'border-l-4 border-l-blue-700 pl-3 sm:pl-4'}`}><SectionHeader title="Open Mic Terdekat" subtitle="Panggung terbuka untuk kamu tampil." align={!loading ? 'center' : 'left'} /></div>
+              <button type="button" onClick={() => router.navigate('/open-mic')} aria-label="Lihat semua Open Mic" className="mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center text-blue-700 sm:mr-2"><Mic aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" /></button>
+              <button onClick={() => router.navigate('/open-mic')} className="hidden items-center gap-1 text-sm font-semibold text-blue-700 hover:gap-2 transition-all sm:inline-flex">
+                Lihat semua <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
           <div className={`home-section-content ${!loading && mics.length === 0 ? '' : 'mt-6'}`}>
             {loading ? (
               <div className={`-mx-4 flex gap-4 overflow-x-auto pl-4 ${carouselEndPadding(5)} pt-4 pb-8 snap-x snap-mandatory scroll-px-4 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:p-0 lg:scroll-p-0`}>
@@ -359,10 +389,15 @@ export function HomePage({ router }: Props) {
 
         {/* KOMIKA */}
         <section data-home-reveal className="home-reveal">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4">
-            <div className="min-w-0 flex-1 border-l-4 border-l-blue-500 pl-3 sm:pl-4"><SectionHeader title="Komika" subtitle="Kenali talent Standupindo Cilegon." /></div>
-            <button type="button" onClick={() => router.navigate('/komika')} aria-label="Lihat semua Komika" className="mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center text-blue-600 sm:mr-2"><Drama aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" /></button>
-            <button onClick={() => router.navigate('/komika')} className="hidden items-center gap-1 text-sm font-semibold text-blue-700 hover:gap-2 transition-all sm:inline-flex">
+          <div className="flex items-center justify-between gap-3 px-1 py-2 sm:gap-4 sm:px-2">
+            <div className="min-w-0 flex-1 border-l-2 border-blue-400 pl-3 sm:pl-4">
+              <h2 className="text-2xl font-black tracking-[-0.04em] text-white sm:text-3xl">Komika</h2>
+              <p className="mt-1 text-sm font-medium text-blue-100/80 sm:text-base">Kenali talent Standupindo Cilegon.</p>
+            </div>
+            <button type="button" onClick={() => router.navigate('/komika')} aria-label="Lihat semua Komika" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-300/25 bg-blue-400/10 text-blue-200 transition hover:bg-blue-400/20">
+              <Drama aria-hidden="true" className="h-6 w-6" />
+            </button>
+            <button onClick={() => router.navigate('/komika')} className="hidden items-center gap-1 text-sm font-semibold text-blue-200 transition-all hover:gap-2 hover:text-white sm:inline-flex">
               Lihat semua <ArrowRight className="h-4 w-4" />
             </button>
           </div>
@@ -377,13 +412,7 @@ export function HomePage({ router }: Props) {
             ) : komika.length === 0 ? (
               <EmptyState title="Belum ada komika." />
             ) : (
-              <AutoSlideRow intervalMs={2500} highlightActive lightLeakSlot="komika" activeLightLeakSlot={activeLightLeakSlot} className="home-stagger -mx-3 flex gap-4 overflow-x-auto px-3 pt-3 pb-6 snap-x snap-mandatory scroll-px-3 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:p-0 lg:scroll-p-0">
-                {komika.map((k) => (
-                  <div key={k.id} className="h-fit min-w-[160px] max-w-[160px] shrink-0 self-start snap-start sm:min-w-[180px] lg:min-w-0 lg:max-w-none">
-                    <KomikaCard komika={k} router={router} />
-                  </div>
-                ))}
-              </AutoSlideRow>
+              <KomikaCoverflowCarousel komika={komika} router={router} lightLeakActive={activeLightLeakSlot === 'komika'} />
             )}
           </div>
         </section>
