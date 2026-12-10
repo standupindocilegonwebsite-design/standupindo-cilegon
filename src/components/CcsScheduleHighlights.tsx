@@ -5,6 +5,17 @@ import { useSiteSettings } from '@/lib/useSiteSettings';
 import { formatCcsDate, formatCcsTime, getCcsMapsUrl, getCcsOccurrenceDate, getCcsRecurrenceLabel, isUpcomingCcsSchedule } from '@/lib/ccs';
 import type { CcsSchedule } from '@/lib/types';
 import { Modal } from '@/components/ui/Modal';
+import { ShareButton } from '@/components/ui/ShareButton';
+
+function formatCcsShareDate(date: string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(`${date}T12:00:00+07:00`));
+}
 
 export function CcsScheduleHighlights({ compact = false }: { compact?: boolean }) {
   const { settings } = useSiteSettings();
@@ -18,7 +29,7 @@ export function CcsScheduleHighlights({ compact = false }: { compact?: boolean }
     void (async () => {
       const { data, error } = await supabase
         .from('ccs_schedules')
-        .select('id, title, event_date, start_time, venue, maps_url, poster_url, is_published, created_at, updated_at')
+        .select('id, title, event_date, date_override, start_time, venue, maps_url, poster_url, is_published, created_at, updated_at')
         .eq('is_published', true)
         .order('event_date', { ascending: true })
         .order('start_time', { ascending: true, nullsFirst: false })
@@ -53,6 +64,21 @@ export function CcsScheduleHighlights({ compact = false }: { compact?: boolean }
         {schedules.map((schedule) => {
           const mapsUrl = getCcsMapsUrl(schedule);
           const time = formatCcsTime(schedule.start_time);
+          const occurrenceDate = getCcsOccurrenceDate(schedule);
+          const shareText = [
+            '*CILEGON COMEDY SHARING (CCS)*',
+            '*by Standupindo Cilegon*',
+            '',
+            `📅 ${formatCcsShareDate(occurrenceDate)}`,
+            ...(time ? [`⏰ ${time.replace(':', '.')} – Selesai`] : []),
+            ...(schedule.venue ? [`📍 ${schedule.venue}`] : mapsUrl ? ['📍 Lokasi'] : []),
+            ...(mapsUrl ? ['🗺️ Google Maps', mapsUrl] : []),
+            '',
+            `*${getCcsRecurrenceLabel(schedule).replace(/^Setiap /, 'Setiap Hari ')}*`,
+            '',
+            'Ruang untuk berbagi cerita, bertukar pengalaman, dan belajar bersama tentang stand-up comedy.',
+            'Mari berkumpul, berbagi, dan bertumbuh bersama Standupindo Cilegon!',
+          ].join('\n');
           if (compact) {
             return (
               <button key={schedule.id} type="button" onClick={() => setMapsSchedule(schedule)} aria-label={`Lihat lokasi ${schedule.title} di Maps`} className="grid min-h-[84px] w-full grid-cols-[88px_minmax(0,1fr)_16px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-left transition hover:border-blue-200 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
@@ -84,7 +110,16 @@ export function CcsScheduleHighlights({ compact = false }: { compact?: boolean }
                   <p className="max-w-full truncate text-[9px] font-extrabold uppercase tracking-[0.16em] text-blue-200 sm:text-[10px]">{settings.site_name}</p>
                   <h2 className="mt-0.5 break-words text-xs font-black leading-snug sm:text-sm lg:text-2xl lg:tracking-normal">Jadwal Cilegon Comedy Sharing</h2>
                 </div>
-                <span className="shrink-0 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.14em] text-white sm:px-3 sm:text-[10px] lg:absolute lg:right-6">CCS</span>
+                <div className="flex shrink-0 items-center gap-1.5 lg:absolute lg:right-6">
+                  <ShareButton
+                    title={`Jadwal CCS — ${schedule.title}`}
+                    text={shareText}
+                    url={`${window.location.origin}/`}
+                    image={schedule.poster_url}
+                    className="!h-8 !w-8 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none hover:!bg-transparent [&>svg]:!h-5 [&>svg]:!w-5 [&>svg]:!text-white"
+                  />
+                  <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.14em] text-white sm:px-3 sm:text-[10px]">CCS</span>
+                </div>
               </div>
               <div className={schedule.poster_url ? 'lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]' : ''}>
               {schedule.poster_url && (

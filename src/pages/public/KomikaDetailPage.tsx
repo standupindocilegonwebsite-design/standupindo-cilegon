@@ -57,6 +57,14 @@ export function KomikaDetailPage({ router, slug }: Props) {
   const [visibleOfficialCount, setVisibleOfficialCount] = useState(JOURNEY_PAGE_SIZE);
   const [visibleExternalCount, setVisibleExternalCount] = useState(JOURNEY_PAGE_SIZE);
   const [journeyError, setJourneyError] = useState('');
+  const [partnershipPhotoFile, setPartnershipPhotoFile] = useState<{ url: string; file: File } | null>(null);
+  const profileCardPhoto = komika?.photo_card || komika?.photo;
+  const profilePhotoUrl = profileCardPhoto
+    ? safeExternalUrl(profileCardPhoto)
+      ?? (profileCardPhoto.startsWith('/') && typeof window !== 'undefined'
+        ? new URL(profileCardPhoto, window.location.origin).toString()
+        : null)
+    : null;
 
   useEffect(() => {
     (async () => {
@@ -153,6 +161,33 @@ export function KomikaDetailPage({ router, slug }: Props) {
     })();
   }, [slug]);
 
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !profilePhotoUrl || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
+      setPartnershipPhotoFile(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(profilePhotoUrl, { signal: controller.signal });
+        if (!response.ok) throw new Error(`Gagal mengambil foto komika untuk dibagikan (${response.status}).`);
+        const imageBlob = await response.blob();
+        if (!imageBlob.type.startsWith('image/')) throw new Error('Foto komika bukan file gambar yang dapat dibagikan.');
+
+        const extension = imageBlob.type === 'image/png' ? 'png' : imageBlob.type === 'image/webp' ? 'webp' : 'jpg';
+        const file = new File([imageBlob], `${komika?.slug ?? 'komika'}-foto.${extension}`, { type: imageBlob.type });
+        if (navigator.canShare({ files: [file] })) setPartnershipPhotoFile({ url: profilePhotoUrl, file });
+      } catch (error) {
+        if ((error as DOMException)?.name !== 'AbortError') {
+          console.error('Gagal menyiapkan foto komika untuk dibagikan.', error);
+        }
+      }
+    })();
+
+    return () => controller.abort();
+  }, [komika?.slug, profilePhotoUrl]);
+
   if (loading) {
     return (
       <div className="animate-fade-in">
@@ -174,17 +209,31 @@ export function KomikaDetailPage({ router, slug }: Props) {
   const pageUrl = `${window.location.origin}/komika/${komika.slug}`;
   const karyaUrl = safeExternalUrl(komika.karya_url);
   const specialties = normalizeSpecialties(komika.specialties);
-  const profileCardPhoto = komika.photo_card || komika.photo;
-  const profilePhotoUrl = safeExternalUrl(profileCardPhoto)
-    ?? (profileCardPhoto?.startsWith('/') ? new URL(profileCardPhoto, window.location.origin).toString() : null);
   const stageName = formatStageName(komika.stage_name);
   const partnershipWhatsapp = settings.whatsapp_partnership || settings.whatsapp_admin;
-  const partnershipLinks = [
-    profilePhotoUrl ? `Foto Komika: ${profilePhotoUrl}` : null,
-    `Profil website: ${pageUrl}`,
-  ].filter(Boolean).join('\n');
-  const partnershipMessage = `Halo, saya ingin menanyakan informasi mengenai kerja sama dan penawaran penampilan untuk komika *${stageName}* dari *Standupindo Cilegon*.\n\n${partnershipLinks}\n\nMohon informasi lebih lanjut mengenai prosedur booking, ketersediaan jadwal, serta ketentuan atau penawaran untuk kebutuhan acara.\n\nTerima kasih atas waktu dan informasinya. Saya menantikan kabar selanjutnya.`;
+  const partnershipMessage = `Halo, saya ingin menanyakan informasi mengenai kerja sama dan penawaran penampilan untuk komika *${stageName}* dari *Standupindo Cilegon*.\n\nMohon informasi lebih lanjut mengenai prosedur booking, ketersediaan jadwal, serta ketentuan atau penawaran untuk kebutuhan acara.\n\nTerima kasih atas waktu dan informasinya. Saya menantikan kabar selanjutnya.`;
   const partnershipUrl = waLink(partnershipWhatsapp, partnershipMessage);
+
+  function handlePartnershipClick() {
+    const file = partnershipPhotoFile?.url === profilePhotoUrl ? partnershipPhotoFile.file : null;
+    if (file && typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+      void navigator.share({
+        title: `Kerja sama dengan ${stageName}`,
+        text: partnershipMessage,
+        files: [file],
+      }).catch((shareError: unknown) => {
+        if ((shareError as DOMException)?.name === 'AbortError') return;
+        console.error('Gagal membagikan foto komika untuk kerja sama.', shareError);
+        window.location.assign(partnershipUrl);
+      });
+      return;
+    }
+
+    const whatsappWindow = window.open(partnershipUrl, '_blank');
+    if (whatsappWindow) whatsappWindow.opener = null;
+    else window.location.assign(partnershipUrl);
+  }
+
   return (
     <div className="animate-fade-in">
       <PageHeader router={router} title={stageName} />
@@ -221,16 +270,15 @@ export function KomikaDetailPage({ router, slug }: Props) {
                     className="!rounded-full"
                   />
                   {!settingsLoading && partnershipUrl !== '#' && (
-                    <a
-                      href={partnershipUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={handlePartnershipClick}
                       aria-label={`Kerja sama untuk ${stageName}`}
                       title="Kerja Sama"
                       className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-white text-blue-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
                     >
                       <Handshake aria-hidden="true" className="h-[18px] w-[18px]" />
-                    </a>
+                    </button>
                   )}
                 </div>
               </div>

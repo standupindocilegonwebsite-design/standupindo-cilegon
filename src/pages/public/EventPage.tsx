@@ -298,9 +298,9 @@ export function EventPage({ router }: { router: Router }) {
                   <span className="h-8 w-1 shrink-0 rounded-full bg-blue-700" />
                   <h2 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Event Selesai</h2>
                 </div>
-                <span aria-label={`${completed.length} event selesai`} className="flex shrink-0 flex-col items-center text-white drop-shadow-[0_2px_10px_rgba(59,130,246,0.5)]">
-                  <AnimatedCount value={completed.length} className="text-4xl font-black leading-none tabular-nums sm:text-5xl" />
-                  <span className="mt-1 text-[10px] font-extrabold uppercase leading-none tracking-[0.18em] sm:text-xs">EVENT</span>
+                <span aria-label={`${completed.length} event selesai`} className="flex shrink-0 flex-col items-center text-white drop-shadow-[0_0_10px_rgba(59,130,246,0.8)]">
+                  <AnimatedCount value={completed.length} className="text-4xl font-black leading-none tabular-nums drop-shadow-[0_0_8px_rgba(96,165,250,0.95)] sm:text-5xl" />
+                  <span className="mt-1 text-[10px] font-extrabold uppercase leading-none tracking-[0.18em] drop-shadow-[0_0_6px_rgba(96,165,250,0.9)] sm:text-xs">EVENT</span>
                 </span>
               </div>
               <p className="pl-4 text-sm text-slate-300">Kenangan dari panggung yang pernah kita ramaikan.</p>

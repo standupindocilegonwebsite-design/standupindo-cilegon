@@ -267,7 +267,7 @@ export function HomePage({ router }: Props) {
             >
               <span className="min-w-0">
                 <span className="inline-flex rounded-full border border-amber-200/40 bg-amber-300/15 px-2.5 py-1 text-[10px] font-bold uppercase text-amber-100">Cerita tahunan</span>
-                <span className="mt-2 block text-xl font-black sm:text-2xl">Annual Recap {publishedRecap.year}</span>
+                <span className="mt-2 block text-xl font-black drop-shadow-[0_0_10px_rgba(103,232,249,0.8)] sm:text-2xl">Annual Recap {publishedRecap.year}</span>
                 <span className="mt-1 block text-sm text-cyan-50/85">Lihat kembali panggung dan cerita komunitas tahun ini.</span>
               </span>
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 transition group-hover:bg-white/20">

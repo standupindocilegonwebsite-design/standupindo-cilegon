@@ -44,6 +44,12 @@ export function TicketSelectionPage({ router, slug }: Props) {
           if (active) setTickets(offerings.sort((first, second) => first.sort_order - second.sort_order || first.price - second.price));
         } catch (availabilityError) {
           console.error('Ketersediaan tiket untuk event gagal dimuat.', availabilityError);
+          if (active) {
+            setTickets([]);
+            setLoadError(availabilityError instanceof Error
+              ? availabilityError.message
+              : 'Ketersediaan tiket gagal diperiksa. Coba segarkan halaman.');
+          }
         }
       }
       if (active) setLoading(false);
