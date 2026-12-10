@@ -86,6 +86,27 @@ function carouselEndPadding(itemCount: number): string {
     : 'pr-4';
 }
 
+function HomeSectionHeading({ eyebrow, title, subtitle, icon, ariaLabel, onClick }: { eyebrow: string; title: string; subtitle: string; icon: ReactNode; ariaLabel: string; onClick: () => void }) {
+  return (
+    <div className="home-section-header flex items-center justify-between gap-3 px-1 py-2 sm:gap-4 sm:px-2">
+      <div className="min-w-0 flex-1">
+        <div className="mb-1.5 flex items-center gap-3">
+          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-blue-400">{eyebrow}</span>
+          <span aria-hidden="true" className="h-[3px] w-5 rounded-full bg-blue-500" />
+        </div>
+        <h2 className="text-[clamp(1.875rem,8vw,2.25rem)] font-black leading-none tracking-[-0.05em] text-white">{title}<span className="text-blue-500">.</span></h2>
+        <p className="mt-1.5 text-sm font-medium text-blue-100/85">{subtitle}</p>
+      </div>
+      <button type="button" onClick={onClick} aria-label={ariaLabel} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-700 to-blue-500 text-white shadow-[0_8px_18px_rgba(29,78,216,0.35)] transition hover:brightness-110">
+        <span aria-hidden="true">{icon}</span>
+      </button>
+      <button type="button" onClick={onClick} className="hidden items-center gap-1 text-sm font-semibold text-blue-200 transition-all hover:gap-2 hover:text-white sm:inline-flex">
+        Lihat semua <ArrowRight className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
 export function HomePage({ router }: Props) {
   const { settings } = useSiteSettings();
   const [loading, setLoading] = useState(true);
@@ -280,18 +301,14 @@ export function HomePage({ router }: Props) {
         {/* EVENT MENDATANG */}
         <section data-home-reveal className={`home-reveal ${!loading && events.length === 0 ? 'home-empty-section' : ''}`}>
           {events.length > 0 ? (
-            <div className="home-section-header flex items-center justify-between gap-3 px-1 py-2 sm:gap-4 sm:px-2">
-              <div className="min-w-0 flex-1 border-l-2 border-blue-400 pl-3 sm:pl-4">
-                <h2 className="text-2xl font-black tracking-[-0.04em] text-white sm:text-3xl">Event Mendatang</h2>
-                <p className="mt-1 text-sm font-medium text-blue-100/80 sm:text-base">Malam penuh tawa bersama komika terbaik.</p>
-              </div>
-              <button type="button" onClick={() => router.navigate('/event')} aria-label="Lihat semua Event" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-300/25 bg-blue-400/10 text-blue-200 transition hover:bg-blue-400/20">
-                <CalendarDays aria-hidden="true" className="h-6 w-6" />
-              </button>
-              <button onClick={() => router.navigate('/event')} className="hidden items-center gap-1 text-sm font-semibold text-blue-200 transition-all hover:gap-2 hover:text-white sm:inline-flex">
-                Lihat semua <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
+            <HomeSectionHeading
+              eyebrow="Upcoming events"
+              title="Event Mendatang"
+              subtitle="Malam penuh tawa bersama komika terbaik."
+              icon={<CalendarDays className="h-7 w-7" />}
+              ariaLabel="Lihat semua Event"
+              onClick={() => router.navigate('/event')}
+            />
           ) : (
             <div className={`home-section-header flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4 ${!loading ? 'home-empty-section-header' : ''}`}>
               <div className={`min-w-0 flex-1 ${!loading ? 'home-empty-section-title' : 'border-l-4 border-l-amber-600 pl-3 sm:pl-4'}`}><SectionHeader title="Event Mendatang" subtitle="Malam penuh tawa bersama komika terbaik." align={!loading ? 'center' : 'left'} /></div>
@@ -333,18 +350,14 @@ export function HomePage({ router }: Props) {
         {/* OPEN MIC TERDEKAT */}
         <section data-home-reveal className={`home-reveal ${!loading && mics.length === 0 ? 'home-empty-section' : ''}`}>
           {mics.length > 0 ? (
-            <div className="home-section-header flex items-center justify-between gap-3 px-1 py-2 sm:gap-4 sm:px-2">
-              <div className="min-w-0 flex-1 border-l-2 border-blue-400 pl-3 sm:pl-4">
-                <h2 className="text-2xl font-black tracking-[-0.04em] text-white sm:text-3xl">Open Mic Terdekat</h2>
-                <p className="mt-1 text-sm font-medium text-blue-100/80 sm:text-base">Panggung terbuka untuk kamu tampil.</p>
-              </div>
-              <button type="button" onClick={() => router.navigate('/open-mic')} aria-label="Lihat semua Open Mic" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-300/25 bg-blue-400/10 text-blue-200 transition hover:bg-blue-400/20">
-                <Mic aria-hidden="true" className="h-6 w-6" />
-              </button>
-              <button onClick={() => router.navigate('/open-mic')} className="hidden items-center gap-1 text-sm font-semibold text-blue-200 transition-all hover:gap-2 hover:text-white sm:inline-flex">
-                Lihat semua <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
+            <HomeSectionHeading
+              eyebrow="Open mic"
+              title="Open Mic Terdekat"
+              subtitle="Panggung terbuka untuk kamu tampil."
+              icon={<Mic className="h-7 w-7" />}
+              ariaLabel="Lihat semua Open Mic"
+              onClick={() => router.navigate('/open-mic')}
+            />
           ) : (
             <div className={`home-section-header flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4 ${!loading ? 'home-empty-section-header' : ''}`}>
               <div className={`min-w-0 flex-1 ${!loading ? 'home-empty-section-title' : 'border-l-4 border-l-blue-700 pl-3 sm:pl-4'}`}><SectionHeader title="Open Mic Terdekat" subtitle="Panggung terbuka untuk kamu tampil." align={!loading ? 'center' : 'left'} /></div>
@@ -389,18 +402,14 @@ export function HomePage({ router }: Props) {
 
         {/* KOMIKA */}
         <section data-home-reveal className="home-reveal">
-          <div className="flex items-center justify-between gap-3 px-1 py-2 sm:gap-4 sm:px-2">
-            <div className="min-w-0 flex-1 border-l-2 border-blue-400 pl-3 sm:pl-4">
-              <h2 className="text-2xl font-black tracking-[-0.04em] text-white sm:text-3xl">Komika</h2>
-              <p className="mt-1 text-sm font-medium text-blue-100/80 sm:text-base">Kenali talent Standupindo Cilegon.</p>
-            </div>
-            <button type="button" onClick={() => router.navigate('/komika')} aria-label="Lihat semua Komika" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-300/25 bg-blue-400/10 text-blue-200 transition hover:bg-blue-400/20">
-              <Drama aria-hidden="true" className="h-6 w-6" />
-            </button>
-            <button onClick={() => router.navigate('/komika')} className="hidden items-center gap-1 text-sm font-semibold text-blue-200 transition-all hover:gap-2 hover:text-white sm:inline-flex">
-              Lihat semua <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
+          <HomeSectionHeading
+            eyebrow="Meet the talents"
+            title="Komika"
+            subtitle="Kenali talent Standupindo Cilegon."
+            icon={<Drama className="h-7 w-7" />}
+            ariaLabel="Lihat semua Komika"
+            onClick={() => router.navigate('/komika')}
+          />
           <div className="mt-6">
             {loading ? (
               <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">

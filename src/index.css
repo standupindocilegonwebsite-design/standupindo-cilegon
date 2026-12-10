@@ -778,6 +778,16 @@
 }
 
 @layer components {
+  .material-note-editor[data-theme='dark'] [data-material-table-object] {
+    border-color: #475569;
+    background-color: #0f172a;
+  }
+
+  .material-note-editor[data-theme='dark'] [data-material-cell] {
+    border-color: #334155;
+    color: #e2e8f0;
+  }
+
   .komika-recap-receipt,
   .komika-recap-receipt.font-mono,
   .komika-recap-receipt .font-mono {
@@ -2316,7 +2326,7 @@
   gap: clamp(0.75rem, 2.4vw, 1.5rem);
   padding-inline: max(0px, calc((100% - var(--komika-slide-width)) / 2));
   will-change: transform;
-  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .komika-coverflow-track[data-transition-disabled='true'] {
@@ -2336,7 +2346,7 @@
   transform-origin: center;
   opacity: 0.26;
   filter: saturate(0.68);
-  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease, filter 500ms ease;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease, filter 500ms ease;
 }
 
 .komika-coverflow-slide[data-coverflow-position='previous'] {

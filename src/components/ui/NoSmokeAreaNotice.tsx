@@ -39,6 +39,6 @@ export function NoSmokeAreaNotice({ detail = false, context = 'event', compact =
       </div>
     </div>
   ) : (
-    <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold ${compact ? 'bg-red-50 text-red-700 ring-1 ring-red-200' : 'bg-red-600 text-white shadow-sm shadow-red-600/20'}`}><CigaretteOff className="h-3.5 w-3.5" /> <span>No Smoke Area</span></span>
+    <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold ${compact ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300' : 'bg-amber-400 text-slate-950 shadow-sm shadow-amber-500/25'}`}><CigaretteOff className="h-3.5 w-3.5" /> <span>No Smoke Area</span></span>
   );
 }

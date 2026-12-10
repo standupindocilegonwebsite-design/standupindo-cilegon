@@ -5,7 +5,7 @@ import type { Material, MaterialSetlist, MaterialSetlistItem } from '@/lib/types
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 import { MemberModal } from '@/components/member/MemberModal';
-import { parseMaterialContent } from '@/lib/material-content';
+import { parseMaterialContent, sanitizeMaterialHtml } from '@/lib/material-content';
 import { PageHeader } from '@/components/PageHeader';
 import { downloadSetlistDocx, downloadSetlistPdf } from '@/lib/material-setlist-export';
 import { formatEstimatedDuration, formatSetlistDuration } from '@/lib/material-duration';
@@ -380,11 +380,20 @@ export function MemberMaterialSetlistsPage({ router }: { router: Router }) {
                   </header>
                   <div className={`space-y-4 px-4 py-5 font-serif text-[16px] leading-8 ${dark ? 'text-slate-200' : 'text-slate-700'}`}>
                     {parseMaterialContent(item.material?.content ?? '').map((block, blockIndex) => block.type === 'text' ? (
-                      <p key={`text-${blockIndex}`} className="whitespace-pre-line break-words">{block.text || 'Belum ada isi materi.'}</p>
+                      block.html
+                        ? <div key={`text-${blockIndex}`} className="break-words [&_p]:mb-2 [&_p:last-child]:mb-0 [&_h1]:mb-4 [&_h1]:text-2xl [&_h1]:font-black [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-bold [&_blockquote]:mx-0 [&_blockquote]:my-3 [&_blockquote]:rounded-r-lg [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:py-1 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1" dangerouslySetInnerHTML={{ __html: sanitizeMaterialHtml(block.html) }} />
+                        : <p key={`text-${blockIndex}`} className="whitespace-pre-line break-words">{block.text || 'Belum ada isi materi.'}</p>
                     ) : (
                       <div key={`table-${blockIndex}`} className={`overflow-x-auto rounded-lg border ${dark ? 'border-slate-700' : 'border-slate-200'}`}>
                         <table className="w-full border-collapse text-left text-sm">
-                          <tbody>{block.rows.map((row, rowIndex) => <tr key={`row-${rowIndex}`} className={`border-b last:border-b-0 ${dark ? 'border-slate-700' : 'border-slate-200'}`}>{row.map((cell, cellIndex) => <td key={`cell-${cellIndex}`} className={`border-r p-2 align-top last:border-r-0 ${dark ? 'border-slate-700' : 'border-slate-200'}`}>{cell || '\u00a0'}</td>)}</tr>)}</tbody>
+                          <tbody>{block.rows.map((row, rowIndex) => <tr key={`row-${rowIndex}`} className={`border-b last:border-b-0 ${dark ? 'border-slate-700' : 'border-slate-200'}`}>{row.map((cell, cellIndex) => {
+                            const cellHtml = block.htmlRows?.[rowIndex]?.[cellIndex];
+                            return <td key={`cell-${cellIndex}`} className={`border-r p-2 align-top last:border-r-0 ${rowIndex === 0 ? 'text-center' : ''} ${dark ? 'border-slate-700' : 'border-slate-200'}`}>
+                              {cellHtml
+                                ? <div className="break-words [&_p]:mb-2 [&_p:last-child]:mb-0 [&_h1]:text-xl [&_h1]:font-bold [&_h2]:text-lg [&_h2]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5" dangerouslySetInnerHTML={{ __html: sanitizeMaterialHtml(cellHtml) }} />
+                                : cell || '\u00a0'}
+                            </td>;
+                          })}</tr>)}</tbody>
                         </table>
                       </div>
                     ))}

@@ -192,7 +192,7 @@ export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], r
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><Users className="h-4 w-4 shrink-0 text-blue-600" />{isFull ? 'Slot penuh' : `${filled} Komika`}</p>
           </div>}
           <div className={isCompleted ? 'mt-3' : 'mt-2'}>
-            <NoSmokeAreaNotice compact={isCompleted} />
+            <NoSmokeAreaNotice />
           </div>
 
           <div className={`flex gap-2 ${isCompleted ? 'mt-auto pt-3' : 'mt-2 border-t border-slate-100 pt-2'}`}>
