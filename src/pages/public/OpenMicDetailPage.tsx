@@ -359,7 +359,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                 <div className="flex min-w-0 items-center gap-2.5"><Clock className="h-4 w-4 shrink-0 text-blue-600" /><span className="min-w-0 break-words">{mic.time} WIB</span></div>
                 {currentStatus === 'completed'
                   ? <LocationLink venue={mic.venue} location={mic.location} mapsUrl={mic.maps_url} className="!items-start !gap-2.5 !rounded-none !border-0 !bg-transparent !px-0 !py-0 !shadow-none" />
-                  : <LocationMapPanel venue={mic.venue} location={mic.location} mapsUrl={mic.maps_url} title={mic.title} completed={false} locationClassName="items-center gap-2.5" />}
+                  : <LocationMapPanel venue={mic.venue} location={mic.location} mapsUrl={mic.maps_url} title={mic.title} completed={false} locationClassName="gap-2.5" />}
               </div>
 
               {currentStatus !== 'completed' && <NoSmokeAreaNotice detail context="open-mic" />}

@@ -10,6 +10,7 @@ const STATIC_PATHS = [
   '/more/kerja-sama',
   '/more/kontak',
   '/more/gabung',
+  '/panduan',
   '/syarat-ketentuan',
   '/kebijakan-privasi',
 ];
@@ -26,6 +27,12 @@ function escapeXml(value) {
 
 function publicSlug(value) {
   return typeof value === 'string' && value.length > 0 && !/[\\/\u0000-\u001f]/.test(value);
+}
+
+function validLastmod(value) {
+  if (typeof value !== 'string') return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 async function fetchPublicRows(baseUrl, apiKey, table, select, filters = {}) {
@@ -74,28 +81,37 @@ export default async function handler(request, response) {
 
   try {
     const [openMics, events, komika, recaps] = await Promise.all([
-      fetchPublicRows(supabaseUrl, anonKey, 'open_mics', 'slug', { published: 'eq.true' }),
-      fetchPublicRows(supabaseUrl, anonKey, 'events', 'slug,documentation_photos', { published: 'eq.true' }),
-      fetchPublicRows(supabaseUrl, anonKey, 'komika', 'slug', { published: 'eq.true', status: 'eq.active' }),
-      fetchPublicRows(supabaseUrl, anonKey, 'annual_recaps', 'year,published', { published: 'eq.true', order: 'year.desc' }),
+      fetchPublicRows(supabaseUrl, anonKey, 'open_mics', 'slug,updated_at', { published: 'eq.true' }),
+      fetchPublicRows(supabaseUrl, anonKey, 'events', 'slug,documentation_photos,updated_at', { published: 'eq.true' }),
+      fetchPublicRows(supabaseUrl, anonKey, 'komika', 'slug,updated_at', { published: 'eq.true', status: 'eq.active' }),
+      fetchPublicRows(supabaseUrl, anonKey, 'annual_recaps', 'year,published,updated_at', { published: 'eq.true', order: 'year.desc' }),
     ]);
 
-    const paths = [
-      ...STATIC_PATHS,
-      ...openMics.filter((row) => publicSlug(row.slug)).map((row) => `/open-mic/${encodeURIComponent(row.slug)}`),
-      ...events.filter((row) => publicSlug(row.slug)).flatMap((row) => [
-        `/event/${encodeURIComponent(row.slug)}`,
-        ...(Array.isArray(row.documentation_photos) && row.documentation_photos.some((photo) => typeof photo === 'string' && photo.trim())
-          ? [`/event/${encodeURIComponent(row.slug)}/dokumentasi`]
-          : []),
-      ]),
-      ...komika.filter((row) => publicSlug(row.slug)).map((row) => `/komika/${encodeURIComponent(row.slug)}`),
+    const entries = [
+      ...STATIC_PATHS.map((path) => ({ path, lastmod: null })),
+      ...openMics.filter((row) => publicSlug(row.slug)).map((row) => ({
+        path: `/open-mic/${encodeURIComponent(row.slug)}`,
+        lastmod: validLastmod(row.updated_at),
+      })),
+      ...events.filter((row) => publicSlug(row.slug)).flatMap((row) => {
+        const lastmod = validLastmod(row.updated_at);
+        return [
+          { path: `/event/${encodeURIComponent(row.slug)}`, lastmod },
+          ...(Array.isArray(row.documentation_photos) && row.documentation_photos.some((photo) => typeof photo === 'string' && photo.trim())
+            ? [{ path: `/event/${encodeURIComponent(row.slug)}/dokumentasi`, lastmod }]
+            : []),
+        ];
+      }),
+      ...komika.filter((row) => publicSlug(row.slug)).map((row) => ({
+        path: `/komika/${encodeURIComponent(row.slug)}`,
+        lastmod: validLastmod(row.updated_at),
+      })),
       ...recaps.filter((row) => Number.isInteger(Number(row.year)) && Number(row.year) >= 1900)
-        .map((row) => `/recap/${Number(row.year)}`),
+        .map((row) => ({ path: `/recap/${Number(row.year)}`, lastmod: validLastmod(row.updated_at) })),
     ];
-    const uniquePaths = [...new Set(paths)];
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${uniquePaths
-      .map((path) => `  <url><loc>${escapeXml(new URL(path, SITE_ORIGIN).toString())}</loc></url>`)
+    const uniqueEntries = [...new Map(entries.map((entry) => [entry.path, entry])).values()];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${uniqueEntries
+      .map(({ path, lastmod }) => `  <url><loc>${escapeXml(new URL(path, SITE_ORIGIN).toString())}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`)
       .join('\n')}\n</urlset>`;
 
     response.setHeader('Content-Type', 'application/xml; charset=utf-8');

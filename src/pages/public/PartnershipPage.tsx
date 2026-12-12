@@ -61,9 +61,9 @@ export function PartnershipPage({ router, settings }: { router: Router; settings
 
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">Partnership</p>
-                  <h1 className="mt-1 text-xl font-black tracking-[-0.04em] text-slate-900 sm:text-2xl">
+                  <h2 className="mt-1 text-xl font-black tracking-[-0.04em] text-slate-900 sm:text-2xl">
                     {settings.site_name}
-                  </h1>
+                  </h2>
                 </div>
 
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-100 to-blue-50 text-blue-700 shadow-inner ring-1 ring-blue-100">

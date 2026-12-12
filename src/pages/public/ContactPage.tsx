@@ -90,7 +90,7 @@ export function ContactPage({ router, settings }: { router: Router; settings: Si
           <div className="rounded-[30px] border border-slate-200 bg-[radial-gradient(circle_at_top,_rgba(96,165,250,0.12),_transparent_42%),linear-gradient(180deg,_#ffffff_0%,_#f8fbff_100%)] p-4 shadow-[0_18px_45px_rgba(15,23,42,0.06)] sm:p-6">
             <div className="rounded-[24px] border border-blue-100 bg-white/90 p-5 text-center shadow-[0_10px_25px_rgba(37,99,235,0.06)]">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">Stay connected</p>
-              <h1 className="mt-1 text-2xl font-black tracking-[-0.04em] text-slate-900 sm:text-3xl">Kontak & Sosial Media</h1>
+              <h2 className="mt-1 text-2xl font-black tracking-[-0.04em] text-slate-900 sm:text-3xl">Kontak & Sosial Media</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">{settings.short_description?.trim() || `Temukan kabar terbaru dan hubungi ${settings.site_name} melalui kanal resmi kami.`}</p>
             </div>
 

@@ -38,6 +38,7 @@ export function setPageMetadata({ path, title, description, image, siteName = 'S
   const canonicalUrl = new URL(canonicalPath, SITE_ORIGIN).toString();
   const imageUrl = new URL(image || DEFAULT_IMAGE, SITE_ORIGIN).toString();
   document.title = title;
+  document.querySelector('meta[name="robots"]')?.remove();
 
   setMeta('name', 'description', description);
   let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
@@ -60,9 +61,17 @@ export function setPageMetadata({ path, title, description, image, siteName = 'S
   setMeta('name', 'twitter:image', imageUrl);
 }
 
+export function setNoIndexMetadata(title: string, description = 'Halaman ini tidak tersedia.') {
+  clearPageMetadata();
+  document.title = title;
+  setMeta('name', 'robots', 'noindex, follow');
+  setMeta('name', 'description', description);
+}
+
 export function clearPageMetadata() {
   document.querySelector('link[rel="canonical"]')?.remove();
   document.querySelector('meta[name="description"]')?.remove();
+  document.querySelector('meta[name="robots"]')?.remove();
   document.querySelector('meta[property="og:title"]')?.remove();
   document.querySelector('meta[property="og:description"]')?.remove();
   document.querySelector('meta[property="og:url"]')?.remove();

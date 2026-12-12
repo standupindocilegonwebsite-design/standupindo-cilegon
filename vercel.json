@@ -1,6 +1,28 @@
 {
   "rewrites": [
     {
+      "source": "/open-mic/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber)"
+        }
+      ],
+      "destination": "/api/public-preview?type=open-mic&slug=:slug"
+    },
+    {
+      "source": "/event/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber)"
+        }
+      ],
+      "destination": "/api/public-preview?type=event&slug=:slug"
+    },
+    {
       "source": "/komika/:slug",
       "has": [
         {

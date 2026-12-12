@@ -1,4 +1,5 @@
 const SITE_NAME = 'Standupindo Cilegon';
+const SITE_ORIGIN = 'https://www.standupindocilegon.id';
 const DEFAULT_IMAGE = '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png';
 
 function escapeHtml(value) {
@@ -19,10 +20,8 @@ export default async function handler(request, response) {
     return;
   }
 
-  const protocol = String(request.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
-  const host = request.headers['x-forwarded-host'] || request.headers.host || 'standupindocilegon.com';
-  const origin = `${protocol}://${host}`;
-  const canonicalUrl = new URL(`/komika/${encodeURIComponent(slug)}`, origin).toString();
+  const origin = SITE_ORIGIN;
+  const canonicalUrl = new URL(`/komika/${encodeURIComponent(slug)}`, SITE_ORIGIN).toString();
   let profile = null;
 
   if (process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_ANON_KEY) {

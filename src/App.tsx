@@ -50,7 +50,7 @@ import { MemberNotificationCountsProvider } from '@/components/nav/MemberNotific
 const EvaluatorEvaluationPage = lazy(() => import('@/pages/evaluator/EvaluatorEvaluationPage').then(({ EvaluatorEvaluationPage }) => ({ default: EvaluatorEvaluationPage })));
 import { EmptyState } from '@/components/ui/EmptyState';
 import { AppCredit } from '@/components/AppCredit';
-import { clearPageMetadata, setPageMetadata } from '@/lib/seo';
+import { setNoIndexMetadata, setPageMetadata } from '@/lib/seo';
 
 function updateSeo(path: string, siteName: string) {
   const pages: Record<string, { title: string; description: string }> = {
@@ -105,8 +105,7 @@ function updateSeo(path: string, siteName: string) {
   };
   const page = pages[path];
   if (!page) {
-    document.title = siteName;
-    clearPageMetadata();
+    setNoIndexMetadata(`Halaman tidak ditemukan | ${siteName}`);
     return;
   }
   setPageMetadata({ path, ...page, siteName });

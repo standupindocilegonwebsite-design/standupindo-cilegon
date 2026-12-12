@@ -57,7 +57,7 @@ export function AboutPage({ router, settings }: { router: Router; settings: Site
                   </div>
                 </button>
                 <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">Community</p>
-                <h1 className="mt-1 text-2xl font-black tracking-[-0.04em] text-slate-900 sm:text-3xl">{settings.site_name}</h1>
+                <h2 className="mt-1 text-2xl font-black tracking-[-0.04em] text-slate-900 sm:text-3xl">{settings.site_name}</h2>
                 <p className="mt-3 text-sm leading-6 text-slate-500 sm:text-base">{settings.short_description}</p>
                 <button onClick={() => router.navigate('/more/gabung')} className="btn-primary mt-5 w-full">Gabung Komunitas</button>
               </div>
