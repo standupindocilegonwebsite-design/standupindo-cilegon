@@ -31,8 +31,9 @@ export type AnnualRecapStats = {
   spotlightEvent: { id: string; title: string; date: string; poster: string | null; photo: string | null; ticketsSold: number } | null;
 };
 
-type RecapOpenMic = { id: string; title: string; date: string; venue: string; location: string; poster: string | null };
-type RecapEvent = { id: string; title: string; date: string; poster: string | null; documentation_photos: string[] | null };
+type RecapOpenMic = { id: string; title: string; date: string; status: string; venue: string; location: string; poster: string | null };
+type RecapEvent = { id: string; title: string; date: string; status: string; poster: string | null; documentation_photos: string[] | null };
+type HistoricalOpenMic = { id: string; date: string; status: string };
 type RecapEventLineup = { event_id: string; komika_id: string | null; performer_name: string; role_category: string };
 type AttendedRegistration = {
   open_mic_id: string;
@@ -103,14 +104,17 @@ export async function loadAnnualRecapStats(year: number, options: { adminPreview
   const fromDate = `${year}-01-01`;
   const yearEnd = `${year + 1}-01-01`;
   const currentYear = Number(getJakartaDate().slice(0, 4));
-  const untilDate = year === currentYear ? getJakartaDate() : yearEnd;
+  const today = getJakartaDate();
+  const untilDate = year === currentYear
+    ? new Date(Date.parse(`${today}T00:00:00.000Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    : yearEnd;
 
   const [openMicResult, eventResult, attendanceHistoryResult, newMemberResult] = await Promise.all([
-    supabase.from('open_mics').select('id, title, date, venue, location, poster')
+    supabase.from('open_mics').select('id, title, date, status, venue, location, poster')
       .eq('published', true).neq('status', 'cancelled').gte('date', fromDate).lt('date', untilDate).order('date', { ascending: true }),
-    supabase.from('events').select('id, title, date, poster, documentation_photos')
+    supabase.from('events').select('id, title, date, status, poster, documentation_photos')
       .eq('published', true).neq('status', 'cancelled').gte('date', fromDate).lt('date', untilDate).order('date', { ascending: true }),
-    supabase.from('open_mics').select('id, date')
+    supabase.from('open_mics').select('id, date, status')
       .eq('published', true).neq('status', 'cancelled').lt('date', untilDate),
     supabase.from('komika').select('id', { count: 'exact', head: true })
       .eq('published', true).eq('status', 'active').eq('joined_at', String(year)),
@@ -123,7 +127,10 @@ export async function loadAnnualRecapStats(year: number, options: { adminPreview
 
   const openMics = (openMicResult.data ?? []) as RecapOpenMic[];
   const events = (eventResult.data ?? []) as RecapEvent[];
-  const historicalOpenMics = attendanceHistoryResult.data ?? [];
+  const historicalOpenMics = ((attendanceHistoryResult.data ?? []) as HistoricalOpenMic[])
+    .filter((openMic) => openMic.date < today || openMic.status === 'completed');
+  const eligibleOpenMics = openMics.filter((openMic) => openMic.date < today || openMic.status === 'completed');
+  const eligibleEvents = events.filter((event) => event.date < today || event.status === 'completed');
   const historicalOpenMicIds = historicalOpenMics.map((openMic) => openMic.id);
   const dateByOpenMicId = new Map(historicalOpenMics.map((openMic) => [openMic.id, openMic.date]));
   const registrations: AttendedRegistration[] = [];
@@ -138,10 +145,10 @@ export async function loadAnnualRecapStats(year: number, options: { adminPreview
     registrations.push(...((data ?? []) as AttendedRegistration[]));
   }
 
-  const currentOpenMicIds = new Set(openMics.map((openMic) => openMic.id));
+  const currentOpenMicIds = new Set(eligibleOpenMics.map((openMic) => openMic.id));
   const currentRegistrations = registrations.filter((registration) => currentOpenMicIds.has(registration.open_mic_id));
   const eventLineups: RecapEventLineup[] = [];
-  for (const eventIds of chunkValues(events.map((event) => event.id))) {
+  for (const eventIds of chunkValues(eligibleEvents.map((event) => event.id))) {
     const { data, error } = await supabase.from('event_lineups')
       .select('event_id, komika_id, performer_name, role_category')
       .in('event_id', eventIds)
@@ -191,7 +198,7 @@ export async function loadAnnualRecapStats(year: number, options: { adminPreview
   eventLineups.forEach((entry) => addPerformerIdentity(entry.komika_id, entry.performer_name));
 
   const monthlyCounts = Array.from({ length: 12 }, () => 0);
-  [...openMics, ...events].forEach(({ date }) => {
+  [...eligibleOpenMics, ...eligibleEvents].forEach(({ date }) => {
     const monthIndex = Number(date.slice(5, 7)) - 1;
     if (monthIndex >= 0 && monthIndex < monthlyCounts.length) monthlyCounts[monthIndex] += 1;
   });
@@ -282,7 +289,7 @@ export async function loadAnnualRecapStats(year: number, options: { adminPreview
   });
 
   const byCount = <T extends { count: number }>(first: T, second: T) => second.count - first.count;
-  const photoCandidates = [...events].reverse().flatMap((event) => {
+  const photoCandidates = [...eligibleEvents].reverse().flatMap((event) => {
     const documentationPhotos = Array.isArray(event.documentation_photos) ? event.documentation_photos : [];
     return documentationPhotos.map((url, photoIndex) => ({ id: `${event.id}-${photoIndex}`, eventId: event.id, eventTitle: event.title, date: event.date, url }));
   }).filter((photo) => Boolean(photo.url?.trim())).slice(0, 36);
@@ -296,7 +303,7 @@ export async function loadAnnualRecapStats(year: number, options: { adminPreview
   const photoCandidatesByEvent = new Map<string, number>();
   suitablePhotos.forEach((photo) => photoCandidatesByEvent.set(photo.eventId, (photoCandidatesByEvent.get(photo.eventId) ?? 0) + 1));
   const eventsWithPhotoSet = new Set([...photoCandidatesByEvent.entries()].filter(([, count]) => count >= 3).map(([eventId]) => eventId));
-  const posterCandidates = events.filter((event): event is RecapEvent & { poster: string } => Boolean(event.poster?.trim()) && !eventsWithPhotoSet.has(event.id)).slice(-12);
+  const posterCandidates = eligibleEvents.filter((event): event is RecapEvent & { poster: string } => Boolean(event.poster?.trim()) && !eventsWithPhotoSet.has(event.id)).slice(-12);
   const posterDimensions = await Promise.all(posterCandidates.map((event) => loadImageDimensions(event.poster)));
   const eventPosters = posterCandidates.filter((_, index) => {
     const dimensions = posterDimensions[index];
@@ -330,7 +337,7 @@ export async function loadAnnualRecapStats(year: number, options: { adminPreview
     ticketsSoldByEvent = new Map(ticketStats.events.map((event) => [event.eventId, event.ticketsSold]));
   }
 
-  const eventById = new Map(events.map((event) => [event.id, event]));
+  const eventById = new Map(eligibleEvents.map((event) => [event.id, event]));
   const spotlightEntry = [...ticketsSoldByEvent.entries()].sort((first, second) => second[1] - first[1])[0];
   const spotlightEventRow = spotlightEntry && spotlightEntry[1] > 0 ? eventById.get(spotlightEntry[0]) : null;
   const spotlightDocumentation = eventPhotos.find((photo) => photo.eventId === spotlightEventRow?.id)?.url ?? null;
@@ -338,8 +345,8 @@ export async function loadAnnualRecapStats(year: number, options: { adminPreview
     .filter((date) => date >= fromDate && date < untilDate).length;
 
   return {
-    openMicCount: openMics.length,
-    eventCount: events.length,
+    openMicCount: eligibleOpenMics.length,
+    eventCount: eligibleEvents.length,
     appearanceCount: currentRegistrations.length + eventLineups.length,
     totalPerformerCount: performerIdentities.size,
     firstTimePerformerCount,
@@ -376,7 +383,7 @@ export async function loadAnnualRecapStats(year: number, options: { adminPreview
     })(),
     topCommunities: [...communityCounts.values()].sort(byCount).slice(0, 3),
     independentAppearanceCount,
-    topOpenMics: openMics.map((openMic) => ({
+    topOpenMics: eligibleOpenMics.map((openMic) => ({
       id: openMic.id,
       title: openMic.title,
       date: openMic.date,

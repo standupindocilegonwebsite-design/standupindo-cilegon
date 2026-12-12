@@ -1276,8 +1276,6 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
                 ? notificationCounts['ticket-orders']
                 : item.key === 'open-mic-list'
                   ? pendingRegistrationCount
-                  : item.key === 'open-mic' && !isOpenMicAdmin
-                    ? pendingRegistrationCount
                   : item.key === 'open-mic-history'
                     ? pendingHistoryCount
                     : item.key === 'events'
@@ -1316,7 +1314,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
           {section === 'account-management' && isAdmin && <AccountManagementLanding onNavigate={navigateSection} />}
           {section === 'ccs-schedule' && (isAdmin || isOpenMicAdmin) && <CcsScheduleAdminPage />}
           {section === 'open-mic' && <OpenMicManagement rows={openMics} registrations={registrations} loading={loading} showRegistrants={isAdmin} onAdd={() => { setEditing(null); setModal('open-mic'); }} onEdit={(row) => { setEditing(row); setModal('open-mic'); }} onDelete={(id) => deleteRow('open_mics', id)} onTogglePublish={(id, val) => togglePublish('open_mics', id, val)} onViewRegistrants={(m) => router.navigate(`/admin/pendaftar/${m.id}`)} />}
-          {section === 'open-mic-list' && <PolishedOpenMicRosterView mode="registrants" openMics={openMics} registrations={registrations} komika={komika} loading={loading} onReload={load} />}
+          {section === 'open-mic-list' && <PolishedOpenMicRosterView mode="registrants" openMics={openMics} registrations={registrations} komika={komika} loading={loading} onReload={load} initialRegistrationId={router.query.get('notificationRegistrationId')} />}
           {section === 'open-mic-performers' && <PolishedOpenMicRosterView mode="performers" openMics={openMics} registrations={registrations} komika={komika} loading={loading} onReload={load} />}
           {section === 'registrants' && <RegistrantsView openMicId={registrantOpenMicId} komika={komika} onBack={() => router.navigate(isAdmin ? '/admin/open-mic' : '/admin/open-mic-list')} initialRegistrationId={router.query.get('notificationRegistrationId')} />}
           {section === 'event-participants' && <EventParticipantsView eventId={router.path.split('/').filter(Boolean)[2] ?? ''} onBack={() => router.navigate('/admin/events')} initialParticipantId={router.query.get('notificationParticipantId')} />}
@@ -1378,15 +1376,13 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
             ? notificationCounts['ticket-orders']
             : item.key === 'open-mic-list'
               ? pendingRegistrationCount
-              : item.key === 'open-mic'
-                ? pendingRegistrationCount
-                : item.key === 'open-mic-history'
-                  ? pendingHistoryCount
-                  : item.key === 'events'
-                    ? pendingEventCount
-                    : item.key === 'applications'
-                      ? communityPendingCount
-                      : item.key === 'more' ? moreUnreadCount : 0;
+              : item.key === 'open-mic-history'
+                ? pendingHistoryCount
+                : item.key === 'events'
+                  ? pendingEventCount
+                  : item.key === 'applications'
+                    ? communityPendingCount
+                    : item.key === 'more' ? moreUnreadCount : 0;
           const isActive = item.key === 'dashboard'
             ? section === 'dashboard'
             : item.key === 'open-mic'
@@ -2483,10 +2479,11 @@ function GeneralRegistrantSearch({ registrations, komika, onSelect }: { registra
   );
 }
 
-function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, loading, onReload }: { mode: 'registrants' | 'performers'; openMics: OpenMic[]; registrations: OpenMicRegistration[]; komika: Komika[]; loading: boolean; onReload: () => Promise<void> }) {
+function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, loading, onReload, initialRegistrationId }: { mode: 'registrants' | 'performers'; openMics: OpenMic[]; registrations: OpenMicRegistration[]; komika: Komika[]; loading: boolean; onReload: () => Promise<void>; initialRegistrationId?: string | null }) {
   const { confirm, showAlert } = useAppDialog();
   const { settings } = useSiteSettings();
   const periodTabsRef = useRef<HTMLDivElement>(null);
+  const handledInitialRegistrationId = useRef<string | null>(null);
   const [selectedOpenMicId, setSelectedOpenMicId] = useState('all');
   const [search, setSearch] = useState('');
   const [folder, setFolder] = useState<'upcoming' | 'completed'>('upcoming');
@@ -2534,6 +2531,29 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
     return { openMic, allRows, rows: visibleRows };
   }).filter((group) => (isPerformerView ? (folder === 'upcoming' ? group.openMic.date >= today : group.openMic.date < today) : group.openMic.date >= today) && (isPerformerView ? group.rows.length > 0 : selectedOpenMicId === 'all' ? group.rows.length > 0 || group.allRows.length === 0 : group.openMic.id === selectedOpenMicId));
   const pendingOpenMic = pendingAction ? openMics.find((openMic) => openMic.id === pendingAction.row.open_mic_id) : null;
+
+  useEffect(() => {
+    if (!initialRegistrationId || isPerformerView || loading || handledInitialRegistrationId.current === initialRegistrationId) return;
+    handledInitialRegistrationId.current = initialRegistrationId;
+    const target = registrations.find((row) => row.id === initialRegistrationId);
+    if (!target) {
+      setNotice({ message: 'Pendaftar Open Mic dari notifikasi sudah tidak tersedia atau tidak dapat diakses.', variant: 'warning' });
+      return;
+    }
+
+    setSelectedOpenMicId(target.open_mic_id);
+    setStatusFolder('incoming');
+    setCollapsed((current) => {
+      const next = new Set(current);
+      next.delete(target.open_mic_id);
+      return next;
+    });
+    if (target.status === 'pending') {
+      setPendingAction({ row: target, type: 'confirm' });
+    } else {
+      setNotice({ message: 'Status pendaftar ini sudah berubah. Periksa kembali statusnya sebelum melanjutkan.', variant: 'warning' });
+    }
+  }, [initialRegistrationId, isPerformerView, loading, registrations]);
 
   async function performAction() {
     if (!pendingAction) return;

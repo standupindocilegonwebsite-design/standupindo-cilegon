@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Router } from '@/lib/router';
 import { loadAnnualRecapStats, type AnnualRecapRecord, type AnnualRecapStats } from '@/lib/annual-recap';
 import { supabase } from '@/lib/supabase';
@@ -13,6 +13,7 @@ export function AnnualRecapPage({ router, year }: { router: Router; year: string
   const [stats, setStats] = useState<AnnualRecapStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const statsRequestRevision = useRef(0);
   const yearNumber = Number(year);
   const validYear = /^\d{4}$/.test(year) && Number.isInteger(yearNumber) && yearNumber >= 1900;
 
@@ -65,17 +66,60 @@ export function AnnualRecapPage({ router, year }: { router: Router; year: string
         description: seoDescription(recap.closing_narrative, `Lihat kilas balik kegiatan, panggung, dan cerita Standupindo Cilegon pada ${recap.year}.`),
       });
 
+      const requestRevision = ++statsRequestRevision.current;
       try {
         const nextStats = await loadAnnualRecapStats(yearNumber);
-        if (active) setStats(nextStats);
+        if (active && requestRevision === statsRequestRevision.current) setStats(nextStats);
       } catch {
-        if (active) setLoadError(true);
+        if (active && requestRevision === statsRequestRevision.current) setLoadError(true);
       }
       if (active) setLoading(false);
     })();
 
     return () => { active = false; };
   }, [validYear, yearNumber]);
+
+  useEffect(() => {
+    if (!validYear || !record) return undefined;
+    let active = true;
+    let refreshTimeout: number | undefined;
+    const refreshStats = () => {
+      if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
+      refreshTimeout = window.setTimeout(() => {
+        refreshTimeout = undefined;
+        const requestRevision = ++statsRequestRevision.current;
+        void loadAnnualRecapStats(yearNumber).then((nextStats) => {
+          if (!active || requestRevision !== statsRequestRevision.current) return;
+          setStats(nextStats);
+          setLoadError(false);
+        }).catch((error: unknown) => {
+          console.error('Annual Recap gagal diperbarui.', error);
+          if (active && requestRevision === statsRequestRevision.current) setLoadError(true);
+        });
+      }, 250);
+    };
+    const refreshOnResume = () => {
+      if (document.visibilityState === 'visible') refreshStats();
+    };
+    const channel = supabase.channel(`annual-recap-stats-${yearNumber}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mics' }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mic_registrations' }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_lineups' }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'komika' }, refreshStats)
+      .subscribe();
+    window.addEventListener('pageshow', refreshOnResume);
+    window.addEventListener('focus', refreshOnResume);
+    document.addEventListener('visibilitychange', refreshOnResume);
+    return () => {
+      active = false;
+      if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
+      window.removeEventListener('pageshow', refreshOnResume);
+      window.removeEventListener('focus', refreshOnResume);
+      document.removeEventListener('visibilitychange', refreshOnResume);
+      void supabase.removeChannel(channel);
+    };
+  }, [record, validYear, yearNumber]);
 
   if (loading) {
     return (

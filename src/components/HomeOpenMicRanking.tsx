@@ -232,19 +232,54 @@ export function HomeOpenMicRanking({ adminPublished, publishing = false, onPubli
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError('');
-    void loadRankings(year).then((result) => {
-      if (!active) return;
-      setRankings(result.rankings);
-      setPreviousRankings(result.previousRanks);
-    }).catch((loadError: unknown) => {
-      console.error('Gagal memuat ranking Open Mic di Home.', loadError);
-      if (active) setError('Ranking Open Mic belum dapat dimuat. Silakan coba beberapa saat lagi.');
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
-    return () => { active = false; };
+    let requestRevision = 0;
+    let refreshTimeout: number | undefined;
+    const refresh = (showLoading = false) => {
+      const currentRevision = ++requestRevision;
+      if (showLoading) setLoading(true);
+      setError('');
+      void loadRankings(year).then((result) => {
+        if (!active || currentRevision !== requestRevision) return;
+        setRankings(result.rankings);
+        setPreviousRankings(result.previousRanks);
+      }).catch((loadError: unknown) => {
+        console.error('Gagal memuat ranking Open Mic di Home.', loadError);
+        if (active && currentRevision === requestRevision) {
+          setError('Ranking Open Mic belum dapat dimuat. Silakan coba beberapa saat lagi.');
+        }
+      }).finally(() => {
+        if (active && currentRevision === requestRevision) setLoading(false);
+      });
+    };
+    const scheduleRefresh = () => {
+      if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
+      refreshTimeout = window.setTimeout(() => {
+        refreshTimeout = undefined;
+        refresh();
+      }, 250);
+    };
+    const refreshOnResume = () => {
+      if (document.visibilityState === 'visible') scheduleRefresh();
+    };
+    const channel = supabase.channel(`home-open-mic-ranking-${year}`);
+    channel
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mics' }, scheduleRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mic_registrations' }, scheduleRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'komika' }, scheduleRefresh)
+      .subscribe();
+    window.addEventListener('pageshow', refreshOnResume);
+    window.addEventListener('focus', refreshOnResume);
+    document.addEventListener('visibilitychange', refreshOnResume);
+    refresh(true);
+    return () => {
+      active = false;
+      requestRevision += 1;
+      if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
+      window.removeEventListener('pageshow', refreshOnResume);
+      window.removeEventListener('focus', refreshOnResume);
+      document.removeEventListener('visibilitychange', refreshOnResume);
+      void supabase.removeChannel(channel);
+    };
   }, [year]);
 
   const currentRankings = useMemo(() => ({

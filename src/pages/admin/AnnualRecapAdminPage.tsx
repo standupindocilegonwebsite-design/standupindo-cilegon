@@ -37,6 +37,7 @@ export function AnnualRecapAdminPage({ onNotice }: { onNotice: (message: string,
   const [musicUploading, setMusicUploading] = useState(false);
   const [musicError, setMusicError] = useState('');
   const musicInputRef = useRef<HTMLInputElement>(null);
+  const statsRequestRevision = useRef(0);
 
   const validYearInput = /^\d{4}$/.test(yearInput)
     && Number(yearInput) >= 1900
@@ -103,17 +104,59 @@ export function AnnualRecapAdminPage({ onNotice }: { onNotice: (message: string,
       setClosingNarrative(nextRecord?.closing_narrative?.trim() || DEFAULT_RECAP_CLOSING);
       setMusicUrl(nextRecord?.music_url ?? '');
 
+      const requestRevision = ++statsRequestRevision.current;
       try {
         const nextStats = await loadAnnualRecapStats(selectedYear, { adminPreview: true });
-        if (active) setStats(nextStats);
+        if (active && requestRevision === statsRequestRevision.current) setStats(nextStats);
       } catch {
-        if (active) setStatsError(true);
+        if (active && requestRevision === statsRequestRevision.current) setStatsError(true);
       }
       setLoading(false);
     })();
 
     return () => {
       active = false;
+    };
+  }, [selectedYear]);
+
+  useEffect(() => {
+    let active = true;
+    let refreshTimeout: number | undefined;
+    const refreshStats = () => {
+      if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
+      refreshTimeout = window.setTimeout(() => {
+        refreshTimeout = undefined;
+        const requestRevision = ++statsRequestRevision.current;
+        void loadAnnualRecapStats(selectedYear, { adminPreview: true }).then((nextStats) => {
+          if (!active || requestRevision !== statsRequestRevision.current) return;
+          setStats(nextStats);
+          setStatsError(false);
+        }).catch((error: unknown) => {
+          console.error('Preview Annual Recap gagal diperbarui.', error);
+          if (active && requestRevision === statsRequestRevision.current) setStatsError(true);
+        });
+      }, 250);
+    };
+    const refreshOnResume = () => {
+      if (document.visibilityState === 'visible') refreshStats();
+    };
+    const channel = supabase.channel(`annual-recap-admin-stats-${selectedYear}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mics' }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mic_registrations' }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_lineups' }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'komika' }, refreshStats)
+      .subscribe();
+    window.addEventListener('pageshow', refreshOnResume);
+    window.addEventListener('focus', refreshOnResume);
+    document.addEventListener('visibilitychange', refreshOnResume);
+    return () => {
+      active = false;
+      if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
+      window.removeEventListener('pageshow', refreshOnResume);
+      window.removeEventListener('focus', refreshOnResume);
+      document.removeEventListener('visibilitychange', refreshOnResume);
+      void supabase.removeChannel(channel);
     };
   }, [selectedYear]);
 

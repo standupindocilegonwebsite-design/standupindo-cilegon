@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type TransitionEvent as ReactTransitionEvent, type WheelEvent as ReactWheelEvent } from 'react';
+import { flushSync } from 'react-dom';
 import type { Router } from '@/lib/router';
 import type { Komika } from '@/lib/types';
 import { KomikaCard } from '@/components/cards/KomikaCard';
@@ -35,9 +36,9 @@ interface WheelGesture {
   deltaX: number;
 }
 
-const SLIDE_TRANSITION_MS = 700;
-const AUTO_SLIDE_MS = 3500;
-const REAL_COPY = 1;
+const SLIDE_TRANSITION_MS = 760;
+const AUTO_SLIDE_MS = 3000;
+const REAL_COPY = 2;
 
 function getTranslateX(element: HTMLElement): number {
   const transform = window.getComputedStyle(element).transform;
@@ -50,7 +51,7 @@ function getTranslateX(element: HTMLElement): number {
 
 export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Props) {
   const initialSourceIndex = Math.max(0, Math.min(7, komika.length - 1));
-  const initialVirtualIndex = komika.length > 1 ? komika.length * REAL_COPY + initialSourceIndex : 0;
+  const initialVirtualIndex = komika.length > 1 ? REAL_COPY + initialSourceIndex : 0;
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const activeVirtualIndexRef = useRef(initialVirtualIndex);
@@ -64,10 +65,12 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
   const suppressClickRef = useRef(false);
   const isAnimatingRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(initialSourceIndex);
+  const [renderedTrackOffset, setRenderedTrackOffset] = useState(0);
   const [transitionEnabled, setTransitionEnabled] = useState(false);
   const [paused, setPaused] = useState(false);
   const [animating, setAnimating] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
 
   const slides = useMemo<Slide[]>(() => {
     if (komika.length < 2) {
@@ -79,17 +82,39 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
       }));
     }
 
-    return Array.from({ length: 3 }, (_, copyIndex) => komika.map((item, sourceIndex) => ({
-      key: `${copyIndex === REAL_COPY ? 'komika' : `clone-${copyIndex}`}-${item.id}`,
-      komika: item,
-      sourceIndex,
-      clone: copyIndex !== REAL_COPY,
-    }))).flat();
+    const previousIndexes = [komika.length - 2, komika.length - 1];
+    const nextIndexes = [0, 1];
+
+    return [
+      ...previousIndexes.map((sourceIndex) => ({
+        key: `clone-previous-${sourceIndex}-${komika[sourceIndex].id}`,
+        komika: komika[sourceIndex],
+        sourceIndex,
+        clone: true,
+      })),
+      ...komika.map((item, sourceIndex) => ({
+        key: `komika-${item.id}`,
+        komika: item,
+        sourceIndex,
+        clone: false,
+      })),
+      ...nextIndexes.map((sourceIndex) => ({
+        key: `clone-next-${sourceIndex}-${komika[sourceIndex].id}`,
+        komika: komika[sourceIndex],
+        sourceIndex,
+        clone: true,
+      })),
+    ];
   }, [komika]);
 
   const updateTrackOffset = useCallback((offset: number) => {
     trackOffsetRef.current = offset;
     if (trackRef.current) trackRef.current.style.transform = `translate3d(${offset}px, 0, 0)`;
+  }, []);
+
+  const commitTrackOffset = useCallback((offset: number) => {
+    trackOffsetRef.current = offset;
+    setRenderedTrackOffset(offset);
   }, []);
 
   const updateActiveIndex = useCallback((index: number) => {
@@ -145,10 +170,12 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
       window.clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = null;
     }
-    const realIndex = komika.length * REAL_COPY + clone.sourceIndex;
-    setTransitionEnabled(false);
-    activeVirtualIndexRef.current = realIndex;
-    updateTrackOffset(getOffsetForSlide(realIndex));
+    const realIndex = REAL_COPY + clone.sourceIndex;
+    flushSync(() => {
+      setTransitionEnabled(false);
+      activeVirtualIndexRef.current = realIndex;
+      commitTrackOffset(getOffsetForSlide(realIndex));
+    });
     if (transitionFrameRef.current !== null) window.cancelAnimationFrame(transitionFrameRef.current);
     transitionFrameRef.current = window.requestAnimationFrame(() => {
       transitionFrameRef.current = window.requestAnimationFrame(() => {
@@ -158,7 +185,7 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
         transitionFrameRef.current = null;
       });
     });
-  }, [getOffsetForSlide, komika.length, slides, updateTrackOffset]);
+  }, [commitTrackOffset, getOffsetForSlide, komika.length, slides]);
 
   const finishTransition = useCallback(() => {
     if (transitionTimerRef.current !== null) {
@@ -179,13 +206,15 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
     if (!slide || isAnimatingRef.current || komika.length < 2) return;
     isAnimatingRef.current = true;
     setAnimating(true);
-    const sourceIndex = ((virtualIndex % komika.length) + komika.length) % komika.length;
+    const sourceIndex = slide.sourceIndex;
     setTransitionEnabled(true);
     if (transitionFrameRef.current !== null) window.cancelAnimationFrame(transitionFrameRef.current);
     transitionFrameRef.current = window.requestAnimationFrame(() => {
-      activeVirtualIndexRef.current = virtualIndex;
-      updateActiveIndex(sourceIndex);
-      updateTrackOffset(getOffsetForSlide(virtualIndex));
+      flushSync(() => {
+        activeVirtualIndexRef.current = virtualIndex;
+        updateActiveIndex(sourceIndex);
+        commitTrackOffset(getOffsetForSlide(virtualIndex));
+      });
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       transitionTimerRef.current = window.setTimeout(
         finishTransition,
@@ -193,7 +222,7 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
       );
       transitionFrameRef.current = null;
     });
-  }, [finishTransition, getOffsetForSlide, komika.length, slides, updateActiveIndex, updateTrackOffset]);
+  }, [commitTrackOffset, finishTransition, getOffsetForSlide, komika.length, slides, updateActiveIndex]);
 
   const moveOneSlide = useCallback((direction: -1 | 1) => {
     if (komika.length < 2 || isAnimatingRef.current) return;
@@ -202,22 +231,33 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
 
   useLayoutEffect(() => {
     const sourceIndex = Math.max(0, Math.min(7, komika.length - 1));
-    const virtualIndex = komika.length > 1 ? komika.length * REAL_COPY + sourceIndex : 0;
+    const virtualIndex = komika.length > 1 ? REAL_COPY + sourceIndex : 0;
     isAnimatingRef.current = false;
     activeVirtualIndexRef.current = virtualIndex;
     setAnimating(false);
     setTransitionEnabled(false);
     updateActiveIndex(sourceIndex);
-    updateTrackOffset(getOffsetForSlide(virtualIndex));
+    commitTrackOffset(getOffsetForSlide(virtualIndex));
     const frame = window.requestAnimationFrame(() => setTransitionEnabled(true));
     return () => window.cancelAnimationFrame(frame);
-  }, [getOffsetForSlide, komika.length, slides, updateActiveIndex, updateTrackOffset]);
+  }, [commitTrackOffset, getOffsetForSlide, komika.length, slides, updateActiveIndex]);
 
   useEffect(() => {
-    if (komika.length < 2 || paused || animating || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (komika.length < 2 || paused || animating || !pageVisible || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setTimeout(() => moveOneSlide(1), AUTO_SLIDE_MS);
     return () => window.clearTimeout(timer);
-  }, [activeIndex, animating, komika.length, moveOneSlide, paused]);
+  }, [activeIndex, animating, komika.length, moveOneSlide, pageVisible, paused]);
+
+  useEffect(() => {
+    const updatePageVisibility = () => setPageVisible(document.visibilityState === 'visible');
+    updatePageVisibility();
+    document.addEventListener('visibilitychange', updatePageVisibility);
+    window.addEventListener('pageshow', updatePageVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', updatePageVisibility);
+      window.removeEventListener('pageshow', updatePageVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent) => {
@@ -316,18 +356,18 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
       if (pointerDragRef.current || wheelGestureRef.current) return;
       const activeSlide = slides[activeVirtualIndexRef.current];
       const targetIndex = activeSlide?.clone
-        ? komika.length * REAL_COPY + activeSlide.sourceIndex
+        ? REAL_COPY + activeSlide.sourceIndex
         : activeVirtualIndexRef.current;
       isAnimatingRef.current = false;
       setAnimating(false);
       setTransitionEnabled(false);
       activeVirtualIndexRef.current = targetIndex;
-      updateTrackOffset(getOffsetForSlide(targetIndex));
+      commitTrackOffset(getOffsetForSlide(targetIndex));
       window.requestAnimationFrame(() => setTransitionEnabled(true));
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [getOffsetForSlide, komika.length, slides, updateTrackOffset]);
+  }, [commitTrackOffset, getOffsetForSlide, komika.length, slides]);
 
   useEffect(() => () => {
     if (wheelTimerRef.current !== null) window.clearTimeout(wheelTimerRef.current);
@@ -408,11 +448,20 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
           data-transition-disabled={!transitionEnabled ? 'true' : undefined}
           data-light-leak-active={lightLeakActive ? 'true' : undefined}
           className="komika-coverflow-track flex"
+          style={{ transform: `translate3d(${renderedTrackOffset}px, 0, 0)` }}
           onTransitionEnd={handleTransitionEnd}
         >
           {slides.map((slide, index) => {
             const distance = index - activeVirtualIndexRef.current;
-            const position = distance === 0 ? 'active' : distance === -1 ? 'previous' : distance === 1 ? 'next' : 'inactive';
+            const position = distance === 0
+              ? 'active'
+              : distance === -1
+                ? 'previous'
+                : distance === 1
+                  ? 'next'
+                  : distance < 0
+                    ? 'far-previous'
+                    : 'far-next';
             return (
               <div
                 key={slide.key}

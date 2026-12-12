@@ -350,6 +350,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                   text={`🎤 OPEN MIC STANDUP COMEDY\n\nMau coba naik panggung dan ngetes materi?\nYuk daftar Open Mic *${mic.title}* di Standupindo Cilegon!\n\n📅 ${formatDate(mic.date)}\n⏰ *${mic.time} WIB*\n📍 *${mic.venue}${mic.location ? `, ${mic.location}` : ''}*\n\n🎟️ Daftar & lihat detail:\n${pageUrl}`}
                   url={pageUrl}
                   image={mic.poster}
+                  imageFileName={`${mic.slug}-poster`}
                 />
               </div>
               <div className="min-w-0 space-y-2 text-sm text-slate-600">
