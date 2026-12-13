@@ -41,6 +41,16 @@ export interface OpenMicRegistration {
   updated_at: string;
 }
 
+export interface OpenMicHost {
+  id: string;
+  open_mic_id: string;
+  komika_id: string;
+  stage_name: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface EventItem {
   id: string;
   title: string;

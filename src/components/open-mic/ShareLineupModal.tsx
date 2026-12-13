@@ -6,15 +6,17 @@ import { supabase } from '@/lib/supabase';
 import { Modal } from '@/components/ui/Modal';
 
 type SharePerformer = Pick<OpenMicRegistration, 'id' | 'komika_id' | 'stage_name' | 'instagram' | 'community'>;
-type LineupPerformer = SharePerformer & { photo: string | null };
+type ShareHost = { id: string; komika_id: string; stage_name: string; instagram: string | null; community: string | null };
+type LineupPerformer = SharePerformer & { photo: string | null; isHost: boolean; number: number };
 type GeneratedPage = { blob: Blob; url: string };
-type CanvasLineup = { stageName: string; instagram: string; community: string; photo: HTMLImageElement | null; nameLines: string[]; height: number };
+type CanvasLineup = { stageName: string; instagram: string; community: string; photo: HTMLImageElement | null; isHost: boolean; number: number; nameLines: string[]; height: number };
 
 interface ShareLineupModalProps {
   open: boolean;
   onClose: () => void;
   mic: OpenMic;
   performers: SharePerformer[];
+  hosts: ShareHost[];
   shareText: string;
   siteLogo: string | null;
   affiliationLogo: string | null | undefined;
@@ -215,7 +217,16 @@ function preparePerformers(context: CanvasRenderingContext2D, performers: Lineup
     const community = performer.community?.trim() || '';
     const nameLines = wrapText(context, stageName, 300, NAME_FONT);
     const height = Math.max(108, 30 + nameLines.length * 30 + 48);
-    return { stageName, instagram, community, photo: photos.get(performer.id) ?? null, nameLines, height };
+    return {
+      stageName,
+      instagram,
+      community,
+      photo: photos.get(performer.id) ?? null,
+      isHost: performer.isHost,
+      number: performer.number,
+      nameLines,
+      height,
+    };
   });
 }
 
@@ -329,13 +340,13 @@ function drawPerformerCard(context: CanvasRenderingContext2D, performer: CanvasL
     if (!fits) nameFontSize -= 1;
   }
   const textTop = y + (height - textHeight) / 2;
-  context.fillStyle = '#1d4ed8';
+  context.fillStyle = performer.isHost ? '#d97706' : '#1d4ed8';
   roundedRect(context, x + width - 60, y + 12, 48, 36, 18);
   context.fill();
   context.fillStyle = '#ffffff';
   context.font = '800 18px Arial, sans-serif';
   context.textAlign = 'center';
-  context.fillText(String(number).padStart(2, '0'), x + width - 36, y + 37);
+  context.fillText(performer.isHost ? 'MC' : String(number).padStart(2, '0'), x + width - 36, y + 37);
   context.textAlign = 'left';
   context.fillStyle = '#08245c';
   context.font = `700 ${nameFontSize}px Arial, sans-serif`;
@@ -360,11 +371,19 @@ function drawPerformerCard(context: CanvasRenderingContext2D, performer: CanvasL
 async function createLineupImages(
   mic: OpenMic,
   performers: SharePerformer[],
+  hosts: ShareHost[],
   branding: { siteLogo: string | null; affiliationLogo: string | null | undefined },
 ): Promise<Blob[]> {
-  if (performers.length === 0) throw new Error('Belum ada komika yang ditandai benar-benar tampil di Open Mic ini.');
-  const memberIds = [...new Set(performers.map((performer) => performer.komika_id).filter((id): id is string => Boolean(id)))];
+  if (performers.length === 0 && hosts.length === 0) throw new Error('Belum ada MC atau komika yang ditandai untuk Open Mic ini.');
+  const hostKomikaIds = new Set(hosts.map((host) => host.komika_id));
+  const uniquePerformers = performers.filter((performer) => !performer.komika_id || !hostKomikaIds.has(performer.komika_id));
+  let lineupRows: LineupPerformer[] = [
+    ...hosts.map((host) => ({ ...host, photo: null, isHost: true, number: 0 })),
+    ...uniquePerformers.map((performer, index) => ({ ...performer, photo: null, isHost: false, number: index + 1 })),
+  ];
+  const memberIds = [...new Set(lineupRows.map((performer) => performer.komika_id).filter((id): id is string => Boolean(id)))];
   let memberPhotos = new Map<string, string>();
+  let memberInstagram = new Map<string, string | null>();
   if (memberIds.length > 0) {
     const { data, error } = await supabase
       .from('komika')
@@ -372,10 +391,11 @@ async function createLineupImages(
       .in('id', memberIds);
     if (error) throw new Error('Data foto profil komika tidak dapat dimuat.');
     memberPhotos = new Map((data ?? []).flatMap((member) => member.photo ? [[member.id, member.photo] as const] : []));
-    const memberInstagram = new Map((data ?? []).map((member) => [member.id, member.instagram_url]));
-    performers = performers.map((performer) => ({
+    memberInstagram = new Map((data ?? []).map((member) => [member.id, member.instagram_url]));
+    lineupRows = lineupRows.map((performer) => ({
       ...performer,
       instagram: performer.instagram?.trim() || (performer.komika_id ? memberInstagram.get(performer.komika_id) : null) || null,
+      photo: performer.komika_id ? memberPhotos.get(performer.komika_id) ?? null : null,
     }));
   }
 
@@ -387,7 +407,7 @@ async function createLineupImages(
   if (mic.poster && !poster) throw new Error('Poster Open Mic tidak dapat dimuat untuk gambar lineup.');
 
   const photos = new Map<string, HTMLImageElement>();
-  await Promise.all(performers.map(async (performer) => {
+  await Promise.all(lineupRows.map(async (performer) => {
     const photoUrl = performer.komika_id ? memberPhotos.get(performer.komika_id) : undefined;
     if (typeof photoUrl !== 'string' || !photoUrl) return;
     const image = await loadImage(photoUrl);
@@ -397,17 +417,13 @@ async function createLineupImages(
   const measureCanvas = document.createElement('canvas');
   const measureContext = measureCanvas.getContext('2d');
   if (!measureContext) throw new Error('Gambar lineup tidak dapat dibuat di perangkat ini.');
-  const prepared = preparePerformers(measureContext, performers.map((performer) => ({
-    ...performer,
-    photo: performer.komika_id ? memberPhotos.get(performer.komika_id) ?? null : null,
-  })), photos);
+  const prepared = preparePerformers(measureContext, lineupRows, photos);
   const listTop = 570;
   const listBottom = 1815;
   const listHeight = listBottom - listTop;
   const pages = paginatePerformers(prepared);
   const blobs: Blob[] = [];
 
-  let pageOffset = 0;
   for (const [pageIndex, page] of pages.entries()) {
     const canvas = document.createElement('canvas');
     canvas.width = WIDTH;
@@ -421,8 +437,11 @@ async function createLineupImages(
     context.fillStyle = '#08245c';
     context.font = '800 30px Arial, sans-serif';
     context.textAlign = 'left';
-    context.fillText(`LIST LINEUP KOMIKA OPEN MIC · ${pageIndex + 1}/${pages.length}`, 132, 541);
-    const countLabel = `TOTAL ${prepared.length} KOMIKA`;
+    const lineupTitle = hosts.length > 0 ? 'LINEUP OPEN MIC' : 'LIST LINEUP KOMIKA OPEN MIC';
+    context.fillText(`${lineupTitle} · ${pageIndex + 1}/${pages.length}`, 132, 541);
+    const countLabel = hosts.length > 0
+      ? `TOTAL ${performers.length} KOMIKA · ${hosts.length} MC`
+      : `TOTAL ${performers.length} KOMIKA`;
     context.font = '800 18px Arial, sans-serif';
     const badgeWidth = Math.max(168, context.measureText(countLabel).width + 38);
     context.fillStyle = 'rgba(219, 237, 255, 0.9)';
@@ -480,16 +499,15 @@ async function createLineupImages(
       const right = columns === 2 ? pagePerformers[leftIndex + 1] : undefined;
       const rowHeight = cardHeights[row];
       if (columns === 1) {
-        drawPerformerCard(context, left, pageOffset + row + 1, 54, currentY, 972, rowHeight);
+        drawPerformerCard(context, left, left.number, 54, currentY, 972, rowHeight);
       } else if (!right && !hasPagination) {
-        drawPerformerCard(context, left, pageOffset + leftIndex + 1, 303, currentY, 474, rowHeight);
+        drawPerformerCard(context, left, left.number, 303, currentY, 474, rowHeight);
       } else {
-        drawPerformerCard(context, left, pageOffset + leftIndex + 1, 54, currentY, 474, rowHeight);
-        if (right) drawPerformerCard(context, right, pageOffset + leftIndex + 2, 552, currentY, 474, rowHeight);
+        drawPerformerCard(context, left, left.number, 54, currentY, 474, rowHeight);
+        if (right) drawPerformerCard(context, right, right.number, 552, currentY, 474, rowHeight);
       }
       currentY += rowHeight + spaceBetweenRows;
     }
-    pageOffset += page.length;
 
     context.fillStyle = '#1d4ed8';
     context.font = '700 20px Arial, sans-serif';
@@ -527,7 +545,7 @@ function downloadPages(pages: GeneratedPage[], slug: string) {
   });
 }
 
-export function ShareLineupModal({ open, onClose, mic, performers, shareText, siteLogo, affiliationLogo }: ShareLineupModalProps) {
+export function ShareLineupModal({ open, onClose, mic, performers, hosts, shareText, siteLogo, affiliationLogo }: ShareLineupModalProps) {
   const [pages, setPages] = useState<GeneratedPage[]>([]);
   const [generating, setGenerating] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -551,7 +569,7 @@ export function ShareLineupModal({ open, onClose, mic, performers, shareText, si
     setError('');
     setFeedback('');
     setPages([]);
-    void createLineupImages(mic, performers, { siteLogo, affiliationLogo })
+    void createLineupImages(mic, performers, hosts, { siteLogo, affiliationLogo })
       .then((blobs) => {
         generatedPages = blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) }));
         if (active) setPages(generatedPages);
@@ -567,7 +585,7 @@ export function ShareLineupModal({ open, onClose, mic, performers, shareText, si
       active = false;
       generatedPages.forEach((page) => URL.revokeObjectURL(page.url));
     };
-  }, [open, mic, performers, siteLogo, affiliationLogo]);
+  }, [open, mic, performers, hosts, siteLogo, affiliationLogo]);
 
   function handleDownload() {
     if (pages.length === 0 || generating || sharing) return;

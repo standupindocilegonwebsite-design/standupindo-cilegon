@@ -260,13 +260,15 @@ export function OpenMicPage({ router }: { router: Router }) {
 
       if (list.length > 0) {
         const ids = list.map((m) => m.id);
-        const { data: regs } = await supabase
+        const registrationResult = await supabase
           .from('open_mic_registrations')
           .select('open_mic_id, komika_id, stage_name, community, instagram, attendance_status')
           .in('open_mic_id', ids)
           .eq('status', 'confirmed')
           .neq('attendance_status', 'absent')
           .order('created_at', { ascending: true });
+        if (registrationResult.error) console.error('Failed to load public Open Mic lineup cards', registrationResult.error);
+        const regs = registrationResult.data;
         const c: Record<string, number> = {};
         const names: Record<string, Array<{ stageName: string; slug: string | null }>> = {};
         const profileById = new Map(komikaList.map((profile) => [profile.id, profile]));

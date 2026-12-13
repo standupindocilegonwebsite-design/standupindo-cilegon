@@ -1,9 +1,9 @@
 import { formatDate, getOpenMicNumbers, getOpenMicStatus } from '@/lib/format';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, Check, CheckCircle2, ChevronDown, Clock, Info, Instagram, Mic, Search, Send, Ticket, ArrowRight, Drama } from 'lucide-react';
 import { scrollToInstantly, type Router } from '@/lib/router';
-import type { Komika, OpenMic, OpenMicRegistration } from '@/lib/types';
+import type { Komika, OpenMic, OpenMicHost, OpenMicRegistration } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
@@ -31,6 +31,10 @@ type OpenMicLineupRegistration = OpenMicRegistration & {
   komika?: Pick<Komika, 'slug' | 'status' | 'published'> | Pick<Komika, 'slug' | 'status' | 'published'>[] | null;
 };
 
+type OpenMicHostRecord = OpenMicHost & {
+  komika?: Pick<Komika, 'stage_name' | 'slug' | 'status' | 'published' | 'instagram_url'> | Pick<Komika, 'stage_name' | 'slug' | 'status' | 'published' | 'instagram_url'>[] | null;
+};
+
 export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, isMemberArea = false }: Props) {
   const { settings } = useSiteSettings();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
@@ -39,6 +43,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
   const [targetRegistration, setTargetRegistration] = useState<{ id: string; registration_id: string; status: string } | null>(null);
   const [targetRegistrationUnavailable, setTargetRegistrationUnavailable] = useState(false);
   const [confirmed, setConfirmed] = useState<OpenMicLineupRegistration[]>([]);
+  const [hosts, setHosts] = useState<OpenMicHostRecord[]>([]);
   const [numberedMics, setNumberedMics] = useState<OpenMic[]>([]);
   const [lightbox, setLightbox] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -49,6 +54,25 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
   const [stageInfoExpanded, setStageInfoExpanded] = useState(false);
   const [lineupSearch, setLineupSearch] = useState('');
   const notificationRegistrationId = router.query.get('notificationRegistrationId');
+  const hostLineup = useMemo(() => hosts.map((host) => {
+    const member = Array.isArray(host.komika) ? host.komika[0] : host.komika;
+    const registration = confirmed.find((item) => item.komika_id === host.komika_id);
+    return {
+      host,
+      member,
+      registration,
+      stageName: member?.stage_name ?? host.stage_name,
+      community: registration?.community?.trim() || 'Standupindo Cilegon',
+      instagram: registration?.instagram?.trim() || member?.instagram_url,
+    };
+  }), [confirmed, hosts]);
+  const shareHosts = useMemo(() => hostLineup.map(({ host, stageName, community, instagram }) => ({
+    id: host.id,
+    komika_id: host.komika_id,
+    stage_name: stageName,
+    community,
+    instagram: instagram ?? null,
+  })), [hostLineup]);
 
   useEffect(() => {
     (async () => {
@@ -58,13 +82,20 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
 
       if (m) {
         const isArchive = getOpenMicStatus(m.status, m.date) === 'completed';
-        const [regRes, allMicsRes] = await Promise.all([
+        const [regRes, hostRes, allMicsRes] = await Promise.all([
           publicLineupQuery(m.id, isArchive),
+          publicHostsQuery(m.id),
           supabase.from('open_mics').select('*').eq('published', true),
         ]);
 
         const regs = (regRes.data as OpenMicLineupRegistration[]) ?? [];
         setConfirmed(regs);
+        if (hostRes.error) {
+          console.error('Failed to load public Open Mic hosts', hostRes.error);
+          setHosts([]);
+        } else {
+          setHosts((hostRes.data as OpenMicHostRecord[]) ?? []);
+        }
 
         setNumberedMics((allMicsRes.data as OpenMic[]) ?? [m]);
         if (isMemberArea && notificationRegistrationId) {
@@ -151,6 +182,14 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
         const { data } = await publicLineupQuery(mic.id, getOpenMicStatus(mic.status, mic.date) === 'completed');
         setConfirmed((data as OpenMicLineupRegistration[]) ?? []);
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mic_hosts', filter: `open_mic_id=eq.${mic.id}` }, async () => {
+        const { data, error } = await publicHostsQuery(mic.id);
+        if (error) {
+          console.error('Failed to refresh public Open Mic hosts', error);
+          return;
+        }
+        setHosts((data as OpenMicHostRecord[]) ?? []);
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [mic]);
@@ -232,6 +271,10 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
   const closed = mic.registration_status === 'closed' || currentStatus !== 'upcoming';
   const registrationStatus = currentStatus === 'upcoming' && mic.registration_status === 'open' ? 'open' : 'closed';
   const pageUrl = `${window.location.origin}/open-mic/${mic.slug}`;
+  const hostText = hosts.map((host) => {
+    const member = Array.isArray(host.komika) ? host.komika[0] : host.komika;
+    return member?.stage_name ?? host.stage_name;
+  }).join(', ') || 'Belum ada MC yang ditetapkan.';
   const lineupText = confirmed.map((r) => {
     const community = r.community?.trim();
     return `• ${r.stage_name}${community ? ` (${community})` : ''}`;
@@ -239,19 +282,31 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
   const shareTitle = `${mic.title} — Standupindo Cilegon`;
   const openMicNumbers = getOpenMicNumbers(numberedMics.length > 0 ? numberedMics : [mic]);
   const normalizedLineupSearch = lineupSearch.trim().toLocaleLowerCase();
-  const filteredLineup = normalizedLineupSearch
+  const hostKomikaIds = new Set(hosts.map((host) => host.komika_id));
+  const filteredHosts = normalizedLineupSearch
+    ? hostLineup.filter(({ stageName, community, instagram }) => [
+      stageName,
+      instagram,
+      community,
+    ].some((value) => value?.toLocaleLowerCase().includes(normalizedLineupSearch)))
+    : hostLineup;
+  const filteredLineup = (normalizedLineupSearch
     ? confirmed.filter((registration) => [
       registration.stage_name,
       registration.instagram,
       registration.community,
     ].some((value) => value?.toLocaleLowerCase().includes(normalizedLineupSearch)))
-    : confirmed;
+    : confirmed).filter((registration) => !registration.komika_id || !hostKomikaIds.has(registration.komika_id));
+  const hasLineupEntries = hosts.length > 0 || confirmed.length > 0;
+  const hasFilteredEntries = filteredHosts.length > 0 || filteredLineup.length > 0;
   const shareText = currentStatus === 'completed'
     ? [
       'Pecah banget! Terima kasih buat semua yang sudah hadir meramaikan dan para komika yang sudah sukses mengocok perut di acara kemarin! 🔥🎤',
       '',
       `Daftar Lineup Perform di *${mic.title}* (Selesai)`,
       'Standupindo Cilegon',
+      '',
+      `MC / Host: ${hostText}`,
       '',
       'Komika:',
       lineupText || 'Belum ada komika yang dikonfirmasi hadir.',
@@ -267,6 +322,8 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
       '',
       `Daftar Lineup Sementara di *${mic.title}*`,
       'Standupindo Cilegon',
+      '',
+      `MC / Host: ${hostText}`,
       '',
       'Komika:',
       lineupText || 'Belum ada komika yang dikonfirmasi.',
@@ -451,7 +508,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
               {copied ? <Check className="h-5 w-5" /> : <Send className="h-5 w-5" />}
             </button>
           </div>
-          {confirmed.length === 0 ? (
+          {!hasLineupEntries ? (
             <EmptyState title={currentStatus === 'completed' ? 'Belum ada lineup yang ditandai tampil.' : 'Belum ada lineup yang terkonfirmasi.'} description={currentStatus === 'completed' ? 'Lineup arsip akan muncul setelah penampilan ditandai admin.' : 'Lineup akan muncul setelah pendaftar dikonfirmasi admin.'} />
           ) : (
             <>
@@ -462,12 +519,12 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                   value={lineupSearch}
                   onChange={(event) => setLineupSearch(event.target.value)}
                   placeholder="Cari nama panggung, Instagram, atau komunitas"
-                  aria-label="Cari komika di lineup ini"
+                  aria-label="Cari MC atau komika di lineup ini"
                   className="input-field !pl-10"
                 />
               </label>
-              {filteredLineup.length === 0 ? (
-                <p className="rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">Tidak ada komika di lineup ini yang cocok dengan pencarian.</p>
+              {!hasFilteredEntries ? (
+                <p className="rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">Tidak ada MC atau komika di lineup ini yang cocok dengan pencarian.</p>
               ) : (
             <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-[0_8px_22px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/70">
               <table className="w-full table-fixed text-left">
@@ -478,11 +535,40 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100/80">
+                  {filteredHosts.map(({ host, member, stageName, community, instagram }, index) => {
+                    const profileSlug = member?.published && member.status === 'active' ? member.slug : null;
+                    const ig = normalizeInstagram(instagram ?? null);
+                    return (
+                      <tr key={`host-${host.id}`} className={`text-sm transition-colors ${index % 2 === 0 ? 'bg-white hover:bg-blue-100' : 'bg-slate-100 hover:bg-blue-100'}`}>
+                        <td className="px-3 py-3 sm:px-4">
+                          {profileSlug ? (
+                            <button
+                              type="button"
+                              onClick={() => router.navigate(`/komika/${encodeURIComponent(profileSlug)}`)}
+                              className="block max-w-full truncate text-left font-bold text-slate-900 transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                              aria-label={`Lihat profil komika ${host.stage_name}`}
+                            >
+                              {stageName}
+                            </button>
+                          ) : <p className="truncate font-bold text-slate-900">{member?.stage_name ?? host.stage_name}</p>}
+                          <p className="truncate text-xs text-slate-500">{community}</p>
+                          {ig && <a href={ig.url} target="_blank" rel="noopener noreferrer" className="group/instagram mt-1 inline-flex max-w-full items-center gap-2 text-xs font-semibold text-slate-700 transition-colors hover:text-[#9f1857]">
+                              <Instagram className="h-4 w-4 shrink-0 text-[#c13584] transition-transform group-hover/instagram:scale-110" />
+                              <span className="truncate">{ig.label}</span>
+                            </a>}
+                        </td>
+                        <td className="px-3 py-3 text-center sm:px-4">
+                          <span className="inline-flex text-[10px] font-extrabold uppercase tracking-wide text-amber-700" title="MC / Host" aria-label="MC / Host">MC</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {filteredLineup.map((r, index) => {
                     const ig = normalizeInstagram(r.instagram);
                     const linkedKomika = Array.isArray(r.komika) ? r.komika[0] : r.komika;
                     const isAttended = r.attendance_status === 'attended';
                     const statusLabel = currentStatus === 'completed' ? 'Tampil' : isAttended ? 'Hadir' : 'Terdaftar';
+                    const rowIndex = filteredHosts.length + index;
                     const memberSlug = !authLoading
                       && !isAuthenticated
                       && currentStatus === 'completed'
@@ -491,7 +577,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                       ? linkedKomika.slug
                       : null;
                     return (
-                      <tr key={r.id} className={`text-sm transition-colors ${index % 2 === 0 ? 'bg-white hover:bg-blue-100' : 'bg-slate-100 hover:bg-blue-100'}`}>
+                      <tr key={r.id} className={`text-sm transition-colors ${rowIndex % 2 === 0 ? 'bg-white hover:bg-blue-100' : 'bg-slate-100 hover:bg-blue-100'}`}>
                         <td className="px-3 py-3 sm:px-4">
                           {memberSlug ? (
                             <button
@@ -596,6 +682,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
         onClose={() => setShareLineupOpen(false)}
         mic={mic}
         performers={confirmed}
+        hosts={shareHosts}
         shareText={`${shareText}\n${pageUrl}`}
         siteLogo={settings.logo_url}
         affiliationLogo={settings.affiliation_logo_url}
@@ -612,6 +699,15 @@ function publicLineupQuery(openMicId: string, onlyAttended: boolean) {
     .eq('status', 'confirmed')
     .order('created_at', { ascending: true });
   return onlyAttended ? query.eq('attendance_status', 'attended') : query.in('attendance_status', ['unmarked', 'attended']);
+}
+
+function publicHostsQuery(openMicId: string) {
+  return supabase
+    .from('open_mic_hosts')
+    .select('id, open_mic_id, komika_id, stage_name, sort_order, created_at, updated_at, komika:komika_id(stage_name, slug, status, published, instagram_url)')
+    .eq('open_mic_id', openMicId)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true });
 }
 
 function normalizeInstagram(value: string | null): { label: string; url: string } | null {

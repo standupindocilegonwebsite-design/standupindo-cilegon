@@ -147,7 +147,11 @@ export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], r
             </div>
           </div>}
 
-          {isCompleted ? (
+          {!isCompleted && <div className="mt-2 flex flex-col gap-2">
+            <LocationLink venue={mic.venue} location={mic.location} mapsUrl={mic.maps_url} className="w-full min-w-0" />
+            <p className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><Users className="h-4 w-4 shrink-0 text-blue-600" />{isFull ? 'Slot penuh' : `${filled} Komika`}</p>
+          </div>}
+          {isCompleted && (
             <div
               onClick={(event) => {
                 if ((event.target as HTMLElement).closest('button')) return;
@@ -187,10 +191,7 @@ export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], r
                 )) : 'Belum ada data lineup'}
               </p>
             </div>
-          ) : <div className="mt-2 flex flex-col gap-2">
-            <LocationLink venue={mic.venue} location={mic.location} mapsUrl={mic.maps_url} className="w-full min-w-0" />
-            <p className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><Users className="h-4 w-4 shrink-0 text-blue-600" />{isFull ? 'Slot penuh' : `${filled} Komika`}</p>
-          </div>}
+          )}
           <div className={isCompleted ? 'mt-3' : 'mt-2'}>
             <NoSmokeAreaNotice />
           </div>
