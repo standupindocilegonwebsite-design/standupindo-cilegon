@@ -31,11 +31,11 @@ function renderMaterialBlocks(blocks: MaterialContentBlock[], readingTheme?: Rea
       ? <div key={`text-${blockIndex}`} className={MATERIAL_RICH_TEXT_CLASS} dangerouslySetInnerHTML={{ __html: sanitizeMaterialHtml(block.html) }} />
       : <p key={`text-${blockIndex}`} className="whitespace-pre-line break-words">{block.text}</p>
   ) : (
-    <div key={`table-${blockIndex}`} className={`my-4 w-full max-w-full overflow-x-auto rounded-lg border ${isNight ? 'border-slate-700' : 'border-slate-300'}`}>
-      <table className="min-w-full table-fixed border-collapse text-left text-[13px] leading-6 sm:text-sm">
+    <div key={`table-${blockIndex}`} className={`my-4 w-full min-w-0 max-w-full overflow-hidden rounded-lg border ${isNight ? 'border-slate-700' : 'border-slate-300'}`}>
+      <table className="w-full min-w-0 table-fixed border-collapse text-left text-[13px] leading-6 sm:text-sm">
         <tbody>{block.rows.map((row, rowIndex) => <tr key={`row-${rowIndex}`} className={isNight ? 'border-b border-slate-700 last:border-b-0' : 'border-b border-slate-200 last:border-b-0'}>{row.map((cell, cellIndex) => {
           const cellHtml = block.htmlRows?.[rowIndex]?.[cellIndex];
-          return <td key={`cell-${cellIndex}`} className={`break-words [overflow-wrap:anywhere] border-r p-2 align-top last:border-r-0 sm:p-3 ${rowIndex === 0 ? 'text-center' : ''} ${isNight ? 'border-slate-700' : 'border-slate-200'}`}>
+          return <td key={`cell-${cellIndex}`} className={`min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] border-r p-2 align-top last:border-r-0 sm:p-3 ${rowIndex === 0 ? 'text-center' : ''} ${isNight ? 'border-slate-700' : 'border-slate-200'}`}>
             {cellHtml
               ? <div className={MATERIAL_RICH_TEXT_CLASS} dangerouslySetInnerHTML={{ __html: sanitizeMaterialHtml(cellHtml) }} />
               : cell || '\u00a0'}
@@ -105,6 +105,43 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
     const frame = window.requestAnimationFrame(() => editFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     return () => window.cancelAnimationFrame(frame);
   }, [editing, readingMode]);
+
+  useEffect(() => {
+    const keyboardOpenClass = 'material-editor-keyboard-open';
+    const visualViewport = window.visualViewport;
+    let frame = 0;
+    const updateKeyboardState = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const activeElement = document.activeElement;
+        const editingText = activeElement instanceof HTMLElement
+          && Boolean(editFormRef.current?.contains(activeElement))
+          && (activeElement.isContentEditable || activeElement.matches('input, textarea, [contenteditable="true"]'));
+        const visibleBottom = visualViewport
+          ? visualViewport.offsetTop + visualViewport.height
+          : window.innerHeight;
+        const keyboardVisible = window.innerHeight - visibleBottom > 120;
+        document.body.classList.toggle(keyboardOpenClass, Boolean(editing && editingText && keyboardVisible));
+      });
+    };
+
+    window.addEventListener('focusin', updateKeyboardState);
+    window.addEventListener('focusout', updateKeyboardState);
+    window.addEventListener('resize', updateKeyboardState);
+    visualViewport?.addEventListener('resize', updateKeyboardState);
+    visualViewport?.addEventListener('scroll', updateKeyboardState);
+    updateKeyboardState();
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.body.classList.remove(keyboardOpenClass);
+      window.removeEventListener('focusin', updateKeyboardState);
+      window.removeEventListener('focusout', updateKeyboardState);
+      window.removeEventListener('resize', updateKeyboardState);
+      visualViewport?.removeEventListener('resize', updateKeyboardState);
+      visualViewport?.removeEventListener('scroll', updateKeyboardState);
+    };
+  }, [editing]);
 
   const loadMaterial = useCallback(async () => {
     if (!user?.id) return;
@@ -664,7 +701,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
   const readingPremise = editing && tab === 'current' ? form.premis : material.premis;
   const readingDuration = editing && tab === 'current' ? parseEstimatedDuration(form.estimated_duration) : material.estimated_duration;
   const rewriteForm = editing ? (
-    <form ref={editFormRef} onSubmit={confirmRewriteSubmit} className="scroll-mt-24 space-y-4 rounded-[26px] border border-blue-100 bg-blue-50/60 p-4 sm:p-5">
+    <form ref={editFormRef} onSubmit={confirmRewriteSubmit} className="scroll-mt-24 space-y-4 rounded-[26px] border border-blue-100 bg-blue-50/60 p-2 sm:p-5 [&_input]:text-base [&_textarea]:text-base">
       {rewriteDraftRecovered && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Draft rewrite yang belum tersimpan berhasil dipulihkan.</p>}
       <input className="input-field" placeholder="Judul materi" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
       <input className="input-field" placeholder="Tema materi" value={form.theme} onChange={(event) => setForm({ ...form, theme: event.target.value })} />
@@ -686,7 +723,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
 
   return (
     <div className="animate-fade-in">
-      <div className="container-app py-6 sm:py-8">
+      <div className={`container-app py-6 sm:py-8 ${editing ? 'max-sm:px-2' : ''}`}>
         <button type="button" onClick={() => requestLeave(() => router.navigate('/member/materials'))} className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-blue-700"><ArrowLeft className="h-4 w-4" /> Kembali ke Buku Materi</button>
         <div className="mx-auto max-w-3xl space-y-5">
           <section className="rounded-2xl border border-blue-100 bg-white px-4 py-3 shadow-[0_8px_22px_rgba(37,99,235,0.08)] sm:px-5">
@@ -835,6 +872,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
         titleLayout="stacked"
         size="lg"
         panelClassName={darkReadingTheme ? '!bg-slate-950 !text-slate-100' : ''}
+        bodyClassName={!editing ? '!px-1 sm:!px-6' : ''}
         headerContent={
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -863,7 +901,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
           </div>
         }
       >
-        {editing ? readingRewriteForm : <div className={`space-y-4 rounded-2xl p-3 transition-colors sm:p-4 ${darkReadingTheme ? 'bg-slate-950' : 'bg-white'}`}>
+        {editing ? readingRewriteForm : <div className={`space-y-4 rounded-2xl p-1 transition-colors sm:p-4 ${darkReadingTheme ? 'bg-slate-950' : 'bg-white'}`}>
           <article className={`overflow-hidden rounded-2xl border ${darkReadingTheme ? 'border-slate-700 bg-slate-900' : 'border-amber-100 bg-[#fffdf7]'}`}>
             <header className={`border-b px-4 py-3 ${darkReadingTheme ? 'border-slate-700' : 'border-amber-100'}`}>
               <p className={`text-[10px] font-extrabold uppercase tracking-[0.14em] ${darkReadingTheme ? 'text-sky-400' : 'text-blue-700'}`}>Materi 1</p>

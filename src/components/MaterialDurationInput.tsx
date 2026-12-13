@@ -24,11 +24,16 @@ export function MaterialDurationInput({ id, value, onChange, extraOption }: Mate
     const updatePosition = () => {
       const bounds = rootRef.current?.getBoundingClientRect();
       if (!bounds) return;
+      const visualViewport = window.visualViewport;
+      const viewportTop = visualViewport?.offsetTop ?? 0;
+      const viewportHeight = visualViewport?.height ?? window.innerHeight;
+      const viewportBottom = viewportTop + viewportHeight;
       const mobileMaxHeight = 148;
-      const preferredHeight = Math.min(window.matchMedia('(max-width: 639px)').matches ? mobileMaxHeight : 288, window.innerHeight * 0.45);
-      const roomBelow = window.innerHeight - bounds.bottom;
-      const shouldOpenAbove = roomBelow < preferredHeight + 44 && bounds.top > roomBelow;
-      const availableSpace = shouldOpenAbove ? bounds.top : roomBelow;
+      const preferredHeight = Math.min(window.matchMedia('(max-width: 639px)').matches ? mobileMaxHeight : 288, viewportHeight * 0.45);
+      const roomBelow = Math.max(0, viewportBottom - bounds.bottom);
+      const roomAbove = Math.max(0, bounds.top - viewportTop);
+      const shouldOpenAbove = roomBelow < preferredHeight + 44 && roomAbove > roomBelow;
+      const availableSpace = shouldOpenAbove ? roomAbove : roomBelow;
       setOpenAbove(shouldOpenAbove);
       setListMaxHeight(Math.max(72, Math.min(preferredHeight, availableSpace - 44)));
     };
@@ -42,12 +47,16 @@ export function MaterialDurationInput({ id, value, onChange, extraOption }: Mate
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('resize', updatePosition);
     window.addEventListener('scroll', updatePosition, true);
+    window.visualViewport?.addEventListener('resize', updatePosition);
+    window.visualViewport?.addEventListener('scroll', updatePosition);
     updatePosition();
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
+      window.visualViewport?.removeEventListener('resize', updatePosition);
+      window.visualViewport?.removeEventListener('scroll', updatePosition);
     };
   }, [open]);
 

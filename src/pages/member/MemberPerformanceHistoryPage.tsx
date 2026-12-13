@@ -5,7 +5,7 @@ import type { MemberOpenMicHistorySubmission, OpenMic, OpenMicRegistration } fro
 import { PageHeader } from '@/components/PageHeader';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
-import { formatDate } from '@/lib/format';
+import { formatDate, getEventStatus, getOpenMicStatus } from '@/lib/format';
 import { MemberModal } from '@/components/member/MemberModal';
 import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 import { useSiteSettings } from '@/lib/useSiteSettings';
@@ -23,11 +23,39 @@ type PerformanceHistoryItem = {
 
 type McHistoryItem = {
   id: string;
+  type: 'open-mic' | 'event';
   source: 'internal' | 'external';
   title: string;
   date: string;
   venue: string;
   city: string | null;
+};
+
+type InternalOpenMicHostHistory = {
+  id: string;
+  open_mic_id: string;
+  open_mics: Pick<OpenMic, 'id' | 'title' | 'date' | 'venue' | 'location' | 'status'> | Pick<OpenMic, 'id' | 'title' | 'date' | 'venue' | 'location' | 'status'>[] | null;
+};
+
+type InternalEventMcHistory = {
+  id: string;
+  event: {
+    id: string;
+    title: string;
+    date: string;
+    venue: string | null;
+    location: string | null;
+    status: 'upcoming' | 'completed' | 'cancelled';
+    published: boolean;
+  } | {
+    id: string;
+    title: string;
+    date: string;
+    venue: string | null;
+    location: string | null;
+    status: 'upcoming' | 'completed' | 'cancelled';
+    published: boolean;
+  }[] | null;
 };
 
 function normalizeHistoryValue(value: string | null | undefined) {
@@ -306,14 +334,30 @@ export function MemberPerformanceHistoryPage({ router, embedded = false }: { rou
         return;
       }
 
-      const [{ data: registrationData, error: registrationError }, { data: externalData, error: externalError }] = await Promise.all([
+      const [
+        { data: registrationData, error: registrationError },
+        { data: externalData, error: externalError },
+        { data: hostHistoryData, error: hostHistoryError },
+        { data: eventMcHistoryData, error: eventMcHistoryError },
+      ] = await Promise.all([
         supabase.from('open_mic_registrations').select('*').eq('komika_id', komikaId).eq('attendance_status', 'attended'),
         supabase.from('member_open_mic_history_submissions').select('*').eq('komika_id', komikaId).eq('status', 'approved').eq('activity_type', 'performance'),
+        supabase.from('open_mic_hosts')
+          .select('id, open_mic_id, open_mics!inner(id, title, date, venue, location, status)')
+          .eq('komika_id', komikaId)
+          .eq('open_mics.published', true),
+        supabase.from('event_lineups')
+          .select('id, event:events!inner(id, title, date, venue, location, status, published)')
+          .eq('komika_id', komikaId)
+          .eq('role_category', 'mc_host')
+          .eq('events.published', true),
       ]);
 
-      if (registrationError || externalError) {
+      if (registrationError || externalError || hostHistoryError || eventMcHistoryError) {
+        console.error('Failed to load member Open Mic, event, or host history', registrationError ?? externalError ?? hostHistoryError ?? eventMcHistoryError);
         setError('Riwayat tampil belum dapat dimuat. Coba lagi beberapa saat.');
         setItems([]);
+        setMcItems([]);
         setLoading(false);
         return;
       }
@@ -333,6 +377,37 @@ export function MemberPerformanceHistoryPage({ router, embedded = false }: { rou
         return;
       }
       const mcSubmissions = (mcData as MemberOpenMicHistorySubmission[]) ?? [];
+      const submittedInternalOpenMicIds = new Set(mcSubmissions
+        .filter((submission) => submission.activity_type === 'mc_internal' && submission.internal_open_mic_id)
+        .map((submission) => submission.internal_open_mic_id));
+      const assignedInternalMcItems: McHistoryItem[] = ((hostHistoryData ?? []) as InternalOpenMicHostHistory[])
+        .flatMap((host) => {
+          const openMic = Array.isArray(host.open_mics) ? host.open_mics[0] : host.open_mics;
+          if (!openMic || getOpenMicStatus(openMic.status, openMic.date) !== 'completed' || submittedInternalOpenMicIds.has(host.open_mic_id)) return [];
+          return [{
+            id: `internal-host-${host.id}`,
+            type: 'open-mic' as const,
+            source: 'internal' as const,
+            title: openMic.title,
+            date: openMic.date,
+            venue: openMic.venue,
+            city: openMic.location,
+          }];
+        });
+      const assignedEventMcItems: McHistoryItem[] = ((eventMcHistoryData ?? []) as InternalEventMcHistory[])
+        .flatMap((entry) => {
+          const event = Array.isArray(entry.event) ? entry.event[0] : entry.event;
+          if (!event || !event.published || getEventStatus(event.status, event.date) !== 'completed') return [];
+          return [{
+            id: `event-mc-${entry.id}`,
+            type: 'event' as const,
+            source: 'internal' as const,
+            title: event.title,
+            date: event.date,
+            venue: event.venue ?? 'Lokasi tidak tersedia',
+            city: event.location,
+          }];
+        });
       setMemberIdentity({
         stageName: komikaRow?.stage_name?.trim() || komikaRow?.full_name?.trim() || '',
         community: registrations.find((registration) => registration.community?.trim())?.community?.trim() ?? '',
@@ -393,14 +468,16 @@ export function MemberPerformanceHistoryPage({ router, embedded = false }: { rou
       }));
 
       setItems([...internalItems, ...externalItems]);
-      setMcItems(mcSubmissions.map((submission) => ({
+      const submittedMcItems: McHistoryItem[] = mcSubmissions.map((submission) => ({
         id: submission.id,
+        type: submission.activity_type === 'mc_internal' ? 'open-mic' : 'event',
         source: submission.activity_type === 'mc_internal' ? 'internal' : 'external',
         title: submission.title,
         date: submission.event_date,
         venue: submission.venue,
         city: submission.city,
-      })));
+      }));
+      setMcItems([...submittedMcItems, ...assignedInternalMcItems, ...assignedEventMcItems]);
       setLoading(false);
     })();
   }, [user?.id]);
@@ -632,7 +709,7 @@ export function MemberPerformanceHistoryPage({ router, embedded = false }: { rou
           <div className="rounded-[28px] border border-dashed border-violet-200 bg-violet-50/50 p-8 text-center">
             <Mic className="mx-auto h-8 w-8 text-violet-400" />
             <p className="mt-3 font-bold text-slate-700">Belum ada riwayat MC</p>
-            <p className="mt-1 text-sm text-slate-500">Pengalaman MC yang sudah disetujui akan muncul di sini.</p>
+            <p className="mt-1 text-sm text-slate-500">Pengalaman MC dari Open Mic atau Event yang sudah selesai akan muncul di sini.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -661,10 +738,16 @@ export function MemberPerformanceHistoryPage({ router, embedded = false }: { rou
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="break-words text-base font-black leading-6 text-slate-950">{item.title}</h3>
-                      <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${item.source === 'internal' ? 'bg-blue-100 text-blue-800' : 'bg-violet-100 text-violet-800'}`}>
-                        {item.source === 'internal' ? <Building2 className="h-3.5 w-3.5" /> : <Globe2 className="h-3.5 w-3.5" />}
-                        MC {item.source === 'internal' ? 'Internal' : 'Eksternal'}
-                      </span>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${item.type === 'open-mic' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'}`}>
+                          {item.type === 'open-mic' ? <Mic className="h-3.5 w-3.5" /> : <CalendarDays className="h-3.5 w-3.5" />}
+                          {item.type === 'open-mic' ? 'Open Mic' : 'Event'}
+                        </span>
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${item.source === 'internal' ? 'bg-blue-100 text-blue-800' : 'bg-violet-100 text-violet-800'}`}>
+                          {item.source === 'internal' ? <Building2 className="h-3.5 w-3.5" /> : <Globe2 className="h-3.5 w-3.5" />}
+                          MC {item.source === 'internal' ? 'Internal' : 'Eksternal'}
+                        </span>
+                      </div>
                     </div>
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1.5 text-xs font-bold text-emerald-800"><span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />Disetujui</span>
                   </div>

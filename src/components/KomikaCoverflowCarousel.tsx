@@ -24,9 +24,6 @@ interface PointerDrag {
   startX: number;
   startOffset: number;
   startVirtualIndex: number;
-  lastX: number;
-  lastTime: number;
-  velocityX: number;
   moved: boolean;
 }
 
@@ -268,11 +265,6 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
       if (!drag.moved) return;
 
       event.preventDefault();
-      const now = performance.now();
-      const elapsed = now - drag.lastTime;
-      if (elapsed > 0) drag.velocityX = (event.clientX - drag.lastX) / elapsed;
-      drag.lastX = event.clientX;
-      drag.lastTime = now;
       const offset = drag.startOffset + deltaX;
       updateTrackOffset(offset);
       const nearestIndex = getNearestSlideIndex(offset);
@@ -285,6 +277,8 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
       pointerDragRef.current = null;
       setDragging(false);
       const canceled = event.type === 'pointercancel';
+      const finalOffset = drag.startOffset + event.clientX - drag.startX;
+      const nearestIndex = getNearestSlideIndex(finalOffset);
       if (drag.moved) {
         if (!canceled) {
           suppressClickRef.current = true;
@@ -294,17 +288,9 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
             clickSuppressTimerRef.current = null;
           }, 250);
         }
-        const deltaX = event.clientX - drag.startX;
-        const shouldAdvance = Math.abs(deltaX) >= getSlideStride(drag.startVirtualIndex) * 0.2
-          || Math.abs(drag.velocityX) >= 0.4;
         if (canceled) {
           moveToSlide(drag.startVirtualIndex);
-        } else if (shouldAdvance) {
-          const direction = deltaX !== 0 ? (deltaX < 0 ? 1 : -1) : (drag.velocityX < 0 ? 1 : -1);
-          moveToSlide(drag.startVirtualIndex + direction);
-        } else {
-          moveToSlide(drag.startVirtualIndex);
-        }
+        } else if (nearestIndex !== null) moveToSlide(nearestIndex);
       }
       resumeAfterInteraction();
     };
@@ -380,15 +366,11 @@ export function KomikaCoverflowCarousel({ komika, router, lightLeakActive }: Pro
     const track = trackRef.current;
     if (!track || !event.isPrimary || event.button !== 0 || isAnimatingRef.current || wheelGestureRef.current) return;
     const currentOffset = getTranslateX(track);
-    const now = performance.now();
     pointerDragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startOffset: currentOffset,
       startVirtualIndex: activeVirtualIndexRef.current,
-      lastX: event.clientX,
-      lastTime: now,
-      velocityX: 0,
       moved: false,
     };
     setTransitionEnabled(false);

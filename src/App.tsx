@@ -53,6 +53,15 @@ import { AppCredit } from '@/components/AppCredit';
 import { setNoIndexMetadata, setPageMetadata } from '@/lib/seo';
 
 function updateSeo(path: string, siteName: string) {
+  if (path === '/admin/login') {
+    setNoIndexMetadata(`Admin Panel | ${siteName}`, `Masuk ke panel administrasi ${siteName}.`);
+    return;
+  }
+  if (path === '/member/login') {
+    setNoIndexMetadata(`Member Area | ${siteName}`, `Masuk ke area Member ${siteName}.`);
+    return;
+  }
+
   const pages: Record<string, { title: string; description: string }> = {
     '/': {
       title: `${siteName} | Komunitas Stand Up Comedy Cilegon`,

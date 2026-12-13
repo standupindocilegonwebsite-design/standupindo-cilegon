@@ -11,6 +11,7 @@ import { useSiteSettings } from '@/lib/useSiteSettings';
 import type {
   RecapHistorySubmission,
   RecapOfficialLineup,
+  RecapOpenMicHost,
   RecapOpenMic,
   RecapRegistration,
   RecapSources,
@@ -224,7 +225,7 @@ export function MemberKomikaRecapPage({ router }: { router: Router }) {
 
         const currentDate = getJakartaToday();
         const currentYear = Number(currentDate.slice(0, 4));
-        const [registrationRows, historyRows, lineupRows, experienceRows] = await Promise.all([
+        const [registrationRows, historyRows, openMicHostRows, lineupRows, experienceRows] = await Promise.all([
           getAllRows((from, to) => supabase.from('open_mic_registrations')
             .select('id, open_mic_id, status, attendance_status')
             .eq('komika_id', profileData.id)
@@ -236,6 +237,11 @@ export function MemberKomikaRecapPage({ router }: { router: Router }) {
             .eq('komika_id', profileData.id)
             .eq('status', 'approved')
             .order('event_date')
+            .order('id')
+            .range(from, to)),
+          getAllRows((from, to) => supabase.from('open_mic_hosts')
+            .select('id, open_mic_id')
+            .eq('komika_id', profileData.id)
             .order('id')
             .range(from, to)),
           getAllRows((from, to) => supabase.from('event_lineups')
@@ -253,7 +259,15 @@ export function MemberKomikaRecapPage({ router }: { router: Router }) {
         ]);
 
         const registrations = registrationRows as unknown as RecapRegistration[];
-        const openMicIds = [...new Set(registrations.map((item) => item.open_mic_id))];
+        const history = historyRows as unknown as RecapHistorySubmission[];
+        const openMicHosts = openMicHostRows as unknown as RecapOpenMicHost[];
+        const openMicIds = [...new Set([
+          ...registrations.map((item) => item.open_mic_id),
+          ...openMicHosts.map((item) => item.open_mic_id),
+          ...history.flatMap((item) => item.activity_type === 'mc_internal' && item.internal_open_mic_id
+            ? [item.internal_open_mic_id]
+            : []),
+        ])];
         const openMics: RecapOpenMic[] = [];
         for (let offset = 0; offset < openMicIds.length; offset += 200) {
           const ids = openMicIds.slice(offset, offset + 200);
@@ -267,7 +281,8 @@ export function MemberKomikaRecapPage({ router }: { router: Router }) {
         const recapSources: RecapSources = {
           registrations,
           openMics,
-          history: historyRows as unknown as RecapHistorySubmission[],
+          openMicHosts,
+          history,
           lineups: (lineupRows as unknown as RecapOfficialLineup[]).map((item) => ({
             ...item,
             event: Array.isArray(item.event) ? item.event[0] ?? null : item.event,
@@ -511,6 +526,13 @@ export function MemberKomikaRecapPage({ router }: { router: Router }) {
                 <ReceiptMetaRow label="Tahun" value={String(recap.year)} />
               </div>
 
+              <section aria-label="Statistik MC" className="space-y-2">
+                <ReceiptRow label="TOTAL MC" value={`${recap.mcTotal} kali`} />
+                <ReceiptRow label="MC Internal Open Mic" value={`${recap.mcOpenMic} kali`} subtle />
+                <ReceiptRow label="MC Internal Event" value={`${recap.mcEvent} kali`} subtle />
+                <ReceiptRow label="MC Eksternal" value={`${recap.mcExternal} kali`} subtle />
+              </section>
+              <div className="my-3 border-t border-dashed border-zinc-400" />
               <section aria-label="Statistik Open Mic" className="space-y-2">
                 <ReceiptRow label="TOTAL OPEN MIC" value={`${recap.openMicTotal} kali`} />
                 <ReceiptRow label="Open Mic Internal" value={`${recap.openMicInternal} kali`} subtle />
@@ -557,6 +579,7 @@ export function MemberKomikaRecapPage({ router }: { router: Router }) {
             </article>
             <div data-receipt-exclude="true" className="mx-auto max-w-md space-y-1.5 text-[11px] leading-5 text-slate-600">
               <p>Open Mic dihitung dari kehadiran yang tercatat. Riwayat panggung masuk setelah disetujui dan tersimpan.</p>
+              <p>MC dihitung dari penugasan Open Mic/Event serta riwayat MC yang disetujui.</p>
               <p>Recap ini mengikuti data yang tercatat di akun Anda. Hubungi admin jika ada kegiatan yang belum muncul.</p>
               {hasIncompleteLinks && <p className="font-semibold text-amber-800">Beberapa data acara belum terhubung, jadi recap mungkin belum lengkap. Hubungi admin untuk bantuan.</p>}
             </div>

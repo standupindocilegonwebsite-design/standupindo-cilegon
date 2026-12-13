@@ -64,8 +64,8 @@ function editorHtml(content: string) {
       const defaultAlignment = rowIndex === 0 ? ' style="text-align:center"' : '';
       return `<td data-material-cell="true" data-placeholder="Tulis"${defaultAlignment}>${cellContent || '<br>'}</td>`;
     }).join('')}</tr>`).join('');
-    return `<div data-material-table-object="true" class="my-3 max-w-full rounded-lg border border-slate-300 bg-white">
-      <table class="w-full table-fixed border-collapse text-left text-base leading-6"><tbody>${tableRows}</tbody></table>
+    return `<div data-material-table-object="true" class="my-3 w-full min-w-0 rounded-lg border border-slate-300 bg-white">
+      <table class="w-full min-w-0 table-fixed border-collapse text-left text-base leading-6"><tbody>${tableRows}</tbody></table>
     </div>`;
   }).join('');
 }
@@ -84,7 +84,7 @@ const MaterialContentSurface = memo(function MaterialContentSurface({ value, edi
       onInput={onInput}
       style={{ minHeight: 400 }}
       data-theme={theme}
-      className={`material-note-editor min-h-[400px] w-full max-w-full overflow-hidden rounded-b-2xl border-x border-b px-4 py-4 text-base leading-7 outline-none focus:ring-2 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_blockquote]:mx-0 [&_blockquote]:my-3 [&_blockquote]:rounded-r-lg [&_blockquote]:border-l-4 [&_blockquote]:py-1 [&_blockquote]:pl-4 [&_blockquote]:italic [&_table]:w-full [&_table]:table-fixed [&_td]:min-h-14 [&_td]:border-b [&_td]:border-r [&_td]:px-3.5 [&_td]:py-3 [&_td]:align-top [&_td]:[overflow-wrap:anywhere] [&_td:last-child]:border-r-0 ${dark ? 'border-slate-700 bg-slate-900 text-slate-100 focus:border-blue-400 focus:ring-blue-950 [&_blockquote]:border-blue-400 [&_blockquote]:text-slate-300' : 'border-slate-300 bg-white text-slate-900 focus:border-blue-400 focus:ring-blue-100 [&_blockquote]:border-blue-600 [&_blockquote]:text-slate-700'}`}
+      className={`material-note-editor min-h-[400px] w-full max-w-full overflow-hidden rounded-b-2xl border-x border-b px-4 py-4 text-base leading-7 outline-none focus:ring-2 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_blockquote]:mx-0 [&_blockquote]:my-3 [&_blockquote]:rounded-r-lg [&_blockquote]:border-l-4 [&_blockquote]:py-1 [&_blockquote]:pl-4 [&_blockquote]:italic [&_table]:w-full [&_table]:min-w-0 [&_table]:table-fixed [&_td]:min-w-0 [&_td]:whitespace-normal [&_td]:break-words [&_td]:min-h-14 [&_td]:border-b [&_td]:border-r [&_td]:px-3.5 [&_td]:py-3 [&_td]:align-top [&_td]:[overflow-wrap:anywhere] [&_td:last-child]:border-r-0 ${dark ? 'border-slate-700 bg-slate-900 text-slate-100 focus:border-blue-400 focus:ring-blue-950 [&_blockquote]:border-blue-400 [&_blockquote]:text-slate-300' : 'border-slate-300 bg-white text-slate-900 focus:border-blue-400 focus:ring-blue-100 [&_blockquote]:border-blue-600 [&_blockquote]:text-slate-700'}`}
       dangerouslySetInnerHTML={{ __html: editorHtml(value) }}
     />
   );
@@ -113,9 +113,9 @@ function createTextParagraph(text = '') {
 function createTableObject() {
   const object = document.createElement('div');
   object.dataset.materialTableObject = 'true';
-  object.className = 'my-3 max-w-full rounded-lg border border-slate-300 bg-white';
+  object.className = 'my-3 w-full min-w-0 rounded-lg border border-slate-300 bg-white';
   const table = document.createElement('table');
-  table.className = 'w-full table-fixed border-collapse text-left text-base leading-6';
+  table.className = 'w-full min-w-0 table-fixed border-collapse text-left text-base leading-6';
   const body = table.createTBody();
   for (let rowIndex = 0; rowIndex < 2; rowIndex += 1) {
     const row = body.insertRow();
@@ -123,7 +123,7 @@ function createTableObject() {
       const cell = row.insertCell();
       cell.dataset.materialCell = 'true';
       cell.dataset.placeholder = 'Tulis';
-      cell.className = 'min-h-14 border-b border-r border-slate-200 px-3.5 py-3 align-top [overflow-wrap:anywhere] last:border-r-0';
+      cell.className = 'min-w-0 min-h-14 whitespace-normal break-words border-b border-r border-slate-200 px-3.5 py-3 align-top [overflow-wrap:anywhere] last:border-r-0';
       if (rowIndex === 0) cell.style.textAlign = 'center';
       cell.append(document.createElement('br'));
     }
@@ -375,7 +375,7 @@ function MaterialContentEditorView({ value, onChange, toolbarScrollContext = 'pa
         const cell = newRow.insertCell();
         cell.dataset.materialCell = 'true';
         cell.dataset.placeholder = 'Tulis';
-        cell.className = 'min-h-14 border-b border-r border-slate-200 px-3.5 py-3 align-top [overflow-wrap:anywhere] last:border-r-0';
+        cell.className = 'min-w-0 min-h-14 whitespace-normal break-words border-b border-r border-slate-200 px-3.5 py-3 align-top [overflow-wrap:anywhere] last:border-r-0';
         if (row.rowIndex === 0) cell.style.textAlign = 'center';
         cell.append(document.createElement('br'));
       }
@@ -385,7 +385,7 @@ function MaterialContentEditorView({ value, onChange, toolbarScrollContext = 'pa
         const cell = currentRow.insertCell(columnIndex + 1);
         cell.dataset.materialCell = 'true';
         cell.dataset.placeholder = 'Tulis';
-        cell.className = 'min-h-14 border-b border-r border-slate-200 px-3.5 py-3 align-top [overflow-wrap:anywhere] last:border-r-0';
+        cell.className = 'min-w-0 min-h-14 whitespace-normal break-words border-b border-r border-slate-200 px-3.5 py-3 align-top [overflow-wrap:anywhere] last:border-r-0';
         cell.append(document.createElement('br'));
       });
       nextCell = row.cells[columnIndex + 1];
@@ -463,7 +463,8 @@ function MaterialContentEditorView({ value, onChange, toolbarScrollContext = 'pa
       <div className="rounded-2xl">
         <div data-editor-toolbar="true" className={`sticky ${toolbarStickyPositionClass} z-30 -mx-1 rounded-t-2xl shadow-[0_6px_18px_rgba(15,23,42,0.12)] backdrop-blur-md ${dark ? 'bg-slate-900/95' : 'bg-white/95'}`}>
           <div className="relative">
-          <div role="toolbar" aria-label="Format materi" className={`flex min-h-[3.5rem] flex-wrap items-center gap-1 rounded-t-2xl border p-1.5 sm:flex-nowrap ${dark ? 'border-slate-700 bg-slate-900' : 'border-blue-200 bg-white'}`}>
+          <div className="overflow-x-auto overscroll-x-contain">
+          <div role="toolbar" aria-label="Format materi" className={`flex min-h-[3.5rem] w-max min-w-full flex-nowrap items-center gap-1 rounded-t-2xl border p-1.5 ${dark ? 'border-slate-700 bg-slate-900' : 'border-blue-200 bg-white'}`}>
             <button type="button" className={`${toolbarButtonClass(toolbarMenu === 'block' || (toolbarState.hasEditorSelection && toolbarState.block !== 'p'))} w-11`} aria-label="Format paragraf" title="Format paragraf" aria-expanded={toolbarMenu === 'block'} onClick={() => setToolbarMenu((current) => current === 'block' ? null : 'block')}><Pilcrow className="h-4 w-4" /><ChevronDown className="h-3 w-3" /></button>
             <span aria-hidden="true" className={`mx-1 hidden h-6 w-px shrink-0 sm:block ${toolbarSeparatorClass}`} />
             <button type="button" data-editor-command="bold" className={toolbarButtonClass(toolbarState.hasEditorSelection && toolbarState.bold)} aria-label="Tebal" title="Tebal" aria-pressed={toolbarState.hasEditorSelection && toolbarState.bold}><Bold className="h-4 w-4" /></button>
@@ -481,6 +482,7 @@ function MaterialContentEditorView({ value, onChange, toolbarScrollContext = 'pa
             <span aria-hidden="true" className={`mx-1 hidden h-6 w-px shrink-0 sm:block ${toolbarSeparatorClass}`} />
             <button type="button" data-insert-table="true" className={toolbarButtonClass()} aria-label="Sisipkan tabel" title="Sisipkan tabel"><Table2 className="h-4 w-4" /></button>
             <button type="button" className={toolbarButtonClass(toolbarMenu === 'more')} aria-label="Format lainnya" title="Format lainnya" aria-expanded={toolbarMenu === 'more'} onClick={() => setToolbarMenu((current) => current === 'more' ? null : 'more')}><Ellipsis className="h-5 w-5" /></button>
+          </div>
           </div>
           {toolbarMenu === 'block' && <div className={toolbarPanelClass} role="group" aria-label="Gaya teks">
             <div className={`mb-2 px-1 text-xs font-bold uppercase tracking-wide ${toolbarSectionHeadingClass}`}>Gaya teks</div>

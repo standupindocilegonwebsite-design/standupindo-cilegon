@@ -15,11 +15,12 @@ interface ModalProps {
   ariaLabel?: string;
   headerContent?: React.ReactNode;
   panelClassName?: string;
+  bodyClassName?: string;
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
-export function Modal({ open, onClose, title, titleEyebrow, titleLayout = 'inline', headerClassName = '', titleClassName = '', titleEyebrowClassName = '', closeButtonClassName = '', ariaLabel, headerContent, panelClassName = '', children, size = 'md' }: ModalProps) {
+export function Modal({ open, onClose, title, titleEyebrow, titleLayout = 'inline', headerClassName = '', titleClassName = '', titleEyebrowClassName = '', closeButtonClassName = '', ariaLabel, headerContent, panelClassName = '', bodyClassName = '', children, size = 'md' }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -92,7 +93,7 @@ export function Modal({ open, onClose, title, titleEyebrow, titleLayout = 'inlin
           )}
           {headerContent && <div className="mt-2">{headerContent}</div>}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-5 [touch-action:pan-y_pinch-zoom] sm:px-6 sm:pb-6">
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-5 [touch-action:pan-y_pinch-zoom] sm:px-6 sm:pb-6 ${bodyClassName}`}>
           {children}
         </div>
       </div>

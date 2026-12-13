@@ -7,6 +7,7 @@ import { useHistoryEntryState, useRestoreScrollPosition, type Router } from '@/l
 import type { OpenMic } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { OpenMicCard } from '@/components/cards/OpenMicCard';
+import { AutoSlideRow } from '@/components/AutoSlideRow';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -188,7 +189,8 @@ function formatInstagramHandle(value: string): string {
 
 export function OpenMicPage({ router }: { router: Router }) {
   const isMemberPage = router.path === '/member/open-mic';
-  const [memberTab, setMemberTab] = useState<MemberOpenMicTab>('upcoming');
+  const requestedMemberTab: MemberOpenMicTab = router.query.get('tab') === 'history' ? 'history' : 'upcoming';
+  const [memberTab, setMemberTab] = useState<MemberOpenMicTab>(requestedMemberTab);
   const memberTabsRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
   const [mics, setMics] = useState<OpenMic[]>([]);
@@ -218,6 +220,15 @@ export function OpenMicPage({ router }: { router: Router }) {
       || second.id.localeCompare(first.id))[0], [mics]);
   const notificationRegistrationId = router.query.get('notificationRegistrationId');
   useRestoreScrollPosition(router, !isMemberPage && !loading);
+
+  useEffect(() => {
+    if (isMemberPage) setMemberTab(requestedMemberTab);
+  }, [isMemberPage, requestedMemberTab]);
+
+  function selectMemberTab(tab: MemberOpenMicTab) {
+    setMemberTab(tab);
+    if (isMemberPage) router.navigate(tab === 'history' ? '/member/open-mic?tab=history' : '/member/open-mic');
+  }
 
   useEffect(() => {
     if (!isMemberPage || !notificationRegistrationId || handledNotificationRegistrationId.current === notificationRegistrationId) return;
@@ -496,7 +507,7 @@ export function OpenMicPage({ router }: { router: Router }) {
                 type="button"
                 role="tab"
                 aria-selected={memberTab === 'upcoming'}
-                onClick={() => setMemberTab('upcoming')}
+                onClick={() => selectMemberTab('upcoming')}
                 data-sliding-tab="upcoming"
                 className={`relative z-10 rounded-xl border px-2 py-2.5 text-[10px] font-extrabold tracking-wide transition sm:text-xs ${memberTab === 'upcoming' ? '!border-transparent !bg-transparent !shadow-none text-white' : 'border-transparent bg-white text-slate-600 shadow-sm hover:border-slate-300 hover:text-slate-900'}`}
               >
@@ -506,7 +517,7 @@ export function OpenMicPage({ router }: { router: Router }) {
                 type="button"
                 role="tab"
                 aria-selected={memberTab === 'history'}
-                onClick={() => setMemberTab('history')}
+                onClick={() => selectMemberTab('history')}
                 data-sliding-tab="history"
                 className={`relative z-10 flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-[10px] font-extrabold tracking-wide transition sm:text-xs ${memberTab === 'history' ? '!border-transparent !bg-transparent !shadow-none text-white' : 'border-transparent bg-white text-slate-600 shadow-sm hover:border-slate-300 hover:text-slate-900'}`}
               >
@@ -549,9 +560,9 @@ export function OpenMicPage({ router }: { router: Router }) {
               )}
             />
           ) : (
-            <div className="flex gap-4 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0">
+            <AutoSlideRow className="flex gap-4 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0">
               {upcoming.map((m) => <div key={m.id} className="min-w-[270px] max-w-[270px] shrink-0 snap-start sm:min-w-[300px] lg:min-w-0 lg:max-w-none"><OpenMicCard mic={m} openMicNumber={openMicNumbers.get(m.id)} confirmedCount={counts[m.id] ?? 0} lineup={lineups[m.id]} router={router} /></div>)}
-            </div>
+            </AutoSlideRow>
           )}
         </section>
 
@@ -653,9 +664,9 @@ export function OpenMicPage({ router }: { router: Router }) {
           {completed.length === 0 ? (
             <EmptyState title="Belum ada Open Mic yang selesai." description="Riwayat Open Mic akan muncul di sini setelah acaranya selesai." noSmokeArea />
           ) : (
-            <div className="flex gap-4 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0">
+            <AutoSlideRow className="flex gap-4 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0">
               {completed.map((m) => <div key={m.id} className="min-w-[270px] max-w-[270px] shrink-0 snap-start sm:min-w-[300px] lg:min-w-0 lg:max-w-none"><OpenMicCard mic={m} openMicNumber={openMicNumbers.get(m.id)} confirmedCount={counts[m.id] ?? 0} lineup={lineups[m.id]} router={router} /></div>)}
-            </div>
+            </AutoSlideRow>
           )}
         </section>
       </div>

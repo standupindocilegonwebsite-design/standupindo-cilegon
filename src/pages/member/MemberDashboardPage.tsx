@@ -12,7 +12,7 @@ const MAIN_MENU = [
   { label: 'Buku Materi', to: '/member/materials', icon: BookOpen },
   { label: 'Evaluasi', to: '/member/evaluations', icon: ClipboardList },
   { label: 'Profil Saya', to: '/member/profile', icon: UserRound },
-  { label: 'Riwayat Pengalamanku', to: '/member/evaluations/history', icon: History },
+  { label: 'Riwayat Pengalamanku', to: '/member/open-mic?tab=history', icon: History },
   { label: 'More', to: '/member/more', icon: MoreHorizontal },
 ];
 

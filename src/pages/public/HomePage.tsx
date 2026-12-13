@@ -34,6 +34,8 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
   const activeIndexRef = useRef(0);
   const scrollFrameRef = useRef<number | null>(null);
   const previousScrollSnapRef = useRef<string | null>(null);
+  const manualGestureRef = useRef(false);
+  const manualSettleTimerRef = useRef<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -48,31 +50,70 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
     }
   }, []);
 
+  const getNearestItemIndex = useCallback((row: HTMLDivElement) => {
+    const style = window.getComputedStyle(row);
+    const scrollPaddingLeft = Number.parseFloat(style.scrollPaddingLeft);
+    const paddingLeft = Number.parseFloat(style.paddingLeft);
+    const scrollInset = Number.isNaN(scrollPaddingLeft) ? (Number.isNaN(paddingLeft) ? 0 : paddingLeft) : scrollPaddingLeft;
+    let nearestIndex = 0;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    Array.from(row.children).forEach((item, index) => {
+      if (!(item instanceof HTMLElement)) return;
+      const itemOffset = item.getBoundingClientRect().left - row.getBoundingClientRect().left;
+      const distance = Math.abs(itemOffset - scrollInset);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+      }
+    });
+    return nearestIndex;
+  }, []);
+
   const pauseAutoSlide = useCallback(() => {
     stopAutoScroll();
     const row = rowRef.current;
     if (row && children.length > 1) {
-      const style = window.getComputedStyle(row);
-      const scrollPaddingLeft = Number.parseFloat(style.scrollPaddingLeft);
-      const paddingLeft = Number.parseFloat(style.paddingLeft);
-      const scrollInset = Number.isNaN(scrollPaddingLeft) ? (Number.isNaN(paddingLeft) ? 0 : paddingLeft) : scrollPaddingLeft;
-      let nearestIndex = 0;
-      let nearestDistance = Number.POSITIVE_INFINITY;
-      Array.from(row.children).forEach((item, index) => {
-        if (!(item instanceof HTMLElement)) return;
-        const itemOffset = item.getBoundingClientRect().left - row.getBoundingClientRect().left;
-        const distance = Math.abs(itemOffset - scrollInset);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearestIndex = index;
-        }
-      });
+      const nearestIndex = getNearestItemIndex(row);
       const nextActiveIndex = nearestIndex === children.length ? 0 : Math.min(nearestIndex, children.length - 1);
       activeIndexRef.current = nextActiveIndex;
       if (highlightActive) setActiveIndex(nextActiveIndex);
     }
     setPaused(true);
-  }, [children.length, highlightActive, stopAutoScroll]);
+  }, [children.length, getNearestItemIndex, highlightActive, stopAutoScroll]);
+
+  const settleManualScroll = useCallback(() => {
+    if (!manualGestureRef.current) return;
+    if (manualSettleTimerRef.current !== null) window.clearTimeout(manualSettleTimerRef.current);
+    manualSettleTimerRef.current = window.setTimeout(() => {
+      const row = rowRef.current;
+      if (!row) {
+        manualGestureRef.current = false;
+        setPaused(false);
+        manualSettleTimerRef.current = null;
+        return;
+      }
+
+      const nearestIndex = getNearestItemIndex(row);
+      const isLoopClone = nearestIndex === children.length && children.length > 1;
+      if (isLoopClone) {
+        const firstItem = row.children[0];
+        if (firstItem instanceof HTMLElement) {
+          const style = window.getComputedStyle(row);
+          const scrollPaddingLeft = Number.parseFloat(style.scrollPaddingLeft);
+          const paddingLeft = Number.parseFloat(style.paddingLeft);
+          const scrollInset = Number.isNaN(scrollPaddingLeft) ? (Number.isNaN(paddingLeft) ? 0 : paddingLeft) : scrollPaddingLeft;
+          const firstOffset = firstItem.getBoundingClientRect().left - row.getBoundingClientRect().left;
+          row.scrollLeft += firstOffset - scrollInset;
+        }
+      }
+      const nextActiveIndex = isLoopClone ? 0 : Math.min(nearestIndex, children.length - 1);
+      activeIndexRef.current = nextActiveIndex;
+      if (highlightActive) setActiveIndex(nextActiveIndex);
+      manualGestureRef.current = false;
+      manualSettleTimerRef.current = null;
+      setPaused(false);
+    }, 180);
+  }, [children.length, getNearestItemIndex, highlightActive]);
 
   const setLoopCloneInert = useCallback((element: HTMLDivElement | null) => {
     if (element) element.inert = true;
@@ -144,7 +185,15 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
     return () => window.clearInterval(timer);
   }, [animateAutoScroll, children.length, highlightActive, intervalMs, paused]);
 
-  useEffect(() => () => stopAutoScroll(), [stopAutoScroll]);
+  useEffect(() => () => {
+    stopAutoScroll();
+    if (manualSettleTimerRef.current !== null) window.clearTimeout(manualSettleTimerRef.current);
+  }, [stopAutoScroll]);
+
+  const handleTouchStart = () => {
+    manualGestureRef.current = true;
+    pauseAutoSlide();
+  };
 
   const firstChild = children[0];
   const loopClone = children.length > 1 && isValidElement(firstChild)
@@ -158,7 +207,7 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
     : null;
 
   return (
-    <div ref={rowRef} data-light-leak-active={lightLeakSlot && lightLeakSlot === activeLightLeakSlot ? 'true' : undefined} onMouseEnter={pauseAutoSlide} onMouseLeave={() => setPaused(false)} onTouchStart={pauseAutoSlide} onTouchEnd={() => setPaused(false)} className={className}>
+    <div ref={rowRef} data-light-leak-active={lightLeakSlot && lightLeakSlot === activeLightLeakSlot ? 'true' : undefined} onMouseEnter={pauseAutoSlide} onMouseLeave={() => setPaused(false)} onTouchStart={handleTouchStart} onTouchEnd={settleManualScroll} onTouchCancel={settleManualScroll} onScroll={settleManualScroll} className={className}>
       {children.map((child, index) => {
         if (!isValidElement(child)) return child;
         const activeHighlight = highlightActive && index === activeIndex;

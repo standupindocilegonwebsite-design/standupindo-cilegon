@@ -60,19 +60,22 @@ export function AdminLoginPage({ router }: { router: Router }) {
   }
 
   return (
-    <div className="admin-login-page flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-md animate-scale-in">
-        <div className="mb-6 text-center">
-          <span className="relative mx-auto flex w-fit shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-0.5 shadow-[0_5px_14px_rgba(29,94,219,0.1)]">
-            <span className="site-brand-logo-light-leak relative isolate block h-12 w-auto overflow-hidden rounded-md sm:h-14">
-              <img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt="Logo Standupindo Cilegon" className="block h-full w-auto rounded-md object-contain" />
+    <div className="admin-login-page flex items-center justify-center px-4">
+      <div className="admin-login-panel w-full max-w-md animate-scale-in">
+        <div className="admin-login-heading">
+          <img src="/assets/images/member-login-mascot.png" alt="" aria-hidden="true" className="admin-login-mascot" draggable={false} />
+          <div className="admin-login-brand text-center">
+            <span className="relative mx-auto flex w-fit shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-0.5 shadow-[0_5px_14px_rgba(29,94,219,0.1)]">
+              <span className="site-brand-logo-light-leak relative isolate block h-10 w-auto overflow-hidden rounded-md">
+                <img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt="Logo Standupindo Cilegon" className="block h-full w-auto rounded-md object-contain" />
+              </span>
             </span>
-          </span>
-          <h1 className="mt-4 text-xl font-extrabold text-white">Admin Panel</h1>
-          <p className="mt-1 max-w-full truncate text-sm text-blue-200">{settings.site_name}</p>
+            <h1 className="mt-2 text-lg font-extrabold text-white">Admin Panel</h1>
+            <p className="mt-1 max-w-full truncate text-xs text-blue-200">{settings.site_name}</p>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="rounded-2xl bg-white p-6 shadow-xl space-y-4">
+        <form onSubmit={handleSubmit} className="admin-login-form-card space-y-4 rounded-2xl bg-white p-6 pt-10 shadow-xl">
           {sessionNotice && <div role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">{sessionNotice}<button type="button" onClick={clearSessionNotice} className="ml-2 font-bold underline">Tutup</button></div>}
           {deviceSwitchPending && (
             <div role="alert" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">

@@ -4,6 +4,7 @@ import { useHistoryEntryState, useRestoreScrollPosition, type Router } from '@/l
 import type { EventItem, EventLineupEntry, EventTicket } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { EventCard } from '@/components/cards/EventCard';
+import { AutoSlideRow } from '@/components/AutoSlideRow';
 import { OverflowMarqueeText } from '@/components/ui/OverflowMarqueeText';
 import { EventPosterFallback } from '@/components/cards/EventPosterFallback';
 import { PageHeader } from '@/components/PageHeader';
@@ -280,13 +281,13 @@ export function EventPage({ router }: { router: Router }) {
               )}
             />
           ) : (
-            <div className="flex gap-4 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0">
+            <AutoSlideRow className="flex gap-4 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0">
               {upcoming.map((e) => (
                 <div key={e.id} className="min-w-[270px] max-w-[270px] shrink-0 snap-start sm:min-w-[300px] lg:min-w-0 lg:max-w-none">
                   <EventCard event={e} router={router} price={ticketPrices[e.id] ?? (e.ticket_sales_mode === 'free' ? 0 : null)} />
                 </div>
               ))}
-            </div>
+            </AutoSlideRow>
           )}
         </section>
 

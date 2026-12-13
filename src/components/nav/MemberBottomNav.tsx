@@ -20,7 +20,11 @@ export function MemberBottomNav({ router }: { router: Router }) {
     if (to === '/member/open-mic') {
       return router.path === to
         || router.path.startsWith(`${to}/`)
-        || router.path === '/member/open-mic-history';
+        || router.path === '/member/open-mic-history'
+        || router.path === '/member/evaluations/history';
+    }
+    if (to === '/member/evaluations') {
+      return router.path === to || (router.path.startsWith(`${to}/`) && router.path !== '/member/evaluations/history');
     }
     if (to === '/member/more') {
       return morePaths.some((path) => router.path === path || router.path.startsWith(`${path}/`))
