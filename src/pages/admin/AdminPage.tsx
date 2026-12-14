@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, Link2, LogOut, MapPin, MessageCircle, Mic, Minus, MoreHorizontal, Pencil, Phone, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, Link2, LogOut, MapPin, MessageCircle, Mic, Minus, MoreHorizontal, Pencil, Phone, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import type { ApplicationStatus, AttendanceStatus, CommunityApplication, EventItem, EventPartnership, EventParticipant, EventTicket, EvaluatorAssignment, Komika, MemberOpenMicHistoryStatus, MemberOpenMicHistorySubmission, OpenMic, OpenMicHost, OpenMicRegistration, Partner, SiteSettings, TicketOrder, TicketOrderStatus } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
@@ -49,11 +49,12 @@ import { CcsScheduleAdminPage } from '@/pages/admin/CcsScheduleAdminPage';
 import { HomeOpenMicRanking } from '@/components/HomeOpenMicRanking';
 
 import { MerchAdminPage } from '@/pages/admin/MerchAdminPage';
+import { EventProposalsAdminPage } from '@/pages/admin/EventProposalsAdminPage';
 
 interface Props { router: Router; settings: SiteSettings; onSettingsUpdated: () => Promise<void>; }
 type AdminNoticeHandler = (message: string, variant: StatusBannerVariant) => void;
 
-type Section = 'dashboard' | 'account-management' | 'open-mic' | 'registrants' | 'open-mic-list' | 'open-mic-performers' | 'open-mic-history' | 'event-participants' | 'events' | 'applications' | 'komika' | 'partners' | 'member-accounts' | 'admin-accounts' | 'evaluator' | 'annual-recap' | 'home-ranking' | 'settings' | 'profile-settings' | 'ticket-orders' | 'tickets' | 'scan' | 'payment-info' | 'ticket-report' | 'ticket-gates' | 'ticket-fees' | 'ticket-vouchers' | 'check-in-report' | 'maintenance' | 'ccs-schedule' | 'merch' | 'more';
+type Section = 'dashboard' | 'account-management' | 'open-mic' | 'registrants' | 'open-mic-list' | 'open-mic-performers' | 'open-mic-history' | 'event-participants' | 'events' | 'applications' | 'komika' | 'partners' | 'member-accounts' | 'admin-accounts' | 'evaluator' | 'annual-recap' | 'home-ranking' | 'settings' | 'profile-settings' | 'ticket-orders' | 'tickets' | 'scan' | 'payment-info' | 'ticket-report' | 'ticket-gates' | 'ticket-fees' | 'ticket-vouchers' | 'check-in-report' | 'maintenance' | 'ccs-schedule' | 'merch' | 'proposals' | 'more';
 type RecapOfficialLineupQuery = Omit<RecapOfficialLineup, 'event'> & { event: RecapOfficialLineup['event'] | NonNullable<RecapOfficialLineup['event']>[] };
 
 function getErrorMessage(error: unknown): string {
@@ -171,6 +172,7 @@ function getSection(path: string): Section {
   if (parts[1] === 'merch') return 'merch';
   if (parts[1] === 'profile-settings') return 'profile-settings';
   if (parts[1] === 'applications') return 'applications';
+  if (parts[1] === 'proposals') return 'proposals';
   if (parts[1] === 'account-management') return 'account-management';
   const part = parts[1] as Section | undefined;
   if (part === 'more') return 'more';
@@ -182,6 +184,7 @@ function getSection(path: string): Section {
 function canAccessSection(section: Section, isAdmin: boolean, isOpenMicAdmin: boolean, isEventAdmin: boolean, isTicketAdmin: boolean, isQrScanner: boolean): boolean {
   if (section === 'ticket-fees' || section === 'ticket-vouchers') return isTicketAdmin;
   if (isAdmin) return true;
+  if (section === 'proposals') return isEventAdmin;
   if (section === 'ccs-schedule') return isOpenMicAdmin;
   if (section === 'annual-recap') return isAdmin;
   if (isTicketAdmin) return section === 'dashboard' || section === 'ticket-orders' || section === 'tickets' || section === 'events' || section === 'payment-info' || section === 'ticket-report' || section === 'ticket-gates' || (isQrScanner && section === 'check-in-report') || section === 'profile-settings' || section === 'more';
@@ -290,9 +293,9 @@ function getWorkspaceBottomNav(isAdmin: boolean, isOpenMicAdmin: boolean, isEven
 
 function isMoreNavigationActive(section: Section, isAdmin: boolean, isOpenMicAdmin: boolean, isEventAdmin: boolean, isTicketAdmin: boolean, isQrScanner: boolean) {
   return section === 'more'
-    || (isAdmin && ['settings', 'annual-recap', 'applications', 'profile-settings', 'ccs-schedule', 'merch'].includes(section))
+    || (isAdmin && ['settings', 'annual-recap', 'applications', 'profile-settings', 'ccs-schedule', 'merch', 'proposals'].includes(section))
     || (isOpenMicAdmin && ['ccs-schedule', 'member-accounts', 'evaluator'].includes(section))
-    || (isEventAdmin && section === 'admin-accounts')
+    || (isEventAdmin && ['admin-accounts', 'proposals'].includes(section))
     || section === 'profile-settings'
     || (isTicketAdmin && ['payment-info', 'ticket-report', 'ticket-fees', 'ticket-vouchers', 'ticket-gates'].includes(section))
     || (isQrScanner && (section === 'check-in-report' || section === 'tickets'));
@@ -1356,6 +1359,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
             </div>
           )}
           {section === 'merch' && isAdmin && <MerchAdminPage settings={settings} onSaved={onSettingsUpdated} />}
+          {section === 'proposals' && (isAdmin || isEventAdmin) && <EventProposalsAdminPage events={events} onNotice={notify} />}
           {section === 'settings' && <SettingsPanel settings={settings} onSaved={load} onNotice={notify} />}
           {section === 'more' && <MorePage onNavigate={navigateSection} onSignOut={async () => { await signOut(); router.navigate('/admin/login'); }} ticketOrderUnreadCount={notificationCounts['ticket-orders']} applicationUnreadCount={notificationCounts.applications} isAdmin={isAdmin} isOpenMicAdmin={isOpenMicAdmin} isEventAdmin={isEventAdmin} isTicketAdmin={isTicketAdmin} isQrScanner={isQrScanner} />}
         </main>
@@ -5254,6 +5258,7 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
     ...(isAdmin ? [{ label: 'Riwayat Member', icon: History, onClick: () => onNavigate('open-mic-history'), section: 'open-mic-history' as Section }] : []),
     ...(isAdmin ? [{ label: 'Annual Recap', icon: BarChart3, onClick: () => onNavigate('annual-recap'), section: 'annual-recap' as Section, mobileOnly: true }] : []),
     ...(isEventAdmin ? [{ label: 'Akun Admin Tiket / QR', icon: ShieldPlus, onClick: () => onNavigate('admin-accounts'), section: 'admin-accounts' as Section }] : []),
+    ...(isEventAdmin ? [{ label: 'Arsip Proposal Event', icon: FileText, onClick: () => onNavigate('proposals'), section: 'proposals' as Section }] : []),
     ...(isTicketAdmin ? [{ label: 'Informasi Pembayaran', icon: TicketIcon, onClick: () => onNavigate('payment-info'), section: 'payment-info' as Section }] : []),
     ...(isTicketAdmin ? [{ label: 'Kelola Voucher & Biaya Lainnya', icon: TicketIcon, onClick: () => onNavigate('ticket-fees'), section: 'ticket-fees' as Section }] : []),
     ...(isTicketAdmin ? [{ label: 'Laporan Tiket', icon: Printer, onClick: () => onNavigate('ticket-report'), section: 'ticket-report' as Section }] : []),
@@ -5279,7 +5284,10 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
     },
     {
       label: 'Konten & Arsip',
-      items: [{ label: 'Annual Recap', icon: BarChart3, section: 'annual-recap' }],
+      items: [
+        { label: 'Annual Recap', icon: BarChart3, section: 'annual-recap' },
+        { label: 'Arsip Proposal Event', icon: FileText, section: 'proposals' },
+      ],
     },
     {
       label: 'Pengaturan',
@@ -5292,7 +5300,7 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
   ];
   return (
     <div className="space-y-5">
-      <WorkspacePageHeader title={isTicketAdmin || isOpenMicAdmin || isAdmin ? 'Lainnya' : 'More'} subtitle="Menu lainnya." eyebrow={isAdmin ? 'Admin Penuh' : isTicketAdmin ? 'Admin Tiket' : isQrScanner ? 'Admin QR Scanner' : isOpenMicAdmin ? 'Open Mic Workspace' : isEventAdmin ? 'Event Workspace' : 'Workspace'} />
+      <WorkspacePageHeader title={isTicketAdmin || isOpenMicAdmin || isAdmin || isEventAdmin ? 'Lainnya' : 'More'} subtitle="Menu lainnya." eyebrow={isAdmin ? 'Admin Penuh' : isTicketAdmin ? 'Admin Tiket' : isQrScanner ? 'Admin QR Scanner' : isOpenMicAdmin ? 'Open Mic Workspace' : isEventAdmin ? 'Event Workspace' : 'Workspace'} />
       <div className="overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-slate-200/70">
         {isAdmin ? (
           <div className="space-y-4 p-3 sm:p-4">
