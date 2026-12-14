@@ -271,10 +271,22 @@ export async function downloadETicketPdf(
   ticketSequenceNo?: number,
 ) {
   const doc = await createETicketPdfDocument(input);
+  doc.save(getETicketPdfFilename(input, ticketSequenceNo));
+  return { pages: doc.getNumberOfPages() };
+}
+
+export async function createETicketPdfFile(
+  input: Parameters<typeof createETicketPdfDocument>[0],
+  ticketSequenceNo?: number,
+) {
+  const doc = await createETicketPdfDocument(input);
+  return new File([doc.output('blob')], getETicketPdfFilename(input, ticketSequenceNo), { type: 'application/pdf' });
+}
+
+function getETicketPdfFilename(input: Parameters<typeof createETicketPdfDocument>[0], ticketSequenceNo?: number) {
   const fileOrder = sanitizeFilenamePart(input.order.order_number || input.order.id);
   const ticketSuffix = ticketSequenceNo === undefined ? '' : `-Tiket-${ticketSequenceNo}`;
-  doc.save(`E-Tiket-${fileOrder}${ticketSuffix}.pdf`);
-  return { pages: doc.getNumberOfPages() };
+  return `E-Tiket-${fileOrder}${ticketSuffix}.pdf`;
 }
 
 function sanitizeFilenamePart(value: string) {

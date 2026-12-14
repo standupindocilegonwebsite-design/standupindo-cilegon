@@ -613,10 +613,10 @@ export function OpenMicPage({ router }: { router: Router }) {
               <button type="button" onClick={() => setCompletedSearchInfoOpen(false)} className="btn-primary min-h-11 w-full justify-center">Mengerti</button>
             </div>
           </Modal>
-          {matchingPerformers.length > 0 && <div className="mb-5 space-y-2.5">
+          {matchingPerformers.length > 0 && <div className="mb-5 min-w-0 space-y-2.5">
               <div className="flex items-center justify-between gap-3"><h3 className={`text-sm font-extrabold uppercase tracking-[0.12em] ${isMemberPage ? 'text-slate-700' : 'text-slate-200'}`}>Komika yang pernah tampil</h3><span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-extrabold text-slate-700">{matchingPerformers.length} hasil</span></div>
-            <div className={`grid gap-2.5 ${matchingPerformers.length > 1 ? 'sm:grid-cols-2' : ''}`}>
-              {matchingPerformers.map((performer) => <div key={performer.id} className={`space-y-2 ${matchingPerformers.length > 1 && selectedPerformerId === performer.id ? 'sm:col-span-2' : ''}`}>
+            <div className={`grid min-w-0 grid-cols-1 gap-2.5 ${matchingPerformers.length > 1 ? 'md:grid-cols-2' : ''}`}>
+              {matchingPerformers.map((performer) => <div key={performer.id} className={`min-w-0 space-y-2 ${matchingPerformers.length > 1 && selectedPerformerId === performer.id ? 'md:col-span-2' : ''}`}>
                 <div className="relative">
                   <button type="button" onClick={() => setSelectedPerformerId((current) => current === performer.id ? null : performer.id)} aria-expanded={selectedPerformerId === performer.id} className={`block w-full min-w-0 rounded-xl border px-3.5 py-3 text-left shadow-sm transition ${selectedPerformerId === performer.id ? 'border-blue-500 bg-[#EFF6FF] ring-2 ring-blue-200' : 'border-slate-300 bg-white hover:border-blue-400 hover:bg-slate-50'}`}>
                     <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-base font-extrabold leading-tight text-slate-950">{performer.fullName}</p><div className="mt-1 flex items-baseline gap-2"><span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[0.1em] text-slate-500">Nama Panggung</span><span className="truncate text-sm font-bold text-slate-700">{performer.stageName}</span></div></div><span className="shrink-0 rounded-full bg-blue-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.05em] text-white">{performer.totalAppearances}X TAMPIL</span></div>
@@ -626,23 +626,23 @@ export function OpenMicPage({ router }: { router: Router }) {
                     <Send className="h-4 w-4" />
                   </button>
                 </div>
-                {selectedPerformerId === performer.id && <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-2.5">
+                {selectedPerformerId === performer.id && <div className="min-w-0 rounded-xl border border-blue-200 bg-blue-50/70 p-2.5">
                   <div className="mb-2 flex items-center justify-between gap-2"><div><p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-600">10 Open Mic terakhir</p><span className="text-xs font-black uppercase tracking-[0.08em] text-blue-700">{performer.totalAppearances} Open Mic sepanjang masa</span></div><span className="text-[10px] font-semibold text-slate-500">{Math.min(performer.totalAppearances, 10)} ditampilkan</span></div>
-                  <div className="grid gap-1.5 lg:grid-cols-2">{performer.appearances.slice(0, 10).map((appearance) => (
+                  <div className="grid min-w-0 grid-cols-1 gap-1.5 lg:grid-cols-2">{performer.appearances.slice(0, 10).map((appearance) => (
                     <button
                       key={appearance.id}
                       type="button"
                       onClick={() => router.navigate(`/open-mic/${encodeURIComponent(appearance.slug || appearance.id)}`)}
                       aria-label={`Buka detail ${appearance.title}`}
-                      className="flex w-full items-start justify-between gap-3 rounded-lg border border-blue-200 bg-white px-2.5 py-2 text-left text-xs shadow-sm transition hover:border-blue-400 hover:bg-blue-50 active:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      className="flex w-full min-w-0 items-start justify-between gap-2 rounded-lg border border-blue-200 bg-white px-2.5 py-2 text-left text-xs shadow-sm transition hover:border-blue-400 hover:bg-blue-50 active:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-extrabold text-slate-900">{appearance.openMicNumber ? `Open Mic #${appearance.openMicNumber} · ` : ''}{appearance.title}</span>
                         <span className="mt-0.5 block truncate font-semibold text-slate-600">{appearance.stageName} · {appearance.community ?? 'Komunitas belum dicatat'}</span>
                         <span className="mt-1 block text-[10px] font-bold text-blue-700">Open Mic ke-{appearance.appearanceNumber} di Standupindo Cilegon</span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-1.5">
-                        <span className="text-right font-bold leading-5 text-slate-600">{formatDate(appearance.date)}<br />{appearance.venue}</span>
+                      <span className="flex w-28 min-w-0 shrink-0 items-center justify-between gap-1 sm:w-auto sm:gap-1.5">
+                        <span className="min-w-0 break-words text-right text-[10px] font-bold leading-4 text-slate-600 sm:text-xs sm:leading-5">{formatDate(appearance.date)}<br />{appearance.venue}</span>
                         <ArrowRight className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
                       </span>
                     </button>
