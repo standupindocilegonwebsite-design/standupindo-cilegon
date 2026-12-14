@@ -25,6 +25,7 @@ const FALLBACK_SETTINGS: SiteSettings = {
   short_description: 'Menjadi ruang bertemunya komika, penikmat komedi, dan insan kreatif untuk berbagi tawa, mengembangkan potensi, serta membangun ekosistem stand up comedy di Cilegon.',
   home_hero_title: 'Komunitas Stand Up Comedy Cilegon',
   home_hero_description: 'Dari Tawa, Jadi Karya. Menjadi ruang bertemunya komika, penikmat komedi, dan insan kreatif untuk berbagi tawa, mengembangkan potensi, serta membangun ekosistem stand up comedy di Cilegon.',
+  home_hero_watermark_url: null,
   footer_description: 'Menjadi ruang bertemunya komika, penikmat komedi, dan insan kreatif untuk berbagi tawa, mengembangkan potensi, serta membangun ekosistem stand up comedy di Cilegon.',
   about_story_title: 'Standupindo Cilegon: The Story',
   about_story_tagline: 'Berawal dari tawa, tumbuh menjadi cerita.',

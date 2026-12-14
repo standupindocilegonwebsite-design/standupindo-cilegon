@@ -394,7 +394,7 @@ export function HomePage({ router }: Props) {
         <div className="hero-flag-glow hero-flag-glow-two" aria-hidden="true" />
         <div className="hero-flag-wave hero-flag-wave-one" aria-hidden="true" />
         <div className="hero-flag-wave hero-flag-wave-two" aria-hidden="true" />
-        <img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt="" aria-hidden="true" width={640} height={859} fetchPriority="high" className="hero-watermark" />
+        <img src={settings.home_hero_watermark_url || settings.logo_url || '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt="" aria-hidden="true" width={640} height={859} fetchPriority="high" className="hero-watermark" />
 
         <div className="container-app relative z-10 py-7 sm:py-10 lg:py-16">
           <div className="max-w-2xl animate-fade-up">

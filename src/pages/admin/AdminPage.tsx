@@ -6627,6 +6627,7 @@ function SettingsPanel({ settings, onSaved, onNotice }: { settings: SiteSettings
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [info, setInfo] = useState<{ title: string; description: string; locations: string[] } | null>(null);
+  const homeHeroWatermarkUrl = form.home_hero_watermark_url?.trim() || form.logo_url?.trim() || LOGO_URL;
 
   useEffect(() => { setForm(settings); }, [settings]);
 
@@ -6781,6 +6782,36 @@ function SettingsPanel({ settings, onSaved, onNotice }: { settings: SiteSettings
            <div className="grid gap-3">
              {renderField(['home_hero_title', 'Judul Banner Home', 'text'])}
              {renderField(['home_hero_description', 'Deskripsi Banner Home', 'textarea'])}
+             <div>
+               <p className="mb-1.5 text-[13px] font-semibold leading-5 text-slate-700">Gambar Dekorasi Banner Home</p>
+               {editing ? (
+                 <div className="space-y-2">
+                   <ImageUpload
+                     label="Gambar Dekorasi Banner Home"
+                     folder="branding"
+                     value={form.home_hero_watermark_url ?? ''}
+                     onChange={(url) => setForm((current) => ({ ...current, home_hero_watermark_url: url || null }))}
+                     aspect="auto"
+                     objectFit="contain"
+                     compact
+                     processingProfile="watermark"
+                     skipCrop
+                   />
+                   <p className="text-xs leading-5 text-slate-500">Opsional. Jika gambar khusus belum diatur atau dihapus, banner mengikuti Logo Utama. Bisa memakai logo lain atau foto.</p>
+                   {!form.home_hero_watermark_url && (
+                     <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">
+                       <img src={form.logo_url || LOGO_URL} alt="" className="h-10 w-10 rounded bg-white object-contain p-1" />
+                       <span>Saat ini mengikuti Logo Utama.</span>
+                     </div>
+                   )}
+                 </div>
+               ) : (
+                 <div className="flex min-h-20 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                   <img src={homeHeroWatermarkUrl} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-slate-200" />
+                   <span className="text-sm text-slate-600">{form.home_hero_watermark_url ? 'Menggunakan gambar khusus untuk dekorasi Banner Home.' : 'Mengikuti Logo Utama.'}</span>
+                 </div>
+               )}
+             </div>
              {renderField(['footer_description', 'Deskripsi Footer', 'textarea'])}
            </div>
         </section>

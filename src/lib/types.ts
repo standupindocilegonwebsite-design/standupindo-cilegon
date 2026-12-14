@@ -450,6 +450,7 @@ export interface SiteSettings {
   short_description: string;
   home_hero_title?: string | null;
   home_hero_description?: string | null;
+  home_hero_watermark_url?: string | null;
   footer_description?: string | null;
   about_story_title?: string | null;
   about_story_tagline?: string | null;

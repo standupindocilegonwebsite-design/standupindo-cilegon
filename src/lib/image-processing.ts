@@ -7,6 +7,7 @@ export type ImageProcessingProfile =
   | 'history-proof'
   | 'qris'
   | 'documentation'
+  | 'watermark'
   | 'logo';
 
 const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -18,6 +19,7 @@ const PROFILE_OPTIONS: Record<ImageProcessingProfile, { maxDimension: number; qu
   'history-proof': { maxDimension: 3000, quality: 0.96, type: 'image/jpeg' },
   qris: { maxDimension: Number.POSITIVE_INFINITY, quality: 1, type: 'image/png' },
   documentation: { maxDimension: 1600, quality: 0.8, type: 'image/webp' },
+  watermark: { maxDimension: 1920, quality: 0.9, type: 'image/webp' },
   logo: { maxDimension: 1200, quality: 0.86, type: 'image/webp' },
 };
 
@@ -88,7 +90,7 @@ export async function processImageForUpload(
     const context = canvas.getContext('2d');
     if (!context) throw new ImageProcessingFallbackError('Browser tidak dapat memproses gambar ini.');
 
-    if (profile !== 'logo') {
+    if (profile !== 'logo' && profile !== 'watermark') {
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, width, height);
     }
