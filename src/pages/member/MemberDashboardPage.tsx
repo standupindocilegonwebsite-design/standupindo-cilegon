@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, CalendarDays, ClipboardList, Clock3, Crown, History, MapPin, Mic, MoreHorizontal, Receipt, UserRound } from 'lucide-react';
 import type { Router } from '@/lib/router';
-import type { MemberOpenMicHistorySubmission, MemberStageExperience, OpenMic } from '@/lib/types';
+import type { MemberOpenMicHistorySubmission, MemberStageExperience, OpenMic, OpenMicHost } from '@/lib/types';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 import { formatDate, getEventStatus, getOpenMicNumbers, getOpenMicStatus, isStandupindoCilegonOrganizer } from '@/lib/format';
@@ -27,6 +27,7 @@ export function MemberDashboardPage({ router }: { router: Router }) {
   const [openMicHistory, setOpenMicHistory] = useState<MemberOpenMicHistorySubmission[]>([]);
   const [stageExperienceCount, setStageExperienceCount] = useState(0);
   const [officialEventCount, setOfficialEventCount] = useState(0);
+  const [assignedInternalMcCount, setAssignedInternalMcCount] = useState(0);
   const [journeyLoadError, setJourneyLoadError] = useState(false);
 
   useEffect(() => {
@@ -69,6 +70,7 @@ export function MemberDashboardPage({ router }: { router: Router }) {
           { data: history, error: openMicHistoryError },
           { data: lineup, error: lineupError },
           { data: experiences, error: experienceError },
+          { data: hostAssignments, error: hostAssignmentError },
         ] = await Promise.all([
           supabase.from('open_mic_registrations').select('attendance_status').eq('komika_id', memberKomikaId),
           supabase.from('member_open_mic_history_submissions').select('*').eq('komika_id', memberKomikaId).eq('status', 'approved').order('event_date', { ascending: false }),
@@ -77,9 +79,14 @@ export function MemberDashboardPage({ router }: { router: Router }) {
             .eq('komika_id', memberKomikaId)
             .eq('events.published', true),
           supabase.from('member_stage_experiences').select('*').eq('komika_id', memberKomikaId),
+          supabase
+            .from('open_mic_hosts')
+            .select('id, open_mic_id, open_mics!inner(id, date, status, published)')
+            .eq('komika_id', memberKomikaId)
+            .eq('open_mics.published', true),
         ]);
-        if (registrationError || openMicHistoryError || lineupError || experienceError) {
-          console.error('Failed to load member performance summary', registrationError ?? openMicHistoryError ?? lineupError ?? experienceError);
+        if (registrationError || openMicHistoryError || lineupError || experienceError || hostAssignmentError) {
+          console.error('Failed to load member performance summary', registrationError ?? openMicHistoryError ?? lineupError ?? experienceError ?? hostAssignmentError);
           setJourneyLoadError(true);
         } else {
           setJourneyLoadError(false);
@@ -94,11 +101,23 @@ export function MemberDashboardPage({ router }: { router: Router }) {
             .map((entry) => entry.event.id),
         );
         setOfficialEventCount(completedEventIds.size);
+        const approvedHistory = (history as MemberOpenMicHistorySubmission[]) ?? [];
+        const submittedInternalMcIds = new Set(approvedHistory
+          .filter((item) => item.activity_type === 'mc_internal' && item.internal_open_mic_id)
+          .map((item) => item.internal_open_mic_id as string));
+        const assignedHostOpenMicIds = new Set(((hostAssignments ?? []) as unknown as Array<OpenMicHost & { open_mics: Pick<OpenMic, 'id' | 'date' | 'status' | 'published'> | Pick<OpenMic, 'id' | 'date' | 'status' | 'published'>[] | null }>)
+          .flatMap((host) => {
+            const openMic = Array.isArray(host.open_mics) ? host.open_mics[0] : host.open_mics;
+            return openMic && getOpenMicStatus(openMic.status, openMic.date) === 'completed' ? [host.open_mic_id] : [];
+          }));
+        const uniqueAssignedInternalMcCount = [...assignedHostOpenMicIds].filter((openMicId) => !submittedInternalMcIds.has(openMicId)).length;
+        setAssignedInternalMcCount(uniqueAssignedInternalMcCount);
       } else {
         setJourneyLoadError(false);
         setAttendedOpenMicCount(0);
         setStageExperienceCount(0);
         setOfficialEventCount(0);
+        setAssignedInternalMcCount(0);
       }
 
       setOpenMics((micData as OpenMic[]) ?? []);
@@ -115,7 +134,8 @@ export function MemberDashboardPage({ router }: { router: Router }) {
   }, [user?.email, user?.id]);
 
   const externalOpenMicCount = openMicHistory.filter((item) => !item.activity_type || item.activity_type === 'performance').length;
-  const internalMcCount = openMicHistory.filter((item) => item.activity_type === 'mc_internal').length;
+  const submittedInternalMcCount = openMicHistory.filter((item) => item.activity_type === 'mc_internal').length;
+  const internalMcCount = submittedInternalMcCount + assignedInternalMcCount;
   const externalMcCount = openMicHistory.filter((item) => item.activity_type === 'mc_external').length;
   const totalMcCount = internalMcCount + externalMcCount;
   const totalOpenMicCount = attendedOpenMicCount + externalOpenMicCount;

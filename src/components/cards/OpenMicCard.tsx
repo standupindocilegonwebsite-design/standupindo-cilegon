@@ -9,6 +9,7 @@ import { ImageLightbox } from '@/components/ui/ImageLightbox';
 import { NoSmokeAreaNotice } from '@/components/ui/NoSmokeAreaNotice';
 import { useAuth } from '@/lib/auth-context';
 import { OverflowMarqueeText } from '@/components/ui/OverflowMarqueeText';
+import { OpenMicPosterPlaceholder } from '@/components/cards/OpenMicPosterPlaceholder';
 
 interface Props {
   mic: Pick<OpenMic, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'maps_url' | 'capacity' | 'status' | 'registration_status'>;
@@ -50,7 +51,7 @@ export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], r
           {mic.poster ? (
             <img src={mic.poster} alt={`${mic.title} poster`} width={800} height={1000} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
-            <span className="flex h-full min-h-[150px] items-center justify-center text-slate-300"><Users className="h-8 w-8" /></span>
+            <OpenMicPosterPlaceholder compact />
           )}
           <div className="absolute left-2 top-2"><StatusBadge status={currentStatus} label={isCompleted ? 'Open Mic Selesai' : undefined} /></div>
         </div>
@@ -109,7 +110,9 @@ export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], r
               <img src={mic.poster} alt={`${mic.title} poster`} width={800} height={1000} loading="lazy" className={`h-full w-full transition-transform duration-500 ${isCompleted ? 'object-cover grayscale group-hover:scale-105' : 'object-cover hover:scale-105'}`} />
             </button>
           ) : (
-            <button onClick={() => router.navigate(`/open-mic/${mic.slug}`)} className="flex h-full w-full items-center justify-center text-slate-300"><Users className="h-8 w-8" /></button>
+            <button onClick={() => router.navigate(`/open-mic/${mic.slug}`)} className="h-full w-full" aria-label={`Buka detail ${mic.title}`}>
+              <OpenMicPosterPlaceholder />
+            </button>
           )}
           {!isCompleted && <div className="absolute left-3 top-3"><StatusBadge status={currentStatus} /></div>}
           {!isCompleted && (

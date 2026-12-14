@@ -380,6 +380,11 @@ export function MemberPerformanceHistoryPage({ router, embedded = false }: { rou
       const submittedInternalOpenMicIds = new Set(mcSubmissions
         .filter((submission) => submission.activity_type === 'mc_internal' && submission.internal_open_mic_id)
         .map((submission) => submission.internal_open_mic_id));
+      const assignedInternalOpenMicIds = new Set(((hostHistoryData ?? []) as InternalOpenMicHostHistory[])
+        .flatMap((host) => {
+          const openMic = Array.isArray(host.open_mics) ? host.open_mics[0] : host.open_mics;
+          return openMic && getOpenMicStatus(openMic.status, openMic.date) === 'completed' ? [host.open_mic_id] : [];
+        }));
       const assignedInternalMcItems: McHistoryItem[] = ((hostHistoryData ?? []) as InternalOpenMicHostHistory[])
         .flatMap((host) => {
           const openMic = Array.isArray(host.open_mics) ? host.open_mics[0] : host.open_mics;
@@ -442,7 +447,8 @@ export function MemberPerformanceHistoryPage({ router, embedded = false }: { rou
       const internalItems: PerformanceHistoryItem[] = registrations.map((registration) => {
         const openMic = openMicById.get(registration.open_mic_id);
         const isMc = mcSubmissions.some((submission) => submission.activity_type === 'mc_internal'
-          && submission.internal_open_mic_id === registration.open_mic_id);
+          && submission.internal_open_mic_id === registration.open_mic_id)
+          || assignedInternalOpenMicIds.has(registration.open_mic_id);
         return {
           id: `internal-${registration.id}`,
           source: 'internal' as const,

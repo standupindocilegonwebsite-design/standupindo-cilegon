@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { CalendarDays, ChevronDown, ExternalLink, MapPin, Pencil } from 'lucide-react';
+import { CalendarDays, ChevronDown, ExternalLink, MapPin, Mic, Pencil } from 'lucide-react';
 import type { EventLineupRole, MemberStageExperience } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
-import { formatDate, getEventStatus, isStandupindoCilegonOrganizer, safeExternalUrl } from '@/lib/format';
+import { formatDate, getEventStatus, getOpenMicStatus, isStandupindoCilegonOrganizer, safeExternalUrl } from '@/lib/format';
 import { MemberModal } from '@/components/member/MemberModal';
 import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 
@@ -22,6 +22,22 @@ interface OfficialJourneyEntry {
     status: 'upcoming' | 'completed' | 'cancelled';
     published: boolean;
   };
+}
+
+interface OpenMicMcJourneyEntry {
+  id: string;
+  open_mic_id: string;
+  open_mic: {
+    title: string;
+    slug: string;
+    date: string;
+    time: string | null;
+    venue: string;
+    location: string | null;
+    poster: string | null;
+    status: 'upcoming' | 'completed' | 'cancelled';
+    published: boolean;
+  } | null;
 }
 
 function roleLabel(entry: OfficialJourneyEntry) {
@@ -52,12 +68,13 @@ export function MemberStageJourneySummary({ komikaId, onManage }: { komikaId: st
   const [selectedEvent, setSelectedEvent] = useState<OfficialJourneyEntry | null>(null);
   const [eventAboutExpanded, setEventAboutExpanded] = useState(false);
   const [official, setOfficial] = useState<OfficialJourneyEntry[]>([]);
+  const [openMicMc, setOpenMicMc] = useState<OpenMicMcJourneyEntry[]>([]);
   const [external, setExternal] = useState<MemberStageExperience[]>([]);
 
   async function loadJourney() {
     setLoading(true);
     setError('');
-    const [officialResult, externalResult] = await Promise.all([
+    const [officialResult, externalResult, openMicMcResult] = await Promise.all([
       supabase.from('event_lineups')
         .select('id, role_category, role_title, event:events!inner(title, slug, date, time, venue, location, description, poster, status, published)')
         .eq('komika_id', komikaId)
@@ -67,10 +84,13 @@ export function MemberStageJourneySummary({ komikaId, onManage }: { komikaId: st
         .eq('komika_id', komikaId)
         .order('event_date', { ascending: false })
         .order('created_at', { ascending: false }),
+      supabase.from('open_mic_hosts')
+        .select('id, open_mic_id, open_mic:open_mic_id(title, slug, date, time, venue, location, poster, status, published)')
+        .eq('komika_id', komikaId),
     ]);
 
-    if (officialResult.error || externalResult.error) {
-      console.error('Failed to load member stage journey summary', officialResult.error ?? externalResult.error);
+    if (officialResult.error || externalResult.error || openMicMcResult.error) {
+      console.error('Failed to load member stage journey summary', officialResult.error ?? externalResult.error ?? openMicMcResult.error);
       setError('Perjalanan panggung gagal dimuat. Coba muat ulang.');
       setLoaded(false);
     } else {
@@ -78,6 +98,16 @@ export function MemberStageJourneySummary({ komikaId, onManage }: { komikaId: st
         .filter((entry) => entry.event.published && getEventStatus(entry.event.status, entry.event.date) === 'completed')
         .sort((first, second) => second.event.date.localeCompare(first.event.date));
       setOfficial(completed);
+      const hostRows = ((openMicMcResult.data ?? []) as unknown as Array<{
+        id: string;
+        open_mic_id: string;
+        open_mic: OpenMicMcJourneyEntry['open_mic'] | OpenMicMcJourneyEntry['open_mic'][] | null;
+      }>).flatMap((host) => {
+        const openMic = Array.isArray(host.open_mic) ? host.open_mic[0] : host.open_mic;
+        if (!openMic || !openMic.published || getOpenMicStatus(openMic.status, openMic.date) !== 'completed') return [];
+        return [{ id: host.id, open_mic_id: host.open_mic_id, open_mic: openMic }];
+      }).sort((first, second) => (second.open_mic?.date ?? '').localeCompare(first.open_mic?.date ?? ''));
+      setOpenMicMc(hostRows);
       setExternal(((externalResult.data ?? []) as MemberStageExperience[])
         .filter((entry) => !isStandupindoCilegonOrganizer(entry.organizer)));
       setLoaded(true);
@@ -129,7 +159,7 @@ export function MemberStageJourneySummary({ komikaId, onManage }: { komikaId: st
             className={`relative z-10 flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-center text-xs font-bold transition sm:gap-2 sm:px-3 sm:text-sm ${activeTab === 'internal' ? 'bg-transparent text-white shadow-none' : 'text-slate-600 hover:text-slate-900'}`}
           >
             <span className="truncate">Panggung Internal</span>
-            {loaded && <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] ${activeTab === 'internal' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}`}>{official.length}</span>}
+            {loaded && <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] ${activeTab === 'internal' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}`}>{official.length + openMicMc.length}</span>}
           </button>
           <button
             type="button"
@@ -150,9 +180,23 @@ export function MemberStageJourneySummary({ komikaId, onManage }: { komikaId: st
             <button type="button" onClick={() => void loadJourney()} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">Coba Lagi</button>
           </div>
             : activeTab === 'internal'
-              ? official.length === 0 ? <p className="rounded-xl border border-dashed border-blue-200 bg-blue-50/50 px-3 py-5 text-center text-sm text-slate-500">Belum ada panggung internal yang selesai.</p>
+              ? official.length === 0 && openMicMc.length === 0 ? <p className="rounded-xl border border-dashed border-blue-200 bg-blue-50/50 px-3 py-5 text-center text-sm text-slate-500">Belum ada panggung internal yang selesai.</p>
                 : <div className="max-h-[32rem] overflow-y-auto overscroll-contain pr-1">
                   <ul className="space-y-2.5">
+                    {openMicMc.map((entry) => entry.open_mic && (
+                      <li key={`host-${entry.id}`} className="flex items-center gap-3 rounded-xl border border-violet-100 bg-violet-50/60 p-2.5">
+                        {entry.open_mic.poster
+                          ? <button type="button" onClick={() => window.location.assign(`/open-mic/${entry.open_mic!.slug}`)} className="flex h-[4.5rem] w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-violet-100 bg-white shadow-sm" aria-label={`Lihat detail Open Mic ${entry.open_mic.title}`}>
+                            <img src={entry.open_mic.poster} alt={`Poster ${entry.open_mic.title}`} loading="lazy" className="h-full w-full object-cover" />
+                          </button>
+                          : <button type="button" onClick={() => window.location.assign(`/open-mic/${entry.open_mic!.slug}`)} className="flex h-[4.5rem] w-14 shrink-0 items-center justify-center rounded-lg border border-violet-100 bg-violet-100 text-violet-700" aria-label={`Lihat detail Open Mic ${entry.open_mic.title}`}><Mic className="h-5 w-5" /></button>}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-medium text-slate-500">{formatDate(entry.open_mic.date)}</p>
+                          <button type="button" onClick={() => window.location.assign(`/open-mic/${entry.open_mic!.slug}`)} className="line-clamp-2 block text-left text-sm font-bold leading-snug text-slate-900 hover:text-violet-800">{entry.open_mic.title}</button>
+                          <p className="mt-0.5 text-xs font-bold text-violet-700">MC / Host</p>
+                        </div>
+                      </li>
+                    ))}
                     {official.map((entry, index) => <li key={entry.id} className={`flex items-center gap-3 rounded-xl border border-blue-100 p-2.5 ${index % 2 === 0 ? 'bg-white' : 'bg-blue-50/70'}`}>
                     <button type="button" onClick={() => { setEventAboutExpanded(false); setSelectedEvent(entry); }} className="flex h-[4.5rem] w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-blue-100 bg-white shadow-sm" aria-label={`Lihat detail Event ${entry.event.title}`}>
                       {entry.event.poster

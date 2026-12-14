@@ -6,6 +6,7 @@ import { scrollToInstantly, type Router } from '@/lib/router';
 import type { Komika, OpenMic, OpenMicHost, OpenMicRegistration } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { PageHeader } from '@/components/PageHeader';
+import { OpenMicPosterPlaceholder } from '@/components/cards/OpenMicPosterPlaceholder';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -282,7 +283,6 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
   const shareTitle = `${mic.title} — Standupindo Cilegon`;
   const openMicNumbers = getOpenMicNumbers(numberedMics.length > 0 ? numberedMics : [mic]);
   const normalizedLineupSearch = lineupSearch.trim().toLocaleLowerCase();
-  const hostKomikaIds = new Set(hosts.map((host) => host.komika_id));
   const filteredHosts = normalizedLineupSearch
     ? hostLineup.filter(({ stageName, community, instagram }) => [
       stageName,
@@ -296,7 +296,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
       registration.instagram,
       registration.community,
     ].some((value) => value?.toLocaleLowerCase().includes(normalizedLineupSearch)))
-    : confirmed).filter((registration) => !registration.komika_id || !hostKomikaIds.has(registration.komika_id));
+    : confirmed);
   const hasLineupEntries = hosts.length > 0 || confirmed.length > 0;
   const hasFilteredEntries = filteredHosts.length > 0 || filteredLineup.length > 0;
   const shareText = currentStatus === 'completed'
@@ -392,7 +392,9 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
                     <img src={mic.poster} alt={`${mic.title} poster`} className={`block h-auto w-full ${currentStatus === 'completed' ? 'grayscale' : ''}`} />
                   </button>
                 ) : (
-                  <div className="aspect-[4/3] w-full" />
+                  <div className="aspect-[4/3] w-full">
+                    <OpenMicPosterPlaceholder />
+                  </div>
                 )}
               </div>
             </div>

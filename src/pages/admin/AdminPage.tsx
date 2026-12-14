@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, Link2, LogOut, MapPin, MessageCircle, Mic, Minus, MoreHorizontal, Pencil, Phone, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
 import type { Router } from '@/lib/router';
-import type { ApplicationStatus, AttendanceStatus, CommunityApplication, EventItem, EventPartnership, EventParticipant, EventTicket, EvaluatorAssignment, Komika, MemberOpenMicHistoryStatus, MemberOpenMicHistorySubmission, OpenMic, OpenMicRegistration, Partner, SiteSettings, TicketOrder, TicketOrderStatus } from '@/lib/types';
+import type { ApplicationStatus, AttendanceStatus, CommunityApplication, EventItem, EventPartnership, EventParticipant, EventTicket, EvaluatorAssignment, Komika, MemberOpenMicHistoryStatus, MemberOpenMicHistorySubmission, OpenMic, OpenMicHost, OpenMicRegistration, Partner, SiteSettings, TicketOrder, TicketOrderStatus } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { getFunctionErrorMessage } from '@/lib/function-errors';
 import { useAuth } from '@/lib/auth-context';
@@ -40,6 +40,7 @@ import { EventLineupManagementModal } from '@/pages/admin/EventLineupManagementM
 import { OpenMicHostManagementModal } from '@/pages/admin/OpenMicHostManagementModal';
 import { SearchableEventSelect } from '@/components/ui/SearchableEventSelect';
 import { AdminFormSelect } from '@/components/ui/AdminFormSelect';
+import { CommunityCombobox } from '@/components/ui/CommunityCombobox';
 import { AppCredit } from '@/components/AppCredit';
 import { AnimatedBottomNav } from '@/components/nav/AnimatedBottomNav';
 import { WorkspacePageHeader } from '@/components/admin/WorkspacePageHeader';
@@ -2313,7 +2314,7 @@ function OpenMicRosterView({ mode, openMics, registrations, loading, onReload }:
       <div><p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-700">Open Mic Workspace</p><h1 className="mt-1 text-2xl font-extrabold text-slate-950">{isPerformerView ? 'Performer Open Mic' : 'Pendaftar Open Mic'}</h1><p className="mt-1 text-sm text-slate-500">{isPerformerView ? 'Shortcut peserta yang sudah hadir dan tampil.' : 'Pantau seluruh proses pendaftar, dari menunggu sampai hadir, per Open Mic.'}</p></div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"><select value={selectedOpenMicId} onChange={(event) => setSelectedOpenMicId(event.target.value)} className="input-field"><option value="all">Semua Open Mic</option>{openMics.map((openMic) => <option key={openMic.id} value={openMic.id}>{openMic.title} · {formatDate(openMic.date)} · {openMic.venue}</option>)}</select><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} className="input-field pl-10" placeholder="Cari nama performer..." /></div></div>
       {loading ? <div className="space-y-3">{[1, 2].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl bg-slate-100" />)}</div> : groupedRows.length === 0 ? <AdminEmptyState title={isPerformerView ? 'Belum ada performer yang hadir.' : 'Belum ada data pendaftar.'} /> : <div className="space-y-4">{groupedRows.map(({ openMic, rows }) => { const allRows = registrations.filter((row) => row.open_mic_id === openMic.id); const pendingCount = rows.filter((row) => row.status === 'pending').length; const confirmedCount = rows.filter((row) => row.status === 'confirmed' && row.attendance_status !== 'attended').length; const attendedCount = allRows.filter((row) => row.attendance_status === 'attended').length; const rejectedCount = rows.filter((row) => row.status === 'rejected').length; return <section key={openMic.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-100 bg-slate-50/80 p-4"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><h2 className="truncate text-base font-extrabold text-slate-900">{openMic.title}</h2><p className="mt-0.5 truncate text-xs text-slate-500">{formatDate(openMic.date)} · {openMic.venue}</p></div>{!isPerformerView && <button type="button" onClick={() => setCreateTarget(openMic)} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-extrabold text-white"><UserPlus className="h-3.5 w-3.5" /> Tambah</button>}</div><div className="mt-3 flex flex-wrap gap-1.5 text-[10px] font-bold"><span className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">{rows.length} aktif</span>{pendingCount > 0 && <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">{pendingCount} menunggu</span>}{confirmedCount > 0 && <span className="rounded-full bg-blue-50 px-2 py-1 text-blue-700">{confirmedCount} terkonfirmasi</span>}{attendedCount > 0 && <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">{attendedCount} performer</span>}{rejectedCount > 0 && <span className="rounded-full bg-red-50 px-2 py-1 text-red-700">{rejectedCount} ditolak</span>}</div></div><div className="divide-y divide-slate-100">{rows.map((row) => { const isAttended = row.attendance_status === 'attended'; const statusLabel = isAttended ? 'Hadir' : row.status === 'pending' ? 'Menunggu' : row.status === 'rejected' ? 'Ditolak' : 'Terkonfirmasi'; const statusClass = isAttended ? 'bg-emerald-50 text-emerald-700' : row.status === 'pending' ? 'bg-amber-50 text-amber-700' : row.status === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'; return <div key={row.id} className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:p-4"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${isAttended ? 'bg-emerald-50 text-emerald-700' : row.status === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}><UserCheck className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-slate-900">{row.stage_name || row.full_name}</p><p className="truncate text-xs text-slate-500">{row.full_name} · {row.registration_id}</p></div><span className={`self-start rounded-full px-2 py-1 text-[10px] font-bold sm:self-auto ${statusClass}`}>{statusLabel}</span>{!isPerformerView && <div className="flex gap-1.5 sm:ml-1"><button type="button" onClick={() => void updateRegistration(row.id, { status: row.status === 'confirmed' ? 'rejected' : 'confirmed' })} className={`rounded-lg px-2.5 py-2 text-[11px] font-bold ${row.status === 'confirmed' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{row.status === 'confirmed' ? 'Tolak' : 'Konfirmasi'}</button>{row.status === 'confirmed' && <button type="button" onClick={() => void updateRegistration(row.id, { attendance_status: 'attended' })} className="rounded-lg bg-blue-50 px-2.5 py-2 text-[11px] font-bold text-blue-700">Hadir</button>}<button type="button" onClick={() => void deleteRegistration(row)} className="rounded-lg bg-red-50 px-2.5 py-2 text-[11px] font-bold text-red-700">Hapus</button></div>}</div>; })}</div></section>; })}</div>}
-      {!isPerformerView && createTarget && <Modal open={Boolean(createTarget)} onClose={() => setCreateTarget(null)} title={`Tambah Pendaftar · ${createTarget.title}`} size="md"><form onSubmit={createRegistration} className="space-y-4"><div className="grid gap-4 sm:grid-cols-2"><div><label className="label-field" htmlFor="roster-full-name">Nama lengkap</label><input id="roster-full-name" required value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} className="input-field" /></div><div><label className="label-field" htmlFor="roster-stage-name">Nama panggung</label><input id="roster-stage-name" required value={form.stage_name} onChange={(event) => setForm({ ...form, stage_name: event.target.value })} className="input-field" /></div><div><label className="label-field" htmlFor="roster-community">Komunitas</label><input id="roster-community" value={form.community} onChange={(event) => setForm({ ...form, community: event.target.value })} className="input-field" /></div><div><label className="label-field" htmlFor="roster-whatsapp">WhatsApp</label><input id="roster-whatsapp" value={form.whatsapp} onChange={(event) => setForm({ ...form, whatsapp: event.target.value })} className="input-field" /></div></div><div><label className="label-field" htmlFor="roster-notes">Catatan</label><textarea id="roster-notes" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} className="input-field min-h-24" /></div><div className="flex gap-3"><button type="button" onClick={() => setCreateTarget(null)} className="btn-secondary flex-1">Batal</button><button type="submit" disabled={saving} className="btn-primary flex-1">{saving ? 'Menyimpan...' : 'Tambah Pendaftar'}</button></div></form></Modal>}
+      {!isPerformerView && createTarget && <Modal open={Boolean(createTarget)} onClose={() => setCreateTarget(null)} title={`Tambah Pendaftar · ${createTarget.title}`} size="md"><form onSubmit={createRegistration} className="space-y-4"><div className="grid gap-4 sm:grid-cols-2"><div><label className="label-field" htmlFor="roster-full-name">Nama lengkap</label><input id="roster-full-name" required value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} className="input-field" /></div><div><label className="label-field" htmlFor="roster-stage-name">Nama panggung</label><input id="roster-stage-name" required value={form.stage_name} onChange={(event) => setForm({ ...form, stage_name: event.target.value })} className="input-field" /></div><div><label className="label-field" htmlFor="roster-community">Komunitas</label><CommunityCombobox id="roster-community" value={form.community} onChange={(event) => setForm({ ...form, community: event.target.value })} placeholder="Pilih atau ketik komunitas" /></div><div><label className="label-field" htmlFor="roster-whatsapp">WhatsApp</label><input id="roster-whatsapp" value={form.whatsapp} onChange={(event) => setForm({ ...form, whatsapp: event.target.value })} className="input-field" /></div></div><div><label className="label-field" htmlFor="roster-notes">Catatan</label><textarea id="roster-notes" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} className="input-field min-h-24" /></div><div className="flex gap-3"><button type="button" onClick={() => setCreateTarget(null)} className="btn-secondary flex-1">Batal</button><button type="submit" disabled={saving} className="btn-primary flex-1">{saving ? 'Menyimpan...' : 'Tambah Pendaftar'}</button></div></form></Modal>}
       {pendingAction && <Modal open={Boolean(pendingAction)} onClose={() => setPendingAction(null)} title="Konfirmasi Aksi" size="sm"><div className="space-y-4"><div className={`rounded-2xl border p-4 ${pendingAction.type === 'reject' ? 'border-red-200 bg-red-50' : pendingAction.type === 'attend' ? 'border-emerald-200 bg-emerald-50' : pendingAction.type === 'confirm' ? 'border-blue-200 bg-blue-50' : 'border-red-200 bg-red-50'}`}><p className={`text-sm font-extrabold ${pendingAction.type === 'reject' || pendingAction.type === 'delete' ? 'text-red-800' : pendingAction.type === 'attend' ? 'text-emerald-800' : 'text-blue-800'}`}>{pendingAction.type === 'confirm' ? 'Konfirmasi Pendaftar' : pendingAction.type === 'reject' ? 'Pendaftar Tidak Hadir' : pendingAction.type === 'attend' ? 'Tandai Hadir' : 'Hapus Pendaftar'}</p><p className={`mt-1 text-xs leading-5 ${pendingAction.type === 'reject' || pendingAction.type === 'delete' ? 'text-red-700' : pendingAction.type === 'attend' ? 'text-emerald-700' : 'text-blue-700'}`}>Periksa kembali data sebelum melanjutkan aksi.</p></div><div className="rounded-2xl border border-slate-200 bg-slate-50 p-4"><div className="grid gap-3 text-sm"><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Nama Lengkap</p><p className="mt-1 font-bold text-slate-900">{pendingAction.row.full_name || '—'}</p></div><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Nama Panggung</p><p className="mt-1 font-semibold text-slate-800">{pendingAction.row.stage_name || '—'}</p></div><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Komunitas</p><p className={`mt-1 ${pendingAction.row.community ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{pendingAction.row.community || 'Belum diisi'}</p></div><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Catatan</p><p className={`mt-1 whitespace-pre-line leading-6 ${pendingAction.row.notes ? 'text-slate-800' : 'text-slate-400'}`}>{pendingAction.row.notes || 'Tidak ada catatan.'}</p></div></div><div className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-slate-200 pt-3 text-xs"><span className="text-slate-500">Registration ID</span><strong className="text-right font-mono text-slate-800">{pendingAction.row.registration_id}</strong><span className="text-slate-500">Status</span><strong className="text-right text-slate-800">{pendingAction.row.status === 'pending' ? 'Menunggu' : pendingAction.row.status === 'confirmed' ? 'Terkonfirmasi' : 'Ditolak'}</strong><span className="text-slate-500">Kehadiran</span><strong className="text-right text-slate-800">{pendingAction.row.attendance_status === 'attended' ? 'Hadir' : 'Belum hadir'}</strong></div></div>{pendingAction.row.whatsapp && <a href={waLink(pendingAction.row.whatsapp)} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-50 px-4 py-3 text-sm font-extrabold text-green-700 ring-1 ring-green-200"><MessageCircle className="h-4 w-4" /> Hubungi via WhatsApp</a>}<p className="text-sm leading-5 text-slate-600">Yakin ingin {pendingAction.type === 'confirm' ? 'mengonfirmasi' : pendingAction.type === 'reject' ? 'menolak' : pendingAction.type === 'attend' ? 'menandai sebagai Hadir' : 'menghapus'} pendaftar ini?</p><div className="flex gap-3"><button type="button" onClick={() => setPendingAction(null)} className="btn-secondary flex-1">Batal</button><button type="button" onClick={() => void confirmPendingAction()} className={`flex-1 rounded-xl px-4 py-3 text-sm font-extrabold text-white ${pendingAction.type === 'reject' || pendingAction.type === 'delete' ? 'bg-red-600 hover:bg-red-700' : pendingAction.type === 'attend' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'}`}>Ya, Lanjutkan</button></div></div></Modal>}
     </div>
   );
@@ -2492,6 +2493,7 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [createTarget, setCreateTarget] = useState<OpenMic | null>(null);
   const [saving, setSaving] = useState(false);
+  const [hosts, setHosts] = useState<OpenMicHost[]>([]);
   const [createForm, setCreateForm] = useState({ komika_id: '', full_name: '', stage_name: '', community: '', instagram: '', whatsapp: '', notes: '' });
   const [createMode, setCreateMode] = useState<'general' | 'member' | 'host'>('general');
   const [komikaSearch, setKomikaSearch] = useState('');
@@ -2502,6 +2504,37 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
   const isPerformerView = mode === 'performers';
   const today = new Date().toISOString().slice(0, 10);
   const openMicNumbers = useMemo(() => getOpenMicNumbers(openMics.filter((m) => m.published)), [openMics]);
+  useEffect(() => {
+    const openMicIds = openMics.map((openMic) => openMic.id);
+    if (openMicIds.length === 0) {
+      setHosts([]);
+      return;
+    }
+    void supabase
+      .from('open_mic_hosts')
+      .select('id, open_mic_id, komika_id, stage_name, sort_order, created_at, updated_at')
+      .in('open_mic_id', openMicIds)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true })
+      .then(({ data }) => setHosts((data ?? []) as OpenMicHost[]));
+  }, [openMics]);
+  useEffect(() => {
+    const openMicIds = new Set(openMics.map((openMic) => openMic.id));
+    if (openMicIds.size === 0) return;
+    const channel = supabase
+      .channel(`admin-open-mic-hosts-${openMics.map((openMic) => openMic.id).join('-')}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mic_hosts' }, async () => {
+        const { data } = await supabase
+          .from('open_mic_hosts')
+          .select('id, open_mic_id, komika_id, stage_name, sort_order, created_at, updated_at')
+          .in('open_mic_id', [...openMicIds])
+          .order('sort_order', { ascending: true })
+          .order('created_at', { ascending: true });
+        setHosts((data ?? []) as OpenMicHost[]);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [openMics]);
   const latestCompletedPerformerOpenMicId = useMemo(() => openMics
     .filter((openMic) => openMic.date < today && registrations.some((registration) =>
       registration.open_mic_id === openMic.id
@@ -2526,11 +2559,19 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
   }, [folder, isPerformerView, latestCompletedPerformerOpenMicId, openMics, today]);
   const groups = openMics.map((openMic) => {
     const allRows = registrations.filter((row) => row.open_mic_id === openMic.id);
+    const hostRows = hosts
+      .filter((host) => host.open_mic_id === openMic.id)
+      .filter((host) => {
+        const query = search.trim().toLowerCase();
+        if (!query) return true;
+        const member = komika.find((item) => item.id === host.komika_id);
+        return `${host.stage_name} ${member?.full_name ?? ''} ${member?.stage_name ?? ''}`.toLowerCase().includes(query);
+      });
     const visibleRows = allRows.filter((row) => (isPerformerView ? row.status === 'confirmed' && row.attendance_status === 'attended' : row.attendance_status !== 'attended' && (statusFolder === 'incoming' ? row.status !== 'confirmed' : row.status === 'confirmed')))
       .filter((row) => selectedOpenMicId === 'all' || row.open_mic_id === selectedOpenMicId)
       .filter((row) => { const query = search.trim().toLowerCase(); return !query || `${row.full_name} ${row.stage_name} ${row.whatsapp ?? ''} ${row.community ?? ''} ${row.registration_id}`.toLowerCase().includes(query); });
-    return { openMic, allRows, rows: visibleRows };
-  }).filter((group) => (isPerformerView ? (folder === 'upcoming' ? group.openMic.date >= today : group.openMic.date < today) : group.openMic.date >= today) && (isPerformerView ? group.rows.length > 0 : selectedOpenMicId === 'all' ? group.rows.length > 0 || group.allRows.length === 0 : group.openMic.id === selectedOpenMicId));
+    return { openMic, allRows, hostRows, rows: visibleRows };
+  }).filter((group) => (isPerformerView ? (folder === 'upcoming' ? group.openMic.date >= today : group.openMic.date < today) : group.openMic.date >= today) && (isPerformerView ? group.rows.length > 0 : selectedOpenMicId === 'all' ? group.rows.length > 0 || group.hostRows.length > 0 || group.allRows.length === 0 : group.openMic.id === selectedOpenMicId));
   const pendingOpenMic = pendingAction ? openMics.find((openMic) => openMic.id === pendingAction.row.open_mic_id) : null;
 
   useEffect(() => {
@@ -2568,6 +2609,24 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
     if (action.type === 'delete') await supabase.from('open_mic_registrations').delete().eq('id', action.row.id);
     else await supabase.from('open_mic_registrations').update({ ...(action.type === 'attend' ? { attendance_status: 'attended' } : { status: action.type === 'confirm' ? 'confirmed' : 'rejected' }), updated_at: new Date().toISOString() }).eq('id', action.row.id);
     await onReload();
+  }
+
+  async function removeHost(openMic: OpenMic, host: OpenMicHost) {
+    const member = komika.find((item) => item.id === host.komika_id);
+    const name = member?.stage_name ?? host.stage_name;
+    if (!await confirm(`Hapus ${name} dari daftar MC ${openMic.title}?`, {
+      title: 'Hapus MC?',
+      destructive: true,
+      confirmLabel: 'Ya, Hapus',
+    })) return;
+    setSaving(true);
+    const { error } = await supabase.from('open_mic_hosts').delete().eq('id', host.id);
+    setSaving(false);
+    if (error) {
+      await showAlert('MC gagal dihapus.', { title: 'Gagal Menghapus MC', variant: 'error' });
+      return;
+    }
+    setHosts((current) => current.filter((item) => item.id !== host.id));
   }
 
   async function createManual(event: React.FormEvent) {
@@ -2628,7 +2687,7 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"><div><p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500">Langkah {isPerformerView ? '2' : '1'}</p><h2 className="text-sm font-extrabold text-slate-900">{isPerformerView ? 'Pilih periode performer' : 'Pilih Open Mic mendatang'}</h2></div>{isPerformerView && <div ref={periodTabsRef} data-sliding-indicator-theme="blue-700" className="relative isolate grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1" role="tablist" aria-label="Periode performer"><SlidingTabIndicator trackRef={periodTabsRef} activeId={folder} className="rounded-xl bg-blue-700 shadow-sm" /><button type="button" role="tab" aria-selected={folder === 'upcoming'} data-sliding-tab="upcoming" onClick={() => setFolder('upcoming')} className={`relative z-10 rounded-xl px-3 py-2.5 text-sm font-bold ${folder === 'upcoming' ? 'bg-transparent text-white shadow-none' : 'text-slate-500'}`}>Saat Ini</button><button type="button" role="tab" aria-selected={folder === 'completed'} data-sliding-tab="completed" onClick={() => setFolder('completed')} className={`relative z-10 rounded-xl px-3 py-2.5 text-sm font-bold ${folder === 'completed' ? 'bg-transparent text-white shadow-none' : 'text-slate-500'}`}>Selesai</button></div>}<div><label className="mb-1.5 block text-xs font-bold text-slate-600" htmlFor="open-mic-filter">Open Mic</label><OpenMicFilterDropdown openMics={filterOpenMics} value={selectedOpenMicId} onChange={setSelectedOpenMicId} allLabel={isPerformerView ? 'Semua Open Mic' : 'Semua Open Mic Mendatang'} /></div><div><label className="mb-1.5 block text-xs font-bold text-slate-600" htmlFor="registrant-search">{isPerformerView ? 'Cari performer' : 'Cari pendaftar'}</label><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="registrant-search" value={search} onChange={(event) => setSearch(event.target.value)} className="input-field pl-10" placeholder={isPerformerView ? 'Cari performer...' : 'Cari pendaftar...'} /></div></div></section>
       {loading ? <div className="space-y-2">{[1, 2].map((item) => <div key={item} className="h-24 animate-pulse rounded-2xl bg-slate-100" />)}</div> : groups.length === 0 ? <AdminEmptyState title={isPerformerView ? 'Belum ada performer.' : 'Belum ada pendaftar.'} /> : (
         <div className="space-y-3">
-          {groups.map(({ openMic, allRows, rows }) => {
+          {groups.map(({ openMic, allRows, hostRows, rows }) => {
             const isCollapsed = collapsed.has(openMic.id);
             const canAdd = !isPerformerView && openMic.date >= today;
             const pendingCount = allRows.filter((row) => row.status === 'pending').length;
@@ -2667,7 +2726,29 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
                 </div>
                 {!isCollapsed && (
                   <div className="divide-y divide-slate-100">
-                    {rows.length === 0 ? <div className="p-5 text-center text-sm text-slate-500">Belum ada pendaftar aktif.</div> : rows.map((row) => {
+                    {!isPerformerView && hostRows.map((host) => {
+                      const member = komika.find((item) => item.id === host.komika_id);
+                      return (
+                        <div key={`host-${host.id}`} className="flex items-center gap-2.5 bg-amber-50/40 p-3 sm:gap-3 sm:p-4">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800"><Mic className="h-4 w-4" /></span>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-900">
+                              <span className="truncate">{member?.stage_name ?? host.stage_name}</span>
+                              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-amber-800">MC</span>
+                            </p>
+                            {member?.full_name && <p className="truncate text-xs text-slate-500">{member.full_name}</p>}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button type="button" onClick={() => { setCreateTarget(openMic); setCreateMode('host'); }} disabled={saving} className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700 disabled:opacity-40" title="Ubah MC" aria-label={`Ubah MC ${member?.stage_name ?? host.stage_name}`}><Pencil className="h-4 w-4" /></button>
+                            <button type="button" onClick={() => void removeHost(openMic, host)} disabled={saving} className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-700 disabled:opacity-40" title="Hapus MC" aria-label={`Hapus MC ${member?.stage_name ?? host.stage_name}`}><Trash2 className="h-4 w-4" /></button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {!isPerformerView && hostRows.length > 0 && rows.length > 0 && (
+                      <div className="border-t-2 border-dashed border-slate-200" aria-hidden="true" />
+                    )}
+                    {rows.length === 0 && hostRows.length === 0 ? <div className="p-5 text-center text-sm text-slate-500">Belum ada pendaftar aktif.</div> : rows.map((row) => {
                       const isConfirmed = row.status === 'confirmed';
                       const appearanceNumber = isPerformerView && folder === 'completed' ? getPerformerAppearanceNumber(row, openMic, registrations, openMics) : null;
                       return (
@@ -2776,7 +2857,12 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
               </div>
               <div>
                 <label className="label-field" htmlFor="p-community">Komunitas</label>
-                <input id="p-community" value={createForm.community} onChange={(event) => setCreateForm({ ...createForm, community: event.target.value })} className="input-field" />
+                <CommunityCombobox
+                  id="p-community"
+                  value={createForm.community}
+                  onChange={(event) => setCreateForm({ ...createForm, community: event.target.value })}
+                  placeholder="Pilih atau ketik komunitas"
+                />
               </div>
               <div>
                 <label className="label-field" htmlFor="p-whatsapp">WhatsApp</label>
@@ -3194,7 +3280,7 @@ function RegistrantsView({ openMicId, komika, onBack, initialRegistrationId }: {
             {manualMode === 'member' && <div className="relative sm:col-span-2"><label className="label-field" htmlFor="manual-komika-search">Cari Anggota Komika</label><Search className="absolute left-3 top-[2.65rem] h-4 w-4 text-slate-400" /><input id="manual-komika-search" value={komikaSearch} onFocus={() => setKomikaSearchFocused(true)} onBlur={() => setTimeout(() => setKomikaSearchFocused(false), 150)} onChange={(e) => { setKomikaSearch(e.target.value); setManualForm({ ...manualForm, komika_id: '' }); }} className="input-field pl-10" placeholder="Ketik nama atau stage name" autoComplete="off" />{komikaSearchFocused && <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">{matchingKomika.length > 0 ? matchingKomika.map((selected) => <button key={selected.id} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { setManualForm({ ...manualForm, komika_id: selected.id, full_name: selected.full_name, stage_name: selected.stage_name, community: 'Standupindo Cilegon', instagram: formatInstagramHandle(selected.instagram_url ?? ''), whatsapp: selected.whatsapp ?? '' }); setKomikaSearch(''); setKomikaSearchFocused(false); }} className="flex min-h-12 w-full flex-col items-start justify-center rounded-lg px-3 py-2.5 text-left transition hover:bg-blue-50"><span className="text-sm font-bold text-slate-900">{selected.full_name}</span><span className="text-xs text-slate-500">{selected.stage_name}</span></button>) : <p className="px-3 py-3 text-sm text-slate-500">Anggota tidak ditemukan.</p>}</div>}{manualForm.komika_id && <p className="mt-1.5 text-xs font-semibold text-green-700">Terpilih: {manualForm.full_name} — {manualForm.stage_name}</p>}</div>}
             <div><label className="label-field" htmlFor="manual-full-name">Nama Lengkap</label><input id="manual-full-name" required value={manualForm.full_name} onChange={(e) => setManualForm({ ...manualForm, full_name: e.target.value })} className="input-field" placeholder="Nama lengkap" /></div>
             <div><label className="label-field" htmlFor="manual-stage-name">Stage Name</label><input id="manual-stage-name" required value={manualForm.stage_name} onChange={(e) => setManualForm({ ...manualForm, stage_name: e.target.value })} className="input-field" placeholder="Nama panggung" /></div>
-            <div><label className="label-field" htmlFor="manual-community">Komunitas</label><input id="manual-community" value={manualForm.community} onChange={(e) => setManualForm({ ...manualForm, community: e.target.value })} className="input-field" placeholder="Opsional" /></div>
+            <div><label className="label-field" htmlFor="manual-community">Komunitas</label><CommunityCombobox id="manual-community" value={manualForm.community} onChange={(e) => setManualForm({ ...manualForm, community: e.target.value })} placeholder="Pilih atau ketik komunitas" /></div>
             <div><label className="label-field" htmlFor="manual-instagram">Instagram</label><input id="manual-instagram" value={manualForm.instagram} onChange={(e) => setManualForm({ ...manualForm, instagram: formatInstagramHandle(e.target.value) })} className="input-field" placeholder="@username" /></div>
             <div><label className="label-field" htmlFor="manual-whatsapp">WhatsApp</label><input id="manual-whatsapp" value={manualForm.whatsapp} onChange={(e) => setManualForm({ ...manualForm, whatsapp: e.target.value })} className="input-field" placeholder="Opsional" /></div>
             <div><label className="label-field" htmlFor="manual-notes">Catatan</label><input id="manual-notes" value={manualForm.notes} onChange={(e) => setManualForm({ ...manualForm, notes: e.target.value })} className="input-field" placeholder="Opsional" /></div>
