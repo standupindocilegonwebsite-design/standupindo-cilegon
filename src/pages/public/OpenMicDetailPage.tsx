@@ -77,8 +77,14 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from('open_mics').select('*').eq('slug', slug).eq('published', true).maybeSingle();
-      const m = data as OpenMic | null;
+      const { data, error } = await supabase.from('open_mics').select('*').eq('slug', slug).eq('published', true).maybeSingle();
+      if (error) console.error('Failed to load public Open Mic detail by slug', error);
+      let m = data as OpenMic | null;
+      if (!m && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug)) {
+        const { data: micById, error: idError } = await supabase.from('open_mics').select('*').eq('id', slug).eq('published', true).maybeSingle();
+        if (idError) console.error('Failed to load public Open Mic detail by ID', idError);
+        m = micById as OpenMic | null;
+      }
       setMic(m);
 
       if (m) {
@@ -121,7 +127,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
         }
 
         setPageMetadata({
-          path: `/open-mic/${encodeURIComponent(m.slug)}`,
+          path: `/open-mic/${encodeURIComponent(m.slug || m.id)}`,
           title: `${m.title} | Open Mic Cilegon | Standupindo Cilegon`,
           description: seoDescription(m.description, `${m.title}, panggung open mic di ${m.venue}, Cilegon. Lihat jadwal, informasi, dan pendaftaran bersama Standupindo Cilegon.`),
           image: m.poster,
@@ -271,7 +277,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
   const currentStatus = getOpenMicStatus(mic.status, mic.date);
   const closed = mic.registration_status === 'closed' || currentStatus !== 'upcoming';
   const registrationStatus = currentStatus === 'upcoming' && mic.registration_status === 'open' ? 'open' : 'closed';
-  const pageUrl = `${window.location.origin}/open-mic/${mic.slug}`;
+  const pageUrl = `${window.location.origin}/open-mic/${mic.slug || mic.id}`;
   const hostText = hosts.map((host) => {
     const member = Array.isArray(host.komika) ? host.komika[0] : host.komika;
     return member?.stage_name ?? host.stage_name;

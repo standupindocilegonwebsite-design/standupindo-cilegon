@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { CalendarDays, Download, Eye, FileText, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Download, Eye, FileCheck2, FileText, Pencil, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import { AdminModal } from '@/components/admin/AdminModal';
 import { WorkspacePageHeader } from '@/components/admin/WorkspacePageHeader';
+import { SearchableEventSelect } from '@/components/ui/SearchableEventSelect';
 import { useAppDialog } from '@/components/ui/AppDialogProvider';
 import { formatDate } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
@@ -53,10 +54,6 @@ function formatFileSize(size: number): string {
   return `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
-function formatUploadedAt(value: string): string {
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
-}
-
 function DocxPreview({ url }: { url: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
@@ -77,10 +74,11 @@ function DocxPreview({ url }: { url: string }) {
         const documentBlob = await response.blob();
         const { renderAsync } = await import('docx-preview');
         await renderAsync(documentBlob, container, undefined, {
-          inWrapper: false,
+          inWrapper: true,
           ignoreWidth: true,
           ignoreHeight: true,
           breakPages: true,
+          className: 'proposal-docx-page',
         });
         if (active) setLoading(false);
       } catch (previewError) {
@@ -98,10 +96,10 @@ function DocxPreview({ url }: { url: string }) {
   }, [url]);
 
   return (
-    <div className="relative min-h-64 overflow-auto rounded-xl border border-slate-200 bg-slate-100 p-3 sm:p-5">
-      {loading && <p className="mb-3 text-sm font-semibold text-slate-600">Memuat preview dokumen Word...</p>}
+    <div className="relative h-[min(58dvh,52rem)] min-h-[16rem] w-full min-w-0 overflow-auto rounded-xl border border-slate-200 bg-slate-100 p-2 sm:h-[min(68dvh,52rem)] sm:p-4">
+      {loading && <p className="mb-3 text-sm font-semibold text-slate-600">Memuat Preview Dokumen Word...</p>}
       {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-      <div ref={containerRef} className="mx-auto max-w-full" />
+      <div ref={containerRef} className="proposal-docx-render mx-auto w-full min-w-0 max-w-full" />
     </div>
   );
 }
@@ -110,6 +108,8 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
   const { confirm } = useAppDialog();
   const [selectedEventId, setSelectedEventId] = useState('');
   const [proposals, setProposals] = useState<EventProposal[]>([]);
+  const [eventsWithProposals, setEventsWithProposals] = useState<Set<string>>(() => new Set());
+  const [proposalStatusError, setProposalStatusError] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -117,6 +117,7 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
   const [description, setDescription] = useState('');
   const [newFile, setNewFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [showUploadForm, setShowUploadForm] = useState(false);
   const [editProposal, setEditProposal] = useState<EventProposal | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
@@ -133,12 +134,45 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
   useEffect(() => {
     if (!events.length) {
       setSelectedEventId('');
+      setEventsWithProposals(new Set());
       return;
     }
     if (!events.some((event) => event.id === selectedEventId)) {
       setSelectedEventId(events[0].id);
     }
   }, [events, selectedEventId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!events.length) {
+      setEventsWithProposals(new Set());
+      setProposalStatusError('');
+      return;
+    }
+
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('event_proposals')
+          .select('event_id')
+          .in('event_id', events.map((event) => event.id));
+        if (!active) return;
+        if (error) {
+          console.error('Status proposal setiap event gagal dimuat.', error);
+          setProposalStatusError(getErrorMessage(error));
+          return;
+        }
+        setEventsWithProposals(new Set(((data as Array<{ event_id: string }> | null) ?? []).map((proposal) => proposal.event_id)));
+        setProposalStatusError('');
+      } catch (error) {
+        if (!active) return;
+        console.error('Status proposal setiap event gagal dimuat.', error);
+        setProposalStatusError(getErrorMessage(error));
+      }
+    })();
+
+    return () => { active = false; };
+  }, [events, refreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -190,20 +224,20 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
   async function handleUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedEventId || !newFile) {
-      onNotice('Pilih event dan file proposal terlebih dahulu.', 'error');
+      onNotice('Pilih Event Dan File Proposal Terlebih Dahulu.', 'error');
       return;
     }
     const mimeType = getProposalMimeType(newFile);
     if (!mimeType) {
-      onNotice('Format file harus PDF atau Word (.docx).', 'error');
+      onNotice('Format File Harus PDF Atau Word (.docx).', 'error');
       return;
     }
     if (newFile.size > MAX_FILE_SIZE) {
-      onNotice('Ukuran file maksimal 25 MB.', 'error');
+      onNotice('Ukuran File Maksimal 25 MB.', 'error');
       return;
     }
     if (!title.trim()) {
-      onNotice('Nama proposal wajib diisi.', 'error');
+      onNotice('Nama Proposal Wajib Diisi.', 'error');
       return;
     }
 
@@ -235,12 +269,13 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
       setTitle('');
       setDescription('');
       setNewFile(null);
+      setShowUploadForm(false);
       if (newFileInputRef.current) newFileInputRef.current.value = '';
       setRefreshKey((value) => value + 1);
-      onNotice('Proposal berhasil diunggah.', 'success');
+      onNotice('Proposal Berhasil Diunggah.', 'success');
     } catch (error) {
       console.error('Proposal event gagal diunggah.', error);
-      onNotice(`Proposal gagal diunggah: ${getErrorMessage(error)}`, 'error');
+      onNotice(`Proposal Gagal Diunggah: ${getErrorMessage(error)}`, 'error');
     } finally {
       setUploading(false);
     }
@@ -258,16 +293,16 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
     event.preventDefault();
     if (!editProposal) return;
     if (!editTitle.trim()) {
-      onNotice('Nama proposal wajib diisi.', 'error');
+      onNotice('Nama Proposal Wajib Diisi.', 'error');
       return;
     }
     const mimeType = replacementFile ? getProposalMimeType(replacementFile) : null;
     if (replacementFile && !mimeType) {
-      onNotice('Format file harus PDF atau Word (.docx).', 'error');
+      onNotice('Format File Harus PDF Atau Word (.docx).', 'error');
       return;
     }
     if (replacementFile && replacementFile.size > MAX_FILE_SIZE) {
-      onNotice('Ukuran file maksimal 25 MB.', 'error');
+      onNotice('Ukuran File Maksimal 25 MB.', 'error');
       return;
     }
 
@@ -310,26 +345,26 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
         const { error: cleanupError } = await supabase.storage.from(STORAGE_BUCKET).remove([editProposal.file_path]);
         if (cleanupError) {
           console.error('Proposal diperbarui, tetapi file versi lama gagal dibersihkan.', { filePath: editProposal.file_path, cleanupError });
-          cleanupWarning = ' File versi lama belum berhasil dibersihkan dari penyimpanan.';
+          cleanupWarning = ' File Versi Lama Belum Berhasil Dibersihkan Dari Penyimpanan.';
         }
       }
 
       setEditProposal(null);
       setReplacementFile(null);
       setRefreshKey((value) => value + 1);
-      onNotice(`Perubahan proposal berhasil disimpan.${cleanupWarning}`, cleanupWarning ? 'warning' : 'success');
+      onNotice(`Perubahan Proposal Berhasil Disimpan.${cleanupWarning}`, cleanupWarning ? 'warning' : 'success');
     } catch (error) {
       console.error('Perubahan proposal event gagal disimpan.', error);
-      onNotice(`Perubahan proposal gagal disimpan: ${getErrorMessage(error)}`, 'error');
+      onNotice(`Perubahan Proposal Gagal Disimpan: ${getErrorMessage(error)}`, 'error');
     } finally {
       setSavingEdit(false);
     }
   }
 
   async function handleDelete(proposal: EventProposal) {
-    const confirmed = await confirm(`Hapus "${proposal.title}" dari arsip event ini? File yang dihapus tidak dapat dipulihkan.`, {
-      title: 'Hapus proposal',
-      confirmLabel: 'Hapus proposal',
+    const confirmed = await confirm(`Hapus "${proposal.title}" Dari Arsip Event Ini? File Yang Dihapus Tidak Dapat Dipulihkan.`, {
+      title: 'Hapus Proposal',
+      confirmLabel: 'Hapus Proposal',
       destructive: true,
     });
     if (!confirmed) return;
@@ -342,13 +377,13 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
       setRefreshKey((value) => value + 1);
       if (storageError) {
         console.error('Arsip proposal dihapus, tetapi file storage gagal dibersihkan.', { filePath: proposal.file_path, storageError });
-        onNotice(`Arsip dihapus, tetapi file penyimpanan gagal dibersihkan: ${getErrorMessage(storageError)}`, 'warning');
+        onNotice(`Arsip Dihapus, Tetapi File Penyimpanan Gagal Dibersihkan: ${getErrorMessage(storageError)}`, 'warning');
       } else {
-        onNotice('Proposal berhasil dihapus.', 'success');
+        onNotice('Proposal Berhasil Dihapus.', 'success');
       }
     } catch (error) {
       console.error('Proposal event gagal dihapus.', error);
-      onNotice(`Proposal gagal dihapus: ${getErrorMessage(error)}`, 'error');
+      onNotice(`Proposal Gagal Dihapus: ${getErrorMessage(error)}`, 'error');
     } finally {
       setDeletingId('');
     }
@@ -362,7 +397,7 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
       setPreview({ proposal, url: data.signedUrl });
     } catch (error) {
       console.error('Preview proposal event gagal dibuka.', error);
-      onNotice(`Preview proposal gagal dibuka: ${getErrorMessage(error)}`, 'error');
+      onNotice(`Preview Proposal Gagal Dibuka: ${getErrorMessage(error)}`, 'error');
     } finally {
       setPreviewingId('');
     }
@@ -385,117 +420,134 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
       link.remove();
     } catch (error) {
       console.error('Proposal event gagal diunduh.', error);
-      onNotice(`Proposal gagal diunduh: ${getErrorMessage(error)}`, 'error');
+      onNotice(`Proposal Gagal Diunduh: ${getErrorMessage(error)}`, 'error');
     }
   }
 
   const isDocxPreview = preview?.proposal.mime_type === FILE_TYPES.docx;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <WorkspacePageHeader
         eyebrow="Menu Lainnya · Event Workspace"
         title="Arsip Proposal Event"
-        subtitle="Simpan proposal secara privat per event. PDF dan Word bisa dipreview; unggah versi baru untuk mengganti dokumen."
+        subtitle="Pilih Event Untuk Melihat Dan Mengelola Proposal."
       />
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <label htmlFor="proposal-event" className="label-field">Pilih event</label>
-        <div className="mt-1 flex items-center gap-2">
-          <CalendarDays className="h-5 w-5 shrink-0 text-blue-700" />
-          <select
+      <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+        <label htmlFor="proposal-event" className="label-field">Pilih Event</label>
+        <div className="mt-1">
+          <SearchableEventSelect
+            options={events.map((event) => ({
+              id: event.id,
+              title: event.title,
+              subtitle: formatDate(event.date),
+              poster: event.poster,
+              statusLabel: eventsWithProposals.has(event.id) ? 'Ada Proposal' : undefined,
+              statusIcon: eventsWithProposals.has(event.id) ? FileCheck2 : undefined,
+              statusIconClassName: 'text-emerald-600',
+            }))}
             id="proposal-event"
-            className="input-field"
             value={selectedEventId}
-            onChange={(event) => setSelectedEventId(event.target.value)}
-            disabled={!events.length}
-          >
-            {!events.length && <option value="">Belum ada event</option>}
-            {events.map((event) => (
-              <option key={event.id} value={event.id}>{event.title} · {formatDate(event.date)}</option>
-            ))}
-          </select>
+            onChange={(value) => {
+              if (value !== 'all') {
+                setSelectedEventId(value);
+                setShowUploadForm(false);
+                setTitle('');
+                setDescription('');
+                setNewFile(null);
+                if (newFileInputRef.current) newFileInputRef.current.value = '';
+              }
+            }}
+            allLabel="Pilih Event"
+            emptyLabel="Pilih Event"
+            ariaLabel="Pilih Event Proposal"
+            searchPlaceholder="Cari Nama Event..."
+            noResultsLabel="Event Tidak Ditemukan."
+            includeAllOption={false}
+          />
         </div>
-        {!selectedEvent && <p className="mt-3 text-sm text-slate-500">Buat event terlebih dahulu sebelum menambahkan proposal.</p>}
+        {proposalStatusError && <p role="status" className="mt-2 text-xs font-medium text-amber-700">Status Proposal Event Belum Dapat Dimuat: {proposalStatusError}</p>}
+        {!selectedEvent && <p className="mt-2 text-xs text-slate-500">Pilih Event Untuk Melihat Arsip Proposal.</p>}
       </section>
 
       {selectedEvent && (
         <>
-          <form onSubmit={(event) => void handleUpload(event)} className="space-y-4 rounded-2xl border border-blue-100 bg-blue-50/50 p-4 sm:p-5">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><Plus className="h-5 w-5" /></span>
-              <div>
-                <h2 className="text-sm font-extrabold text-slate-900">Tambah proposal</h2>
-                <p className="mt-1 text-xs leading-5 text-slate-600">Untuk event: {selectedEvent.title}. Format PDF atau Word (.docx), maksimal 25 MB.</p>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="label-field">Nama proposal
-                <input className="input-field mt-1" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Contoh: Proposal sponsor utama" maxLength={160} required />
-              </label>
-              <label className="label-field">File proposal
-                <input ref={newFileInputRef} className="input-field mt-1" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleNewFileChange} required />
-              </label>
-            </div>
-            <label className="label-field block">Keterangan <span className="font-normal text-slate-400">(opsional)</span>
-              <textarea className="input-field mt-1 min-h-20" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Catatan singkat tentang proposal" maxLength={1000} />
-            </label>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-slate-500">{newFile ? `${newFile.name} · ${formatFileSize(newFile.size)}` : 'File hanya bisa diakses oleh Admin Penuh dan Admin Event.'}</p>
-              <button type="submit" disabled={uploading || !newFile} className="btn-primary inline-flex min-h-11 items-center justify-center gap-2 sm:min-w-44">
-                <Upload className="h-4 w-4" /> {uploading ? 'Mengunggah...' : 'Unggah proposal'}
-              </button>
-            </div>
-          </form>
-
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">Proposal tersimpan</h2>
-                <p className="mt-1 text-xs text-slate-500">{selectedEvent.title}</p>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="truncate text-base font-extrabold text-slate-900">{selectedEvent.title}</h2>
+                <p className="mt-0.5 text-xs text-slate-500">{loading ? 'Memuat...' : `${proposals.length} Proposal`}</p>
               </div>
-              <button type="button" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">
-                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Muat ulang
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button type="button" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-60" aria-label="Muat Ulang Arsip Proposal" title="Muat Ulang Arsip Proposal">
+                  <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowUploadForm((visible) => !visible)}
+                  aria-expanded={showUploadForm}
+                  aria-controls="event-proposal-upload-form"
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-3 text-sm font-bold text-white transition hover:bg-blue-800"
+                >
+                  {showUploadForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                  {showUploadForm ? 'Tutup' : 'Tambah'}
+                </button>
+              </div>
             </div>
+
+            {showUploadForm && <form id="event-proposal-upload-form" onSubmit={(event) => void handleUpload(event)} className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+              <label className="label-field block">Nama Proposal
+                <input className="input-field mt-1" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Contoh: Proposal Sponsor Utama" maxLength={160} required />
+              </label>
+              <label className="label-field block">File PDF Atau Word
+                <input ref={newFileInputRef} className="input-field mt-1" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleNewFileChange} required />
+                <span className="mt-1 block text-xs font-normal text-slate-500">Maksimal 25 MB</span>
+              </label>
+              <details className="text-sm">
+                <summary className="cursor-pointer font-semibold text-slate-600">Tambah Keterangan (Opsional)</summary>
+                <textarea className="input-field mt-2 min-h-20" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Catatan Tentang Proposal" maxLength={1000} />
+              </details>
+              {newFile && <p className="truncate text-xs text-slate-500">{newFile.name} · {formatFileSize(newFile.size)}</p>}
+              <button type="submit" disabled={uploading || !newFile} className="btn-primary inline-flex min-h-10 w-full items-center justify-center gap-2">
+                <Upload className="h-4 w-4" /> {uploading ? 'Mengunggah...' : 'Unggah Proposal'}
+              </button>
+            </form>}
 
             {loading ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-500">Memuat arsip proposal...</div>
+              <div className="rounded-xl border border-slate-200 bg-white p-5 text-center text-sm font-semibold text-slate-500">Memuat Proposal...</div>
             ) : loadError ? (
-              <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-                Arsip proposal gagal dimuat: {loadError}. Pastikan migrasi database proposal sudah diterapkan.
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                Arsip Proposal Gagal Dimuat: {loadError}. Pastikan Migrasi Database Proposal Sudah Diterapkan.
               </div>
             ) : proposals.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-                <FileText className="mx-auto h-8 w-8 text-slate-300" />
-                <p className="mt-3 text-sm font-bold text-slate-700">Belum ada proposal untuk event ini</p>
-                <p className="mt-1 text-xs text-slate-500">Kalau event ini memang tidak punya proposal, arsip boleh tetap kosong.</p>
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center">
+                <p className="text-sm font-semibold text-slate-600">Belum Ada Proposal Untuk Event Ini.</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
                 {proposals.map((proposal) => (
-                  <article key={proposal.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><FileText className="h-5 w-5" /></span>
+                  <article key={proposal.id} className="flex min-w-0 flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <FileText className="h-5 w-5 shrink-0 text-blue-700" />
                       <div className="min-w-0 flex-1">
-                        <h3 className="break-words text-sm font-extrabold text-slate-900">{proposal.title}</h3>
-                        <p className="mt-1 break-all text-xs text-slate-600">{proposal.file_name}</p>
-                        {proposal.description && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{proposal.description}</p>}
-                        <p className="mt-2 text-[11px] text-slate-500">{proposal.mime_type === FILE_TYPES.pdf ? 'PDF' : 'Word'} · {formatFileSize(proposal.file_size)} · Diunggah {formatUploadedAt(proposal.created_at)}</p>
+                        <h3 className="truncate text-sm font-bold text-slate-900">{proposal.title}</h3>
+                        <p className="mt-0.5 truncate text-xs text-slate-500">{proposal.file_name} · {formatFileSize(proposal.file_size)}</p>
+                        {proposal.description && <p className="mt-1 line-clamp-1 text-xs text-slate-600">{proposal.description}</p>}
                       </div>
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                      <button type="button" onClick={() => void openPreview(proposal)} disabled={previewingId === proposal.id} className="btn-secondary inline-flex min-h-10 items-center gap-2">
-                        <Eye className="h-4 w-4" /> {previewingId === proposal.id ? 'Menyiapkan...' : 'Preview'}
+                    <div className="flex shrink-0 items-center justify-end gap-0.5 sm:ml-auto">
+                      <button type="button" onClick={() => void openPreview(proposal)} disabled={previewingId === proposal.id} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50" aria-label={`Preview ${proposal.title}`} title="Preview">
+                        <Eye className="h-4 w-4" />
                       </button>
-                      <button type="button" onClick={() => void handleDownload(proposal)} className="btn-secondary inline-flex min-h-10 items-center gap-2">
-                        <Download className="h-4 w-4" /> Download
+                      <button type="button" onClick={() => void handleDownload(proposal)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-blue-50 hover:text-blue-700" aria-label={`Unduh ${proposal.title}`} title="Unduh">
+                        <Download className="h-4 w-4" />
                       </button>
-                      <button type="button" onClick={() => openEdit(proposal)} className="btn-secondary inline-flex min-h-10 items-center gap-2">
-                        <Pencil className="h-4 w-4" /> Edit / ganti file
+                      <button type="button" onClick={() => openEdit(proposal)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-blue-50 hover:text-blue-700" aria-label={`Edit ${proposal.title}`} title="Edit">
+                        <Pencil className="h-4 w-4" />
                       </button>
-                      <button type="button" onClick={() => void handleDelete(proposal)} disabled={deletingId === proposal.id} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60">
-                        <Trash2 className="h-4 w-4" /> {deletingId === proposal.id ? 'Menghapus...' : 'Hapus'}
+                      <button type="button" onClick={() => void handleDelete(proposal)} disabled={deletingId === proposal.id} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-50" aria-label={`Hapus ${proposal.title}`} title="Hapus">
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </article>
@@ -506,18 +558,18 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
         </>
       )}
 
-      <AdminModal open={Boolean(editProposal)} onClose={() => { if (!savingEdit) setEditProposal(null); }} title="Edit proposal" titleEyebrow="Arsip Event" size="md">
+      <AdminModal open={Boolean(editProposal)} onClose={() => { if (!savingEdit) setEditProposal(null); }} title="Edit Proposal" titleEyebrow="Arsip Event" size="md">
         {editProposal && <form onSubmit={(event) => void handleSaveEdit(event)} className="space-y-4">
-          <label className="label-field block">Nama proposal
+          <label className="label-field block">Nama Proposal
             <input className="input-field mt-1" value={editTitle} onChange={(event) => setEditTitle(event.target.value)} maxLength={160} required />
           </label>
-          <label className="label-field block">Keterangan <span className="font-normal text-slate-400">(opsional)</span>
+          <label className="label-field block">Keterangan <span className="font-normal text-slate-400">(Opsional)</span>
             <textarea className="input-field mt-1 min-h-24" value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={1000} />
           </label>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p className="text-xs font-bold text-slate-700">File saat ini</p>
+            <p className="text-xs font-bold text-slate-700">File Saat Ini</p>
             <p className="mt-1 break-all text-xs text-slate-600">{editProposal.file_name}</p>
-            <label className="label-field mt-3 block">Ganti file <span className="font-normal text-slate-400">(opsional, PDF atau DOCX, maks. 25 MB)</span>
+            <label className="label-field mt-3 block">Ganti File <span className="font-normal text-slate-400">(Opsional, PDF Atau DOCX, Maks. 25 MB)</span>
               <input ref={replacementInputRef} className="input-field mt-1" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(event) => setReplacementFile(event.target.files?.[0] ?? null)} />
             </label>
             {replacementFile && <p className="mt-2 text-xs text-slate-600">File baru: {replacementFile.name} · {formatFileSize(replacementFile.size)}</p>}
@@ -525,7 +577,7 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setEditProposal(null)} disabled={savingEdit} className="btn-secondary min-h-11">Batal</button>
             <button type="submit" disabled={savingEdit} className="btn-primary inline-flex min-h-11 items-center justify-center gap-2">
-              <Pencil className="h-4 w-4" /> {savingEdit ? 'Menyimpan...' : 'Simpan perubahan'}
+              <Pencil className="h-4 w-4" /> {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
             </button>
           </div>
         </form>}
@@ -534,22 +586,24 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
       <AdminModal
         open={Boolean(preview)}
         onClose={() => setPreview(null)}
-        title={preview?.proposal.title ?? 'Preview proposal'}
+        title={preview?.proposal.title ?? 'Preview Proposal'}
         titleEyebrow={isDocxPreview ? 'Preview Word' : 'Preview PDF'}
         size="xl"
         panelClassName="sm:!max-w-6xl"
-        bodyClassName="!p-3 sm:!p-5"
+        bodyClassName="!min-h-0 !p-2 sm:!p-4"
       >
-        {preview && (isDocxPreview
-          ? <DocxPreview key={preview.proposal.id} url={preview.url} />
-          : <iframe title={`Preview ${preview.proposal.title}`} src={`${preview.url}#toolbar=1&navpanes=0`} className="h-[70vh] min-h-96 w-full rounded-xl border border-slate-200 bg-white" referrerPolicy="no-referrer" />)}
-        {preview && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-blue-50 p-3">
+        {preview && <div className="flex w-full min-w-0 flex-col gap-3">
           {isDocxPreview
-            ? <p className="text-xs leading-5 text-blue-900">Untuk mengedit isi, download dan buka file ini di Microsoft Word atau LibreOffice, lalu unggah versi terbaru.</p>
-            : <p className="text-xs leading-5 text-blue-900">Untuk mengganti isi proposal PDF, unggah versi terbaru lewat menu Edit / ganti file.</p>}
-          <button type="button" onClick={() => void handleDownload(preview.proposal)} className="btn-secondary inline-flex min-h-10 shrink-0 items-center gap-2">
-            <Download className="h-4 w-4" /> Download
-          </button>
+            ? <DocxPreview key={preview.proposal.id} url={preview.url} />
+            : <iframe title={`Preview ${preview.proposal.title}`} src={`${preview.url}#view=FitH&toolbar=1&navpanes=0`} className="h-[min(54dvh,42rem)] min-h-[16rem] w-full min-w-0 rounded-xl border border-slate-200 bg-white sm:h-[min(66dvh,50rem)]" referrerPolicy="no-referrer" />}
+          <div className="flex flex-col gap-2 rounded-xl bg-blue-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            {isDocxPreview
+              ? <p className="text-xs leading-5 text-blue-900">Untuk Mengedit Isi, Download Dan Buka File Ini Di Microsoft Word Atau LibreOffice, Lalu Unggah Versi Terbaru.</p>
+              : <p className="text-xs leading-5 text-blue-900">Untuk Mengganti Isi Proposal PDF, Unggah Versi Terbaru Lewat Menu Edit / Ganti File.</p>}
+            <button type="button" onClick={() => void handleDownload(preview.proposal)} className="btn-secondary inline-flex min-h-10 w-full shrink-0 items-center justify-center gap-2 sm:w-auto">
+              <Download className="h-4 w-4" /> Download
+            </button>
+          </div>
         </div>}
       </AdminModal>
     </div>

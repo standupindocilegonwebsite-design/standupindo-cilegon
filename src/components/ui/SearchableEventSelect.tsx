@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, ChevronDown, Search } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Search, type LucideIcon } from 'lucide-react';
 
 interface EventOption {
   id: string;
@@ -7,9 +7,13 @@ interface EventOption {
   subtitle?: string;
   poster?: string | null;
   statusLabel?: string;
+  statusLabelClassName?: string;
+  statusIcon?: LucideIcon;
+  statusIconClassName?: string;
 }
 
 interface SearchableEventSelectProps {
+  id?: string;
   options: EventOption[];
   value: string;
   onChange: (value: string) => void;
@@ -18,6 +22,7 @@ interface SearchableEventSelectProps {
   emptyLabel?: string;
   searchPlaceholder?: string;
   noResultsLabel?: string;
+  includeAllOption?: boolean;
 }
 
 function EventPosterThumbnail({ src, className }: { src: string; className: string }) {
@@ -34,7 +39,7 @@ function EventPosterThumbnail({ src, className }: { src: string; className: stri
   return <img src={src} alt="" onError={() => setFailed(true)} className={className} />;
 }
 
-export function SearchableEventSelect({ options, value, onChange, allLabel, ariaLabel, emptyLabel, searchPlaceholder = 'Ketik nama Event...', noResultsLabel = 'Event tidak ditemukan.' }: SearchableEventSelectProps) {
+export function SearchableEventSelect({ id, options, value, onChange, allLabel, ariaLabel, emptyLabel, searchPlaceholder = 'Ketik nama Event...', noResultsLabel = 'Event tidak ditemukan.', includeAllOption = true }: SearchableEventSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -79,6 +84,7 @@ export function SearchableEventSelect({ options, value, onChange, allLabel, aria
   return (
     <div ref={rootRef} className="relative min-w-0">
       <button
+        id={id}
         type="button"
         className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border bg-white px-3.5 py-2.5 text-left shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/25 sm:px-4 ${open ? 'border-blue-600 ring-2 ring-blue-500/20' : 'border-slate-300 hover:border-blue-400'}`}
         aria-label={ariaLabel}
@@ -115,7 +121,7 @@ export function SearchableEventSelect({ options, value, onChange, allLabel, aria
           </div>
         </div>
         <div className="max-h-60 overflow-y-auto overscroll-contain p-1.5" role="listbox" aria-label={ariaLabel}>
-          <button
+          {includeAllOption && <button
             type="button"
             role="option"
             aria-selected={value === 'all'}
@@ -123,7 +129,7 @@ export function SearchableEventSelect({ options, value, onChange, allLabel, aria
             className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition ${value === 'all' ? 'bg-blue-50 font-bold text-blue-800' : 'text-slate-700 hover:bg-slate-50'}`}
           >
             <span>{allLabel}</span>{value === 'all' && <Check className="h-4 w-4 shrink-0" />}
-          </button>
+          </button>}
           {filteredOptions.map((option) => <button
             key={option.id}
             type="button"
@@ -139,7 +145,12 @@ export function SearchableEventSelect({ options, value, onChange, allLabel, aria
               <span className="block truncate">{option.title}</span>
               {option.subtitle && <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-500">{option.subtitle}</span>}
             </span>
-            {option.statusLabel && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[9px] font-extrabold tracking-wide text-slate-600">{option.statusLabel}</span>}
+            {option.statusIcon
+              ? <span className="flex shrink-0 items-center justify-center" title={option.statusLabel}>
+                <option.statusIcon className={`h-4 w-4 ${option.statusIconClassName ?? 'text-slate-500'}`} aria-hidden="true" />
+                {option.statusLabel && <span className="sr-only">{option.statusLabel}</span>}
+              </span>
+              : option.statusLabel && <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-extrabold tracking-wide ${option.statusLabelClassName ?? 'bg-slate-100 text-slate-600'}`}>{option.statusLabel}</span>}
             {value === option.id && <Check className="h-4 w-4 shrink-0" />}
           </button>)}
           {!filteredOptions.length && <p className="px-3 py-4 text-center text-xs font-medium text-slate-500">{noResultsLabel}</p>}
