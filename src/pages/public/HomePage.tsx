@@ -29,7 +29,7 @@ type HomePartner = PublicPartnerLogo;
 
 const AUTO_SLIDE_DURATION_MS = 760;
 
-function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive = false, highlightTone = 'blue', lightLeakSlot, activeLightLeakSlot }: { children: ReactNode[]; className: string; intervalMs?: number; highlightActive?: boolean; highlightTone?: 'blue' | 'amber'; lightLeakSlot?: 'open-mic' | 'event' | 'komika'; activeLightLeakSlot?: 'open-mic' | 'event' | 'komika' | 'event-cta' | null }) {
+function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive = false, highlightTone = 'blue', lightLeakSlot, activeLightLeakSlot }: { children: ReactNode[]; className: string; intervalMs?: number; highlightActive?: boolean; highlightTone?: 'blue' | 'amber'; lightLeakSlot?: 'open-mic' | 'event'; activeLightLeakSlot?: 'open-mic' | 'event' | 'event-cta' | null }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const activeIndexRef = useRef(0);
   const scrollFrameRef = useRef<number | null>(null);
@@ -38,6 +38,15 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
   const manualSettleTimerRef = useRef<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+
+  useEffect(() => {
+    const breakpoint = window.matchMedia('(min-width: 1024px)');
+    const updateBreakpoint = () => setIsDesktop(breakpoint.matches);
+    updateBreakpoint();
+    breakpoint.addEventListener('change', updateBreakpoint);
+    return () => breakpoint.removeEventListener('change', updateBreakpoint);
+  }, []);
 
   const stopAutoScroll = useCallback(() => {
     if (scrollFrameRef.current !== null) {
@@ -145,8 +154,8 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
 
       row.scrollLeft = target;
       scrollFrameRef.current = null;
-      stopAutoScroll();
       onComplete?.();
+      stopAutoScroll();
     };
     scrollFrameRef.current = window.requestAnimationFrame(animate);
   }, [stopAutoScroll]);
@@ -160,7 +169,7 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
 
   useEffect(() => {
     const row = rowRef.current;
-    if (!row || children.length < 2 || window.matchMedia('(min-width: 1024px)').matches || paused) return;
+    if (!row || children.length < 2 || isDesktop || paused) return;
     const timer = window.setInterval(() => {
       const nextIndex = activeIndexRef.current + 1;
       const isLoopClone = nextIndex === children.length;
@@ -182,8 +191,11 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
         row.scrollLeft += firstOffset - scrollInset;
       } : undefined);
     }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [animateAutoScroll, children.length, highlightActive, intervalMs, paused]);
+    return () => {
+      window.clearInterval(timer);
+      stopAutoScroll();
+    };
+  }, [animateAutoScroll, children.length, highlightActive, intervalMs, isDesktop, paused, stopAutoScroll]);
 
   useEffect(() => () => {
     stopAutoScroll();
@@ -261,7 +273,7 @@ export function HomePage({ router }: Props) {
   const { settings } = useSiteSettings();
   const [loading, setLoading] = useState(true);
   const revealRootRef = useRef<HTMLDivElement>(null);
-  const [activeLightLeakSlot, setActiveLightLeakSlot] = useState<'open-mic' | 'event' | 'komika' | 'event-cta' | null>(null);
+  const [activeLightLeakSlot, setActiveLightLeakSlot] = useState<'open-mic' | 'event' | 'event-cta' | null>(null);
   const [mics, setMics] = useState<HomeOpenMic[]>([]);
   const [numberedOpenMics, setNumberedOpenMics] = useState<NumberedOpenMic[]>([]);
   const [events, setEvents] = useState<HomeEvent[]>([]);
@@ -282,7 +294,7 @@ export function HomePage({ router }: Props) {
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const slots = ['open-mic', 'event', 'komika', 'event-cta'] as const;
+    const slots = ['open-mic', 'event', 'event-cta'] as const;
     let slotIndex = 0;
     let interval: number | null = null;
     const startTimer = window.setTimeout(() => {
@@ -290,7 +302,7 @@ export function HomePage({ router }: Props) {
       interval = window.setInterval(() => {
         slotIndex = (slotIndex + 1) % slots.length;
         setActiveLightLeakSlot(slots[slotIndex]);
-      }, 8000);
+      }, 6000);
     }, 1500);
     return () => {
       window.clearTimeout(startTimer);
@@ -450,7 +462,7 @@ export function HomePage({ router }: Props) {
 
         {/* EVENT MENDATANG */}
         <section data-home-reveal className={`home-reveal ${!loading && events.length === 0 ? 'home-empty-section' : ''}`}>
-          {events.length > 0 ? (
+          {loading || events.length > 0 ? (
             <HomeSectionHeading
               eyebrow="Upcoming events"
               title="Event Mendatang"
@@ -486,9 +498,9 @@ export function HomePage({ router }: Props) {
                 )}
               />
             ) : (
-              <AutoSlideRow highlightActive highlightTone="amber" lightLeakSlot="event" activeLightLeakSlot={activeLightLeakSlot} className={`home-stagger -mx-4 flex gap-4 overflow-x-auto pl-4 ${carouselEndPadding(Math.min(events.length, 5))} pt-4 pb-8 snap-x snap-mandatory scroll-px-4 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:p-0 lg:scroll-p-0`}>
+              <AutoSlideRow intervalMs={2400} highlightActive highlightTone="blue" lightLeakSlot="event" activeLightLeakSlot={activeLightLeakSlot} className={`home-stagger -mx-4 flex gap-4 overflow-x-auto pl-4 ${carouselEndPadding(Math.min(events.length, 5))} pt-4 pb-8 snap-x snap-mandatory scroll-px-4 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:p-0 lg:scroll-p-0`}>
                 {events.map((e) => (
-                  <div key={e.id} className="min-w-[260px] max-w-[260px] shrink-0 snap-start sm:min-w-[300px] lg:min-w-0 lg:max-w-none">
+                  <div key={e.id} className="min-w-[260px] max-w-[260px] shrink-0 snap-start grid grid-rows-1 sm:min-w-[300px] lg:min-w-0 lg:max-w-none">
                     <EventCard event={e} router={router} price={ticketPrices[e.id] ?? (e.ticket_sales_mode === 'free' ? 0 : null)} />
                   </div>
                 ))}
@@ -499,7 +511,7 @@ export function HomePage({ router }: Props) {
 
         {/* OPEN MIC TERDEKAT */}
         <section data-home-reveal className={`home-reveal ${!loading && mics.length === 0 ? 'home-empty-section' : ''}`}>
-          {mics.length > 0 ? (
+          {loading || mics.length > 0 ? (
             <HomeSectionHeading
               eyebrow="Open mic"
               title="Open Mic Terdekat"
@@ -539,9 +551,9 @@ export function HomePage({ router }: Props) {
                 )}
               />
             ) : (
-              <AutoSlideRow highlightActive highlightTone="blue" lightLeakSlot="open-mic" activeLightLeakSlot={activeLightLeakSlot} className={`home-stagger -mx-4 flex gap-4 overflow-x-auto pl-4 ${carouselEndPadding(Math.min(mics.length, 5))} pt-4 pb-8 snap-x snap-mandatory scroll-px-4 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:p-0 lg:scroll-p-0`}>
+              <AutoSlideRow intervalMs={2400} highlightActive highlightTone="blue" lightLeakSlot="open-mic" activeLightLeakSlot={activeLightLeakSlot} className={`home-stagger -mx-4 flex gap-4 overflow-x-auto pl-4 ${carouselEndPadding(Math.min(mics.length, 5))} pt-4 pb-8 snap-x snap-mandatory scroll-px-4 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:p-0 lg:scroll-p-0`}>
                 {mics.slice(0, 5).map((m) => (
-                  <div key={m.id} className="min-w-[260px] max-w-[260px] shrink-0 snap-start sm:min-w-[300px] lg:min-w-0 lg:max-w-none">
+                  <div key={m.id} className="min-w-[260px] max-w-[260px] shrink-0 snap-start grid grid-rows-1 sm:min-w-[300px] lg:min-w-0 lg:max-w-none">
                     <OpenMicCard mic={m} openMicNumber={openMicNumbers.get(m.id)} confirmedCount={confirmedCounts[m.id] ?? 0} router={router} />
                   </div>
                 ))}
@@ -571,7 +583,7 @@ export function HomePage({ router }: Props) {
             ) : komika.length === 0 ? (
               <EmptyState title="Belum ada komika." />
             ) : (
-              <KomikaCoverflowCarousel komika={komika} router={router} lightLeakActive={activeLightLeakSlot === 'komika'} />
+              <KomikaCoverflowCarousel komika={komika} router={router} />
             )}
           </div>
         </section>

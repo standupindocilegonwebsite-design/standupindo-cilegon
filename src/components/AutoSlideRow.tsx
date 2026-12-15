@@ -29,6 +29,15 @@ export function AutoSlideRow({
   const manualSettleTimerRef = useRef<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+
+  useEffect(() => {
+    const breakpoint = window.matchMedia('(min-width: 1024px)');
+    const updateBreakpoint = () => setIsDesktop(breakpoint.matches);
+    updateBreakpoint();
+    breakpoint.addEventListener('change', updateBreakpoint);
+    return () => breakpoint.removeEventListener('change', updateBreakpoint);
+  }, []);
 
   const stopAutoScroll = useCallback(() => {
     if (scrollFrameRef.current !== null) {
@@ -136,8 +145,8 @@ export function AutoSlideRow({
 
       row.scrollLeft = target;
       scrollFrameRef.current = null;
-      stopAutoScroll();
       onComplete?.();
+      stopAutoScroll();
     };
     scrollFrameRef.current = window.requestAnimationFrame(animate);
   }, [stopAutoScroll]);
@@ -151,7 +160,7 @@ export function AutoSlideRow({
 
   useEffect(() => {
     const row = rowRef.current;
-    if (!row || children.length < 2 || window.matchMedia('(min-width: 1024px)').matches || paused) return;
+    if (!row || children.length < 2 || isDesktop || paused) return;
     const timer = window.setInterval(() => {
       const nextIndex = activeIndexRef.current + 1;
       const isLoopClone = nextIndex === children.length;
@@ -173,8 +182,11 @@ export function AutoSlideRow({
         row.scrollLeft += firstOffset - scrollInset;
       } : undefined);
     }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [animateAutoScroll, children.length, highlightActive, intervalMs, paused]);
+    return () => {
+      window.clearInterval(timer);
+      stopAutoScroll();
+    };
+  }, [animateAutoScroll, children.length, highlightActive, intervalMs, isDesktop, paused, stopAutoScroll]);
 
   useEffect(() => () => {
     stopAutoScroll();

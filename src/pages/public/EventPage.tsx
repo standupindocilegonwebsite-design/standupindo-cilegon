@@ -281,9 +281,9 @@ export function EventPage({ router }: { router: Router }) {
               )}
             />
           ) : (
-            <AutoSlideRow className="flex gap-4 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0">
+            <AutoSlideRow intervalMs={2400} className={`flex gap-4 overflow-x-auto overscroll-x-contain ${upcoming.length > 1 ? 'pr-[max(1rem,calc(100%_-_270px_+_1rem))] sm:pr-[max(1rem,calc(100%_-_300px_+_1rem))]' : ''} pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0 lg:pr-0`}>
               {upcoming.map((e) => (
-                <div key={e.id} className="min-w-[270px] max-w-[270px] shrink-0 snap-start sm:min-w-[300px] lg:min-w-0 lg:max-w-none">
+                <div key={e.id} className="min-w-[270px] max-w-[270px] shrink-0 snap-start grid grid-rows-1 sm:min-w-[300px] lg:min-w-0 lg:max-w-none">
                   <EventCard event={e} router={router} price={ticketPrices[e.id] ?? (e.ticket_sales_mode === 'free' ? 0 : null)} />
                 </div>
               ))}

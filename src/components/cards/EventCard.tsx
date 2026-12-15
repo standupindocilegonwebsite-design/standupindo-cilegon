@@ -29,12 +29,12 @@ export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id
             router.navigate(`/event/${event.slug}`);
           }
         }}
-        className={`group w-full min-w-0 max-w-full cursor-pointer overflow-hidden ${isCompleted ? 'rounded-2xl border-2 border-slate-400 bg-white shadow-[0_10px_24px_rgba(15,23,42,0.16)]' : 'card card-hover rounded-[22px] border-2 border-amber-400 border-t-4 border-t-amber-700 bg-white shadow-[0_0_0_1px_rgba(245,158,11,0.18),0_10px_26px_rgba(245,158,11,0.2)]'}`}
+        className={`group w-full min-w-0 max-w-full cursor-pointer overflow-hidden ${isCompleted ? 'rounded-2xl border-2 border-slate-400 bg-white shadow-[0_10px_24px_rgba(15,23,42,0.16)]' : 'card card-hover flex h-full flex-1 flex-col rounded-[22px] border-[3px] border-blue-600 bg-white ring-1 ring-blue-500/80'}`}
         role="button"
         tabIndex={0}
       >
-        <div className={isCompleted ? 'flex w-full min-w-0 items-stretch' : ''}>
-        <div className={`relative overflow-hidden bg-slate-100 ${isCompleted ? 'aspect-[4/5] w-[30%] min-w-[88px] max-w-[150px] shrink-0 sm:aspect-[16/10] sm:w-[34%]' : 'aspect-[4/5] bg-slate-900'}`}>
+        <div className={isCompleted ? 'flex w-full min-w-0 items-stretch' : 'flex min-h-0 flex-1 flex-col'}>
+        <div className={`relative overflow-hidden bg-slate-100 ${isCompleted ? 'aspect-[4/5] w-[30%] min-w-[88px] max-w-[150px] shrink-0 sm:aspect-[16/10] sm:w-[34%]' : 'aspect-[4/5] shrink-0 bg-slate-900'}`}>
           {event.poster && !posterFailed ? (
             <button
               onClick={() => isCompleted ? router.navigate(`/event/${event.slug}`) : setLightbox(true)}
@@ -75,7 +75,7 @@ export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id
           )}
         </div>
 
-        <div className={isCompleted ? 'flex min-w-0 flex-1 flex-col overflow-hidden p-3 sm:p-4' : 'p-3 sm:p-4'}>
+        <div className={isCompleted ? 'flex min-w-0 flex-1 flex-col overflow-hidden p-3 sm:p-4' : 'flex min-h-0 flex-1 flex-col p-3 sm:p-4'}>
           {isCompleted && <>
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
               <p className="w-fit rounded-sm bg-blue-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white sm:text-xs">Event</p>
@@ -111,7 +111,7 @@ export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id
 
           {!isCompleted && event.description && <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-slate-500">{event.description}</p>}
 
-          <div className={`${isCompleted ? 'mt-auto pt-3' : 'mt-2 border-t border-slate-100 pt-2'}`}>
+          <div className={`${isCompleted ? 'mt-auto pt-3' : 'mt-auto border-t border-slate-100 pt-2'}`}>
             <button onClick={() => router.navigate(`/event/${event.slug}`)} className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold text-white shadow-[0_7px_16px_rgba(29,78,216,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_20px_rgba(29,78,216,0.36)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:text-sm ${isCompleted ? '!rounded-lg bg-slate-800 hover:bg-slate-700' : 'bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700'}`}>
               Lihat Event <ArrowRight className="h-4 w-4" />
             </button>

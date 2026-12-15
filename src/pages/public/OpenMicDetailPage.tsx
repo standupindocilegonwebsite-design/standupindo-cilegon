@@ -47,6 +47,8 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
   const [hosts, setHosts] = useState<OpenMicHostRecord[]>([]);
   const [numberedMics, setNumberedMics] = useState<OpenMic[]>([]);
   const [lightbox, setLightbox] = useState(false);
+  const [completedPosterColored, setCompletedPosterColored] = useState(false);
+  const completedPosterTouchRef = useRef(false);
   const [copied, setCopied] = useState(false);
   const [posterShareFile, setPosterShareFile] = useState<{ posterUrl: string; slug: string; file: File } | null>(null);
   const posterShareFileRequest = useRef<{ posterUrl: string; slug: string; promise: Promise<File | null>; controller: AbortController } | null>(null);
@@ -394,8 +396,28 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
             <div className="lg:col-span-2">
               <div>
                 {mic.poster ? (
-                  <button onClick={() => setLightbox(true)} aria-label={`Lihat poster ${mic.title}`} className="block w-full">
-                    <img src={mic.poster} alt={`${mic.title} poster`} className={`block h-auto w-full ${currentStatus === 'completed' ? 'grayscale' : ''}`} />
+                  <button
+                    onPointerDown={(event) => { completedPosterTouchRef.current = event.pointerType !== 'mouse'; }}
+                    onPointerCancel={() => { completedPosterTouchRef.current = false; }}
+                    onClick={() => {
+                      const wasTouch = completedPosterTouchRef.current;
+                      completedPosterTouchRef.current = false;
+                      if (currentStatus === 'completed' && wasTouch) {
+                        setCompletedPosterColored((colored) => !colored);
+                      } else {
+                        setLightbox(true);
+                      }
+                    }}
+                    aria-label={currentStatus === 'completed' ? `Tampilkan poster ${completedPosterColored ? 'hitam putih' : 'berwarna'} ${mic.title}` : `Lihat poster ${mic.title}`}
+                    aria-pressed={currentStatus === 'completed' ? completedPosterColored : undefined}
+                    className="block w-full"
+                  >
+                    <img
+                      src={mic.poster}
+                      alt={`${mic.title} poster`}
+                      data-color-toggled={currentStatus === 'completed' && completedPosterColored ? 'true' : undefined}
+                      className={`block h-auto w-full ${currentStatus === 'completed' ? 'open-mic-completed-poster grayscale' : ''}`}
+                    />
                   </button>
                 ) : (
                   <div className="aspect-[4/3] w-full">

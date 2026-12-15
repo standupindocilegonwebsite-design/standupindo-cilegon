@@ -22,6 +22,7 @@ interface Props {
 
 export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], router, compact = false }: Props) {
   const [lightbox, setLightbox] = useState(false);
+  const [completedPosterColored, setCompletedPosterColored] = useState(false);
   const { isAuthenticated, loading: authLoading } = useAuth();
   const filled = confirmedCount;
   const total = mic.capacity;
@@ -99,15 +100,30 @@ export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], r
             router.navigate(`/open-mic/${mic.slug}`);
           }
         }}
-        className={`group cursor-pointer overflow-hidden ${isCompleted ? 'rounded-2xl border-[3px] border-slate-500 bg-white shadow-[0_14px_30px_rgba(15,23,42,0.2)] ring-1 ring-slate-300/80' : 'card card-hover flex flex-col border border-blue-300 border-t-4 border-t-blue-700 bg-white'}`}
+        className={`group cursor-pointer overflow-hidden ${isCompleted ? 'flex h-full flex-col rounded-2xl border-[3px] border-slate-500 bg-white shadow-[0_14px_30px_rgba(15,23,42,0.2)] ring-1 ring-slate-300/80' : 'card card-hover flex h-full flex-1 flex-col rounded-[22px] border-[3px] border-blue-600 bg-white ring-1 ring-blue-500/80'}`}
         role="button"
         tabIndex={0}
       >
-        <div className={isCompleted ? 'flex items-stretch' : ''}>
-        <div className={`relative overflow-hidden bg-slate-100 ${isCompleted ? 'aspect-[16/10] w-[112px] shrink-0 border-r-2 border-slate-300 sm:w-[150px]' : 'aspect-[4/5] bg-slate-900'}`}>
+        <div className={isCompleted ? 'flex min-h-0 flex-1 items-stretch' : 'flex min-h-0 flex-1 flex-col'}>
+        <div className={`relative overflow-hidden bg-slate-100 ${isCompleted ? 'aspect-[16/10] w-[112px] shrink-0 border-r-2 border-slate-300 sm:w-[150px]' : 'aspect-[4/5] shrink-0 bg-slate-900'}`}>
           {mic.poster ? (
-            <button onClick={() => isCompleted ? router.navigate(`/open-mic/${mic.slug}`) : setLightbox(true)} aria-label={isCompleted ? `Buka detail ${mic.title}` : `Lihat poster ${mic.title}`} className={`block h-full w-full ${isCompleted ? '' : 'absolute inset-0 z-0'}`}>
-              <img src={mic.poster} alt={`${mic.title} poster`} width={800} height={1000} loading="lazy" className={`h-full w-full transition-transform duration-500 ${isCompleted ? 'object-cover grayscale group-hover:scale-105' : 'object-cover hover:scale-105'}`} />
+            <button
+              onClick={() => isCompleted ? setCompletedPosterColored((colored) => !colored) : setLightbox(true)}
+              aria-label={isCompleted ? `Tampilkan poster ${completedPosterColored ? 'hitam putih' : 'berwarna'} ${mic.title}` : `Lihat poster ${mic.title}`}
+              aria-pressed={isCompleted ? completedPosterColored : undefined}
+              className={`block h-full w-full ${isCompleted ? '' : 'absolute inset-0 z-0'}`}
+            >
+              <img
+                src={mic.poster}
+                alt={`${mic.title} poster`}
+                width={800}
+                height={1000}
+                loading="lazy"
+                data-color-toggled={isCompleted && completedPosterColored ? 'true' : undefined}
+                className={`h-full w-full transition-[filter,transform] duration-500 ${isCompleted
+                  ? 'open-mic-completed-poster object-cover grayscale group-hover:scale-105'
+                  : 'object-cover hover:scale-105'}`}
+              />
             </button>
           ) : (
             <button onClick={() => router.navigate(`/open-mic/${mic.slug}`)} className="h-full w-full" aria-label={`Buka detail ${mic.title}`}>
@@ -199,7 +215,7 @@ export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], r
             <NoSmokeAreaNotice />
           </div>
 
-          <div className={`flex gap-2 ${isCompleted ? 'mt-auto pt-3' : 'mt-2 border-t border-slate-100 pt-2'}`}>
+          <div className={`flex gap-2 ${isCompleted ? 'mt-auto pt-3' : 'mt-auto border-t border-slate-100 pt-2'}`}>
             <button onClick={() => router.navigate(`/open-mic/${mic.slug}`)} className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-extrabold text-blue-800 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-100 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:text-sm ${isCompleted ? '!rounded-lg' : ''}`}>{isCompleted ? 'Detail' : 'Lihat Detail'} <ArrowRight className="h-4 w-4" /></button>
             {currentStatus === 'upcoming' && !closed && !isFull && (
               <button onClick={() => router.navigate(`/open-mic/${mic.slug}/daftar`)} className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 px-3 py-2 text-xs font-extrabold text-white shadow-[0_8px_18px_rgba(29,78,216,0.3)] transition hover:-translate-y-0.5 hover:from-blue-800 hover:to-blue-700 hover:shadow-[0_10px_22px_rgba(29,78,216,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:text-sm ${isCompleted ? '!rounded-lg' : ''}`}>Daftar <ArrowRight className="h-4 w-4" /></button>
