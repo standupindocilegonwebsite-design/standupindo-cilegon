@@ -1,6 +1,18 @@
 export type TimeQueueStatus = 'idle' | 'running' | 'paused' | 'completed';
 export type TimeQueueNextBehavior = 'stop' | 'auto_start' | 'confirm';
 
+export const TIME_QUEUE_NEXT_BEHAVIOR_OPTIONS: [TimeQueueNextBehavior, string][] = [
+  ['stop', 'Berhenti · mulai manual'],
+  ['auto_start', 'Mulai otomatis'],
+  ['confirm', 'Tunggu konfirmasi'],
+];
+
+export const TIME_QUEUE_NEXT_BEHAVIOR_DESCRIPTIONS: Record<TimeQueueNextBehavior, string> = {
+  stop: 'Setelah pindah, timer berhenti sampai operator memulai secara manual.',
+  auto_start: 'Timer penampil berikutnya langsung berjalan setelah pindah.',
+  confirm: 'Timer menunggu operator menekan “Konfirmasi & Mulai.”',
+};
+
 export interface TimeQueueSession {
   id: string;
   name: string;
@@ -28,6 +40,8 @@ export interface TimeQueuePerformer {
   display_name: string;
   sort_order: number;
   duration_seconds: number;
+  actual_duration_seconds: number | null;
+  completed_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -96,6 +110,33 @@ export function formatTimeQueueDuration(milliseconds: number): string {
   const remainder = seconds % 60;
   if (hours > 0) return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
   return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+}
+
+export function formatTimeQueueMinutes(durationSeconds: number): string {
+  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(durationSeconds / 60);
+}
+
+const timeQueueClockFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jakarta',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+const timeQueueDateFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+export function formatTimeQueueClock(date: Date): string {
+  return timeQueueClockFormatter.format(date);
+}
+
+export function formatTimeQueueDate(date: Date): string {
+  return timeQueueDateFormatter.format(date);
 }
 
 export function parseWarningIntervals(value: string): number[] | null {

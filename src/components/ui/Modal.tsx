@@ -17,11 +17,12 @@ interface ModalProps {
   headerContent?: React.ReactNode;
   panelClassName?: string;
   bodyClassName?: string;
+  portalContainer?: HTMLElement | null;
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
-export function Modal({ open, onClose, title, titleEyebrow, titleLayout = 'inline', headerClassName = '', titleClassName = '', titleEyebrowClassName = '', closeButtonClassName = '', ariaLabel, headerContent, panelClassName = '', bodyClassName = '', children, size = 'md' }: ModalProps) {
+export function Modal({ open, onClose, title, titleEyebrow, titleLayout = 'inline', headerClassName = '', titleClassName = '', titleEyebrowClassName = '', closeButtonClassName = '', ariaLabel, headerContent, panelClassName = '', bodyClassName = '', portalContainer, children, size = 'md' }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
 
@@ -103,6 +104,6 @@ export function Modal({ open, onClose, title, titleEyebrow, titleLayout = 'inlin
         </div>
       </div>
     </div>
-    , document.body,
+    , portalContainer ?? document.body,
   );
 }

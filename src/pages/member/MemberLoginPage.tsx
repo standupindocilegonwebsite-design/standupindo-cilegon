@@ -97,7 +97,7 @@ export function MemberLoginPage({ router }: { router: Router }) {
           </aside>
           <div className="member-login-login-panel w-full max-w-md">
             <div className="member-login-login-heading">
-              <img src="/assets/images/member-login-mascot.png" alt="" aria-hidden="true" className="member-login-mascot" draggable={false} />
+              <img src="/assets/images/member-login-mascot.png?v=20261216" alt="" aria-hidden="true" className="member-login-mascot" draggable={false} />
               <div className="member-login-login-brand text-center">
                 <span className="relative mx-auto flex w-fit shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-0.5 shadow-[0_5px_14px_rgba(29,94,219,0.1)]">
                   <span className="site-brand-logo-light-leak relative isolate block h-14 w-auto overflow-hidden rounded-md">

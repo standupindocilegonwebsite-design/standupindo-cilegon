@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, ChevronRight, Clock3, Copy, Plus, Radio, RefreshCw, Users } from 'lucide-react';
+import { CalendarDays, ChevronRight, Clock3, Copy, ExternalLink, Plus, Radio, RefreshCw, Users } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
@@ -11,24 +11,14 @@ import { StatusBanner, type StatusBannerVariant } from '@/components/ui/StatusBa
 import {
   generateDisplayToken,
   getTimeQueueErrorMessage,
+  TIME_QUEUE_NEXT_BEHAVIOR_DESCRIPTIONS,
+  TIME_QUEUE_NEXT_BEHAVIOR_OPTIONS,
   type TimeQueueNextBehavior,
   type TimeQueueSession,
 } from '@/lib/time-queue';
 import { TimeQueueOperatorPage } from '@/pages/admin/TimeQueueOperatorPage';
 
 type SelectableRecord = { id: string; title: string; poster: string | null };
-
-const NEXT_BEHAVIOR_OPTIONS: [TimeQueueNextBehavior, string][] = [
-  ['stop', 'Pindah, timer berhenti'],
-  ['auto_start', 'Pindah dan otomatis mulai'],
-  ['confirm', 'Pindah, tunggu konfirmasi'],
-];
-
-const NEXT_BEHAVIOR_DESCRIPTIONS: Record<TimeQueueNextBehavior, string> = {
-  stop: 'Penampil berikutnya dipilih dan operator memulai timer secara manual.',
-  auto_start: 'Timer penampil berikutnya langsung berjalan.',
-  confirm: 'Penampil berikutnya menunggu operator menekan Konfirmasi & Mulai.',
-};
 
 function getStatusLabel(session: TimeQueueSession) {
   if (session.archived_at) return 'Diarsipkan';
@@ -169,6 +159,7 @@ function TimeQueueSessionsPage({ router }: { router: Router }) {
           <div className="flex flex-col gap-2 sm:flex-row">
             <input aria-label="Tautan display Time Queue" readOnly value={createdDisplayLink} onFocus={(event) => event.currentTarget.select()} className="min-h-11 min-w-0 flex-1 rounded-xl border border-emerald-200 bg-white px-3 text-xs text-slate-700" />
             <button type="button" onClick={() => void copyDisplayLink()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800"><Copy className="h-4 w-4" /> Salin</button>
+            <a href={createdDisplayLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-800 hover:bg-emerald-100"><ExternalLink className="h-4 w-4" /> Buka</a>
           </div>
         </section>
       )}
@@ -262,15 +253,15 @@ function TimeQueueSessionsPage({ router }: { router: Router }) {
             </label>
           </div>
           <label className="block">
-            <span className="label-field">Perilaku Next</span>
+            <span className="label-field">Aksi setelah pindah</span>
             <AdminFormSelect
               id="time-queue-next-behavior"
-              ariaLabel="Perilaku Next"
+              ariaLabel="Aksi setelah pindah"
               value={nextBehavior}
               onChange={(value) => setNextBehavior(value as TimeQueueNextBehavior)}
-              options={NEXT_BEHAVIOR_OPTIONS}
+              options={TIME_QUEUE_NEXT_BEHAVIOR_OPTIONS}
             />
-            <span className="mt-1 block text-xs leading-5 text-slate-500">{NEXT_BEHAVIOR_DESCRIPTIONS[nextBehavior]}</span>
+            <span className="mt-1 block text-xs leading-5 text-slate-500">{TIME_QUEUE_NEXT_BEHAVIOR_DESCRIPTIONS[nextBehavior]}</span>
           </label>
           <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setCreateModalOpen(false)} disabled={saving} className="btn-secondary min-h-11 sm:min-w-28">Batal</button>

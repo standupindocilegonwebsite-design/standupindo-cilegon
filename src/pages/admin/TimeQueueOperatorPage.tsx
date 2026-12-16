@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, ExternalLink, Link2, LoaderCircle, Pause, Pencil, Play, Plus, Radio, RefreshCw, RotateCcw, Save, Search, SkipBack, SkipForward, Trash2, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, ExternalLink, Link2, LoaderCircle, Maximize, Minimize, Pause, Pencil, Play, Plus, Radio, RefreshCw, RotateCcw, Save, Search, SkipBack, SkipForward, Square, Trash2, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
 import { AdminModal } from '@/components/admin/AdminModal';
 import { WorkspacePageHeader } from '@/components/admin/WorkspacePageHeader';
+import { AdminFormSelect } from '@/components/ui/AdminFormSelect';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBanner, type StatusBannerVariant } from '@/components/ui/StatusBanner';
 import {
   createServerClockAnchor,
   estimateServerNow,
+  formatTimeQueueClock,
+  formatTimeQueueDate,
   formatTimeQueueDuration,
+  formatTimeQueueMinutes,
   generateDisplayToken,
   getTimeQueueErrorMessage,
   getTimeQueueRemainingMs,
   parseWarningIntervals,
+  TIME_QUEUE_NEXT_BEHAVIOR_DESCRIPTIONS,
+  TIME_QUEUE_NEXT_BEHAVIOR_OPTIONS,
   type TimeQueueNextBehavior,
   type TimeQueueOperatorAccount,
   type TimeQueuePerformer,
@@ -32,12 +38,13 @@ type PendingConfirmation =
   | { kind: 'delete-performer'; performer: TimeQueuePerformer }
   | { kind: 'reopen-session' }
   | { kind: 'archive-session' };
-
-const NEXT_BEHAVIOR_OPTIONS: { value: TimeQueueNextBehavior; label: string }[] = [
-  { value: 'stop', label: 'Pindah, timer berhenti' },
-  { value: 'auto_start', label: 'Pindah dan otomatis mulai' },
-  { value: 'confirm', label: 'Pindah, tunggu konfirmasi' },
-];
+type TimeQueuePerformanceResult = {
+  performer_id: string;
+  display_name: string;
+  actual_duration_seconds: number;
+  planned_duration_seconds: number;
+  difference_seconds: number;
+};
 
 function getStatusLabel(session: TimeQueueSession, remainingMs: number | null) {
   if (session.status === 'completed') return 'Selesai';
@@ -51,8 +58,20 @@ function makeError(error: unknown) {
   return message.length > 240 ? `${message.slice(0, 237)}...` : message;
 }
 
-function formatDurationMinutes(durationSeconds: number) {
-  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(durationSeconds / 60);
+function getPerformanceSummary(performer: TimeQueuePerformer) {
+  const actualDurationSeconds = performer.actual_duration_seconds;
+  if (typeof actualDurationSeconds !== 'number') return null;
+  const differenceSeconds = actualDurationSeconds - performer.duration_seconds;
+  return {
+    actual: formatTimeQueueDuration(actualDurationSeconds * 1000),
+    planned: formatTimeQueueDuration(performer.duration_seconds * 1000),
+    difference: differenceSeconds === 0 ? 'Tepat waktu' : `${differenceSeconds < 0 ? 'Under' : 'Over'} ${formatTimeQueueDuration(Math.abs(differenceSeconds) * 1000)}`,
+    tone: differenceSeconds < 0
+      ? 'border-blue-200 bg-blue-50 text-blue-800'
+      : differenceSeconds > 0
+        ? 'border-amber-200 bg-amber-50 text-amber-800'
+        : 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  };
 }
 
 export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
@@ -69,6 +88,9 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
   const [isConnected, setIsConnected] = useState(false);
   const [nowTick, setNowTick] = useState(0);
   const [displayLink, setDisplayLink] = useState('');
+  const [timerFullscreen, setTimerFullscreen] = useState(false);
+  const [fallbackTimerFullscreen, setFallbackTimerFullscreen] = useState(false);
+  const [queueManagerOpen, setQueueManagerOpen] = useState(false);
   const [operatorDropdownOpen, setOperatorDropdownOpen] = useState(false);
   const [operatorSearch, setOperatorSearch] = useState('');
   const [nameDraft, setNameDraft] = useState('');
@@ -89,6 +111,25 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
   const operatorSearchRef = useRef<HTMLInputElement>(null);
   const komikaDropdownRef = useRef<HTMLDivElement>(null);
   const komikaSearchRef = useRef<HTMLInputElement>(null);
+  const timerPanelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const syncFullscreenState = () => {
+      setTimerFullscreen(document.fullscreenElement === timerPanelRef.current || fallbackTimerFullscreen);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && fallbackTimerFullscreen) {
+        setFallbackTimerFullscreen(false);
+        setTimerFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreenState);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [fallbackTimerFullscreen]);
 
   const loadSnapshot = useCallback(async () => {
     const requestStart = performance.now();
@@ -227,6 +268,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     () => performers.find((performer) => performer.id === session?.current_performer_id) ?? null,
     [performers, session?.current_performer_id],
   );
+  const wallClockNow = new Date();
   const serverNow = estimateServerNow(clockAnchor.current);
   const remainingMs = session ? getTimeQueueRemainingMs(session, serverNow) : null;
   const timerMs = session?.status === 'idle'
@@ -234,6 +276,14 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     : session?.status === 'completed' ? 0 : remainingMs ?? 0;
   const isOvertime = Boolean(remainingMs !== null && remainingMs < 0 && session?.status !== 'completed');
   const orderedPerformers = useMemo(() => [...performers].sort((first, second) => first.sort_order - second.sort_order), [performers]);
+  const latestPerformance = useMemo(
+    () => performers
+      .filter((performer): performer is TimeQueuePerformer & { actual_duration_seconds: number; completed_at: string } => (
+        typeof performer.actual_duration_seconds === 'number' && typeof performer.completed_at === 'string'
+      ))
+      .sort((first, second) => Date.parse(second.completed_at) - Date.parse(first.completed_at))[0] ?? null,
+    [performers],
+  );
   const filteredOperatorAccounts = useMemo(() => {
     const query = operatorSearch.trim().toLocaleLowerCase('id-ID');
     return operatorAccounts.filter((account) => !query
@@ -260,7 +310,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     await loadSnapshot();
   }
 
-  async function runControl(action: 'start' | 'pause' | 'reset' | 'next' | 'previous' | 'complete') {
+  async function runControl(action: 'start' | 'pause' | 'reset' | 'stop' | 'next' | 'previous' | 'complete') {
     if (!session || busy) return;
     setBusy(true);
     setBanner(null);
@@ -278,9 +328,23 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
       if (error.code === '40001') await loadSnapshot();
       return;
     }
-    const result = data as { server_now?: string } | null;
+    const result = data as { server_now?: string; performance_result?: TimeQueuePerformanceResult | null } | null;
     if (result?.server_now) clockAnchor.current = createServerClockAnchor(result.server_now, requestStart, requestEnd);
-    setBanner({ message: action === 'complete' ? 'Sesi selesai.' : `Perintah ${action} berhasil.`, variant: 'success' });
+    if (result?.performance_result) {
+      const performanceResult = result.performance_result;
+      const difference = performanceResult.difference_seconds;
+      const differenceLabel = difference < 0
+        ? `under ${formatTimeQueueDuration(Math.abs(difference) * 1000)}`
+        : difference > 0
+          ? `over ${formatTimeQueueDuration(difference * 1000)}`
+          : 'tepat waktu';
+      setBanner({
+        message: `${performanceResult.display_name}: terpakai ${formatTimeQueueDuration(performanceResult.actual_duration_seconds * 1000)} dari ${formatTimeQueueDuration(performanceResult.planned_duration_seconds * 1000)} (${differenceLabel}).`,
+        variant: difference > 0 ? 'error' : 'success',
+      });
+    } else {
+      setBanner({ message: action === 'complete' ? 'Sesi selesai.' : `Perintah ${action} berhasil.`, variant: 'success' });
+    }
     await loadSnapshot();
   }
 
@@ -328,8 +392,8 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     const durationSeconds = Math.round(durationMinutes * 60);
     const selectedKomika = komika.find((record) => record.id === komikaIdDraft);
     const displayName = selectedKomika?.stage_name ?? manualNameDraft.trim();
-    if (!displayName || !Number.isFinite(durationMinutes) || durationMinutes <= 0 || durationMinutes > 60 || durationSeconds < 1 || durationSeconds > 3600) {
-      setBanner({ message: 'Pilih Komika atau isi nama penampil, lalu atur durasi lebih dari 0 dan maksimal 60 menit.', variant: 'error' });
+    if (!displayName || !Number.isFinite(durationMinutes) || durationMinutes <= 0 || durationMinutes > 1000 || durationSeconds < 1 || durationSeconds > 60000) {
+      setBanner({ message: 'Pilih Komika atau isi nama penampil, lalu atur durasi lebih dari 0 dan maksimal 1000 menit.', variant: 'error' });
       return;
     }
     setBusy(true);
@@ -524,6 +588,49 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     setOperatorIds((current) => current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId]);
   }
 
+  async function toggleTimerFullscreen() {
+    if (timerFullscreen) {
+      if (document.fullscreenElement === timerPanelRef.current) {
+        try {
+          await document.exitFullscreen();
+        } catch (error) {
+          console.error('Gagal keluar dari mode layar penuh Time Queue.', error);
+          setBanner({ message: 'Mode layar penuh tidak dapat ditutup. Tekan Esc untuk mencoba keluar.', variant: 'error' });
+          return;
+        }
+      }
+      setFallbackTimerFullscreen(false);
+      setTimerFullscreen(false);
+      return;
+    }
+
+    if (timerPanelRef.current?.requestFullscreen) {
+      try {
+        await timerPanelRef.current.requestFullscreen();
+        setFallbackTimerFullscreen(false);
+        setTimerFullscreen(true);
+        return;
+      } catch (error) {
+        console.error('Fullscreen API gagal untuk panel operator Time Queue.', error);
+      }
+    }
+    setFallbackTimerFullscreen(true);
+    setTimerFullscreen(true);
+  }
+
+  function addPerformerFromPreview() {
+    if (!canEditQueue || busy) return;
+    startEditingPerformer();
+  }
+
+  function openConfirmationFromPreview(confirmation: PendingConfirmation) {
+    setPendingConfirmation(confirmation);
+  }
+
+  function openQueueFromPreview() {
+    setQueueManagerOpen(true);
+  }
+
   if (loading && !session) {
     return <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />Memuat sesi Time Queue...</div>;
   }
@@ -538,12 +645,20 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
 
   const statusLabel = getStatusLabel(session, remainingMs);
   const timerColor = isOvertime ? 'text-rose-300' : isCritical ? 'text-red-300' : isWarning ? 'text-amber-300' : 'text-white';
-  const currentDuration = currentPerformer?.duration_seconds ?? 0;
+  const stageStatusLabel = session.status === 'completed'
+    ? 'SELESAI'
+    : isOvertime ? 'OVERTIME'
+      : session.status === 'running' ? 'SEDANG TAMPIL'
+        : session.status === 'paused' ? 'DIJEDA'
+          : session.pending_start_confirmation ? 'MENUNGGU KONFIRMASI'
+            : 'SIAP';
+  const nextPerformerLabel = nextPerformer?.display_name
+    ?? (session.status === 'completed' ? 'Semua penampil selesai' : 'Belum ada antrean berikutnya');
   const manualSourceMatches = !komikaSearch.trim()
     || 'input manual'.includes(komikaSearch.trim().toLocaleLowerCase('id-ID'));
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4 overflow-hidden">
+    <div className={`mx-auto w-full max-w-5xl space-y-4 ${fallbackTimerFullscreen ? '' : 'overflow-hidden'}`}>
       <WorkspacePageHeader
         eyebrow="Admin Penuh · Time Queue"
         title={session.name}
@@ -558,32 +673,157 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
         <button type="button" onClick={() => void refresh()} className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-black/5"><RefreshCw className="h-3.5 w-3.5" /> Sinkronkan</button>
       </div>
 
-      <section className="overflow-hidden rounded-3xl bg-slate-950 p-4 text-white shadow-lg sm:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-200">Penampil Aktif</p>
-            <h2 className="mt-1 truncate text-xl font-black sm:text-2xl">{currentPerformer?.display_name ?? 'Belum ada penampil'}</h2>
+      <section className="space-y-2">
+        <div className="flex items-center justify-between gap-3 px-1">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">Pratinjau layar display</h2>
+            <p className="text-xs text-slate-500">Tampilan panggung mengikuti antrean secara langsung.</p>
           </div>
-          <span className={`w-fit rounded-full px-3 py-1 text-[11px] font-extrabold ${isOvertime ? 'bg-rose-500/20 text-rose-200' : isCritical ? 'bg-red-500/20 text-red-200' : isWarning ? 'bg-amber-400/20 text-amber-100' : 'bg-white/10 text-slate-200'}`}>{statusLabel}</span>
         </div>
-        <div className="mt-3 flex items-end justify-between gap-3 sm:mt-4">
-          <p aria-live="polite" className={`font-mono text-6xl font-black leading-none tracking-tight tabular-nums sm:text-8xl ${timerColor}`}>{isOvertime ? '+' : ''}{formatTimeQueueDuration(timerMs)}</p>
-          <p className="pb-1 text-right text-xs text-slate-400">{session.status === 'running' ? 'server-anchored' : currentDuration ? `${formatDurationMinutes(currentDuration)} menit` : 'durasi belum diatur'}</p>
-        </div>
-        {session.pending_start_confirmation && <p className="mt-3 rounded-xl bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-100">Penampil berikutnya siap. Tekan “Konfirmasi &amp; Mulai” saat panggung siap.</p>}
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {session.status === 'completed' ? (
-            <button type="button" disabled={busy || Boolean(session.archived_at)} onClick={() => setPendingConfirmation({ kind: 'reopen-session' })} className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-500 px-3 text-sm font-extrabold text-white hover:bg-blue-400 disabled:opacity-50 sm:col-span-1"><Play className="h-4 w-4" /> Buka kembali sesi</button>
-          ) : session.status === 'running' ? (
-            <button type="button" disabled={busy || !canControl} onClick={() => void runControl('pause')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-amber-400 px-3 text-sm font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-50"><Pause className="h-4 w-4" /> Jeda</button>
-          ) : (
-            <button type="button" disabled={busy || !canControl || performers.length === 0} onClick={() => void runControl('start')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 text-sm font-extrabold text-white hover:bg-emerald-400 disabled:opacity-50"><Play className="h-4 w-4" />{session.pending_start_confirmation ? 'Konfirmasi & Mulai' : session.status === 'paused' ? 'Lanjutkan' : 'Mulai'}</button>
+        <section
+          ref={timerPanelRef}
+          className={`relative flex flex-col bg-[#080E1B] text-white shadow-lg ${timerFullscreen ? 'min-h-[100svh] justify-center overflow-y-auto rounded-none p-5 sm:p-8' : 'min-h-[340px] overflow-hidden rounded-2xl p-4 sm:min-h-[420px] sm:rounded-3xl sm:p-6'} ${fallbackTimerFullscreen ? 'fixed inset-0 z-[9999] w-screen max-w-none' : ''}`}
+        >
+          <header className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300 sm:text-xs">STANDUPINDO CILEGON · TIME QUEUE</p>
+              <h3 className="mt-1 truncate text-base font-extrabold text-white sm:text-xl">{session.name}</h3>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                <time dateTime={wallClockNow.toISOString()} className="font-mono text-xs font-extrabold tabular-nums text-white sm:text-sm">{formatTimeQueueClock(wallClockNow)}</time>
+                <span className="text-[9px] font-semibold capitalize text-slate-400 sm:text-[10px]">{formatTimeQueueDate(wallClockNow)}</span>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-extrabold sm:text-xs ${isConnected ? 'bg-emerald-400/10 text-emerald-200' : 'bg-amber-300/10 text-amber-100'}`}>
+                <Radio className="h-3.5 w-3.5" />{isConnected ? 'LIVE' : 'OFFLINE'}
+              </span>
+              <button type="button" onClick={() => void toggleTimerFullscreen()} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 text-[11px] font-bold text-white transition hover:bg-white/10 sm:min-h-10 sm:px-3 sm:text-xs" aria-label={timerFullscreen ? 'Keluar dari pratinjau layar penuh' : 'Pratinjau layar penuh'} title={timerFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}>
+                {timerFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+                <span>{timerFullscreen ? 'Keluar' : 'Fullscreen'}</span>
+              </button>
+            </div>
+          </header>
+
+          <section className={`flex flex-1 items-center text-center ${timerFullscreen ? 'flex-col justify-center gap-2 sm:gap-3' : 'flex-col justify-center landscape:grid landscape:grid-cols-[minmax(0,1.3fr)_minmax(16rem,0.7fr)] landscape:gap-8'}`}>
+            <div className="w-full min-w-0">
+              <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black tracking-[0.15em] sm:text-xs ${isOvertime ? 'border-rose-300/30 bg-rose-400/10 text-rose-200' : isCritical ? 'border-red-300/30 bg-red-400/10 text-red-200' : isWarning ? 'border-amber-200/30 bg-amber-300/10 text-amber-100' : 'border-blue-300/20 bg-blue-300/10 text-blue-100'}`}>
+                <span className={`h-2 w-2 rounded-full ${isOvertime ? 'bg-rose-300' : isCritical ? 'bg-red-300' : isWarning ? 'bg-amber-200' : 'bg-blue-300'}`} />
+                {stageStatusLabel}
+              </span>
+              <h4 className={`mt-3 break-words font-black leading-tight text-white ${timerFullscreen ? 'text-4xl sm:text-6xl' : 'text-3xl sm:text-5xl'}`}>{currentPerformer?.display_name ?? 'Penampil belum dipilih'}</h4>
+              <p aria-live="polite" style={{ fontSize: timerFullscreen ? 'clamp(3rem, min(14vw, 22vh), 15rem)' : 'clamp(3rem, 16vw, 11rem)' }} className={`mt-2 font-mono font-black leading-[0.95] tracking-[-0.06em] tabular-nums ${timerColor}`}>
+                {isOvertime ? '+' : ''}{formatTimeQueueDuration(timerMs)}
+              </p>
+              <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 sm:text-sm">{isOvertime ? 'Waktu lebih' : 'Sisa waktu tampil'}</p>
+            </div>
+
+            <aside className={`w-full rounded-2xl border border-white/10 bg-white/[0.04] text-center ${timerFullscreen ? 'mt-2 max-w-4xl p-4 sm:p-5' : 'mt-4 max-w-xl p-4 sm:p-5 landscape:mt-0'}`}>
+              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 sm:text-xs">Berikutnya</p>
+              <p className={`${timerFullscreen ? 'mt-2 text-3xl sm:text-4xl' : 'mt-2 text-2xl sm:text-3xl'} mx-auto break-words font-extrabold text-white`}>{nextPerformerLabel}</p>
+              {nextPerformer && <p className="mt-2 text-xs font-semibold text-slate-400">{formatTimeQueueMinutes(nextPerformer.duration_seconds)} menit</p>}
+              {session.status === 'paused' && <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">Timer dijeda oleh operator.</p>}
+              {session.pending_start_confirmation && <p className="mt-3 rounded-lg bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100">Menunggu konfirmasi operator untuk mulai.</p>}
+            </aside>
+          </section>
+
+          <footer className="mt-3 flex items-center justify-center gap-2 text-[10px] font-semibold text-slate-500 sm:text-xs">
+            <Radio className="h-3.5 w-3.5" />Sinkronisasi real-time · {orderedPerformers.length} penampil dalam antrean
+          </footer>
+
+          {latestPerformance && (
+            <div role="status" className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 ${getPerformanceSummary(latestPerformance)?.tone ?? 'border-white/10 bg-white/5 text-white'}`}>
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-wide">Hasil terakhir · {latestPerformance.display_name}</p>
+                <p className="mt-0.5 text-xs">Terpakai {formatTimeQueueDuration(latestPerformance.actual_duration_seconds * 1000)} dari {formatTimeQueueDuration(latestPerformance.duration_seconds * 1000)}</p>
+              </div>
+              <span className="shrink-0 text-xs font-black uppercase">{getPerformanceSummary(latestPerformance)?.difference}</span>
+            </div>
           )}
-          <button type="button" disabled={busy || !canControl || !currentPerformer} onClick={() => setPendingConfirmation({ kind: 'control', action: 'reset' })} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold text-white hover:bg-white/20 disabled:opacity-40"><RotateCcw className="h-4 w-4" /> Ulangi</button>
-          <button type="button" disabled={busy || !canControl || !previousPerformer} onClick={() => void runControl('previous')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-sm font-bold text-white hover:bg-white/15 disabled:opacity-40"><SkipBack className="h-4 w-4" /> Sebelumnya</button>
-          <button type="button" disabled={busy || !canControl || !nextPerformer} onClick={() => void runControl('next')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-500 px-3 text-sm font-extrabold text-white hover:bg-blue-400 disabled:opacity-40"><SkipForward className="h-4 w-4" /> Berikutnya</button>
-          <button type="button" disabled={busy || !canControl} onClick={() => setPendingConfirmation({ kind: 'control', action: 'complete' })} className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-rose-300/30 bg-rose-500/10 px-3 text-sm font-bold text-rose-100 hover:bg-rose-500/20 disabled:opacity-40 sm:col-span-1"><X className="h-4 w-4" /> Akhiri sesi</button>
-        </div>
+
+          <div className="mt-4 border-t border-white/10 pt-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-blue-200">Kontrol Operator</p>
+                <p className="mt-1 text-[11px] text-slate-400">Perubahan langsung tersinkron ke layar display.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {canEditQueue && (
+                  <button type="button" disabled={busy} onClick={() => void addPerformerFromPreview()} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-extrabold text-white transition hover:bg-blue-500 disabled:opacity-50">
+                    <Plus className="h-4 w-4" />Tambah
+                  </button>
+                )}
+                <button type="button" onClick={openQueueFromPreview} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-white transition hover:bg-white/10">
+                  <Users className="h-4 w-4" />Kelola antrean
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {session.status === 'completed' ? (
+                <button type="button" disabled={busy || Boolean(session.archived_at)} onClick={() => void openConfirmationFromPreview({ kind: 'reopen-session' })} className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-500 px-3 text-sm font-extrabold text-white transition hover:bg-blue-400 disabled:opacity-50 sm:col-span-1"><Play className="h-4 w-4" />Buka kembali</button>
+              ) : session.status === 'running' ? (
+                <button type="button" disabled={busy || !canControl} onClick={() => void runControl('pause')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-amber-400 px-3 text-sm font-extrabold text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"><Pause className="h-4 w-4" />Jeda</button>
+              ) : (
+                <button type="button" disabled={busy || !canControl || performers.length === 0} onClick={() => void runControl('start')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 text-sm font-extrabold text-white transition hover:bg-emerald-400 disabled:opacity-50"><Play className="h-4 w-4" />{session.pending_start_confirmation ? 'Konfirmasi' : session.status === 'paused' ? 'Lanjutkan' : 'Mulai'}</button>
+              )}
+              <button type="button" disabled={busy || !canControl || !currentPerformer || (session.status !== 'running' && session.status !== 'paused')} onClick={() => void runControl('stop')} title="Hentikan penampil, catat hasil, lalu pilih penampil berikutnya" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-rose-500 px-3 text-sm font-extrabold text-white transition hover:bg-rose-400 disabled:opacity-40"><Square className="h-4 w-4" />Stop</button>
+              <button type="button" disabled={busy || !canControl || !currentPerformer} onClick={() => void openConfirmationFromPreview({ kind: 'control', action: 'reset' })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold text-white transition hover:bg-white/20 disabled:opacity-40"><RotateCcw className="h-4 w-4" />Ulangi</button>
+              <button type="button" disabled={busy || !canControl || !previousPerformer} onClick={() => void runControl('previous')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-sm font-bold text-white transition hover:bg-white/15 disabled:opacity-40"><SkipBack className="h-4 w-4" />Sebelumnya</button>
+              <button type="button" disabled={busy || !canControl || !nextPerformer} onClick={() => void runControl('next')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-500 px-3 text-sm font-extrabold text-white transition hover:bg-blue-400 disabled:opacity-40"><SkipForward className="h-4 w-4" />Berikutnya</button>
+              <button type="button" disabled={busy || !canControl} onClick={() => void openConfirmationFromPreview({ kind: 'control', action: 'complete' })} className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-300/30 bg-rose-500/10 px-3 text-sm font-bold text-rose-100 transition hover:bg-rose-500/20 disabled:opacity-40 sm:col-span-1"><X className="h-4 w-4" />Akhiri sesi</button>
+            </div>
+          </div>
+
+          {queueManagerOpen && (
+            <div className="fixed inset-0 z-30 flex justify-end bg-slate-950/65 backdrop-blur-sm">
+              <button type="button" aria-label="Tutup kelola antrean" onClick={() => setQueueManagerOpen(false)} className="absolute inset-0 h-full w-full cursor-default" />
+              <aside role="dialog" aria-modal="true" aria-labelledby="queue-manager-title" className="relative z-10 flex h-full w-full max-w-xl flex-col bg-white text-slate-900 shadow-2xl">
+                <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-blue-700">Time Queue</p>
+                    <h3 id="queue-manager-title" className="mt-1 text-lg font-extrabold">Kelola antrean</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">{performers.length} penampil · perubahan langsung tersinkron</p>
+                  </div>
+                  <button type="button" aria-label="Tutup kelola antrean" onClick={() => setQueueManagerOpen(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-slate-200"><X className="h-5 w-5" /></button>
+                </header>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+                  {session.status === 'running' && <p className="mb-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-800">Sesi berlangsung: penampil baru masuk di akhir antrean. Penampil yang sudah tampil atau sedang aktif tidak dapat diubah.</p>}
+                  {session.status === 'completed' && !session.archived_at && <p className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">Buka kembali sesi melalui kontrol operator sebelum mengubah antrean.</p>}
+                  <button type="button" disabled={!canEditQueue || busy} onClick={addPerformerFromPreview} className="mb-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-extrabold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                    <Plus className="h-4 w-4" />Tambah penampil
+                  </button>
+                  {orderedPerformers.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Belum ada penampil. Tambahkan Komika atau isi nama secara manual.</div>
+                  ) : (
+                    <ol className="space-y-2">
+                      {orderedPerformers.map((performer, index) => {
+                        const active = performer.id === session.current_performer_id;
+                        const lockedDuringRun = session.status === 'running' && (currentIndex < 0 || index <= currentIndex);
+                        const hasAlreadyPerformed = session.status === 'running' && index < currentIndex;
+                        const performanceSummary = getPerformanceSummary(performer);
+                        return (
+                          <li key={performer.id} className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 sm:gap-3 sm:p-3 ${active ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'}`}>
+                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${active ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'}`}>{index + 1}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block break-words text-sm font-bold text-slate-900">{performer.display_name}{active && <span className="ml-2 text-[10px] uppercase tracking-wide text-blue-700">Aktif</span>}{hasAlreadyPerformed && <span className="ml-2 text-[10px] uppercase tracking-wide text-slate-500">Sudah tampil</span>}</span>
+                              <span className="mt-0.5 block text-xs text-slate-500">{formatTimeQueueMinutes(performer.duration_seconds)} menit</span>
+                              {performanceSummary && <span className={`mt-1 inline-flex flex-wrap items-center gap-x-1.5 rounded-lg border px-2 py-1 text-[10px] font-bold ${performanceSummary.tone}`}>{performanceSummary.difference}<span className="font-medium opacity-80">· Terpakai {performanceSummary.actual}</span></span>}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-0.5">
+                              <button type="button" aria-label={`Naikkan ${performer.display_name}`} title="Naikkan" disabled={!canEditQueue || busy || lockedDuringRun || index === 0} onClick={() => void movePerformer(index, -1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
+                              <button type="button" aria-label={`Turunkan ${performer.display_name}`} title="Turunkan" disabled={!canEditQueue || busy || lockedDuringRun || index === orderedPerformers.length - 1} onClick={() => void movePerformer(index, 1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
+                              <button type="button" aria-label={`Edit ${performer.display_name}`} title="Edit" disabled={!canEditQueue || busy || lockedDuringRun} onClick={() => startEditingPerformer(performer)} className="flex h-9 w-9 items-center justify-center rounded-lg text-blue-700 transition hover:bg-blue-50 disabled:opacity-30"><Pencil className="h-4 w-4" /></button>
+                              <button type="button" aria-label={`Hapus ${performer.display_name}`} title="Hapus" disabled={!canEditQueue || busy || active || lockedDuringRun} onClick={() => setPendingConfirmation({ kind: 'delete-performer', performer })} className="flex h-9 w-9 items-center justify-center rounded-lg text-red-600 transition hover:bg-red-50 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
+              </aside>
+            </div>
+          )}
+        </section>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -604,12 +844,14 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
               const active = performer.id === session.current_performer_id;
               const lockedDuringRun = session.status === 'running' && (currentIndex < 0 || index <= currentIndex);
               const hasAlreadyPerformed = session.status === 'running' && index < currentIndex;
+              const performanceSummary = getPerformanceSummary(performer);
               return (
                 <li key={performer.id} className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 sm:gap-3 sm:p-3 ${active ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'}`}>
                   <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${active ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'}`}>{index + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-slate-900">{performer.display_name}{active && <span className="ml-2 text-[10px] uppercase tracking-wide text-blue-700">Aktif</span>}{hasAlreadyPerformed && <span className="ml-2 text-[10px] uppercase tracking-wide text-slate-500">Sudah tampil</span>}</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">{formatDurationMinutes(performer.duration_seconds)} menit</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">{formatTimeQueueMinutes(performer.duration_seconds)} menit</span>
+                    {performanceSummary && <span className={`mt-1 inline-flex flex-wrap items-center gap-x-1.5 rounded-lg border px-2 py-1 text-[10px] font-bold ${performanceSummary.tone}`}>{performanceSummary.difference}<span className="font-medium opacity-80">· Terpakai {performanceSummary.actual}</span></span>}
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
                     <button type="button" aria-label={`Naikkan ${performer.display_name}`} title={`Naikkan ${performer.display_name}`} disabled={!canEditQueue || busy || lockedDuringRun || index === 0} onClick={() => void movePerformer(index, -1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
@@ -630,6 +872,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
         onClose={closePerformerForm}
         title={performerIdDraft ? 'Edit Penampil' : 'Tambah Penampil'}
         titleEyebrow="Antrean Penampil"
+        portalContainer={timerFullscreen ? timerPanelRef.current : null}
         size="md"
       >
           <form onSubmit={(event) => void savePerformer(event)} className="space-y-4">
@@ -721,8 +964,22 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
             )}
             <label className="block">
               <span className="label-field">Durasi (Menit)</span>
-              <input required type="number" min={1 / 60} max={60} step="any" value={durationDraft} onChange={(event) => setDurationDraft(event.target.value)} className="input-field" />
-              <span className="mt-1 block text-[11px] text-slate-500">Gunakan satuan menit. Contoh: 5 untuk lima menit.</span>
+              <input
+                required
+                type="number"
+                inputMode="decimal"
+                min={1 / 60}
+                max={1000}
+                step="any"
+                value={durationDraft}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value !== '' && Number(value) > 1000) return;
+                  setDurationDraft(value);
+                }}
+                className="input-field"
+              />
+              <span className="mt-1 block text-[11px] text-slate-500">Masukkan jumlah menit langsung. Contoh: 90 = 90 menit; maksimal 1000 menit.</span>
             </label>
             <div className="flex items-center justify-end gap-2">
               <button type="button" onClick={closePerformerForm} className="btn-secondary min-h-11 px-4">Batal</button>
@@ -735,31 +992,36 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
         <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden sm:px-5">
           <span>
             <span className="block text-sm font-extrabold text-slate-900">Pengaturan Sesi</span>
-            <span className="mt-0.5 block text-xs text-slate-500">Nama Sesi, Perilaku Next, dan Peringatan Timer.</span>
+            <span className="mt-0.5 block text-xs text-slate-500">Nama sesi, aksi setelah pindah, dan pengingat waktu.</span>
           </span>
           <ChevronDown className="h-5 w-5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
         </summary>
         <form onSubmit={(event) => void saveSettings(event)} className="space-y-3 border-t border-slate-100 p-4 sm:p-5">
-          <p className="text-xs leading-5 text-slate-500">Pengubahan konfigurasi hanya dapat disimpan saat timer tidak berjalan.</p>
+          <p className="text-xs leading-5 text-slate-500">Pengaturan hanya bisa diubah saat timer tidak berjalan.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="sm:col-span-2">
               <span className="label-field">Nama Sesi</span>
               <input required maxLength={160} value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} className="input-field" />
             </label>
             <label>
-              <span className="label-field">Perilaku Next</span>
-              <select value={nextBehavior} onChange={(event) => setNextBehavior(event.target.value as TimeQueueNextBehavior)} className="input-field">
-                {NEXT_BEHAVIOR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
+              <span className="label-field">Aksi setelah pindah</span>
+              <AdminFormSelect
+                id="time-queue-session-next-behavior"
+                ariaLabel="Aksi setelah pindah"
+                value={nextBehavior}
+                onChange={(value) => setNextBehavior(value as TimeQueueNextBehavior)}
+                options={TIME_QUEUE_NEXT_BEHAVIOR_OPTIONS}
+              />
+              <span className="mt-1 block text-[11px] leading-5 text-slate-500">{TIME_QUEUE_NEXT_BEHAVIOR_DESCRIPTIONS[nextBehavior]}</span>
             </label>
             <label>
-              <span className="label-field">Ambang Kritis (Detik)</span>
+              <span className="label-field">Batas kritis · detik</span>
               <input type="number" min={1} max={3600} value={criticalDraft} onChange={(event) => setCriticalDraft(event.target.value)} className="input-field" />
             </label>
             <label className="sm:col-span-2">
-              <span className="label-field">Peringatan Suara (Detik, Pisahkan Dengan Koma)</span>
+              <span className="label-field">Pengingat suara · detik</span>
               <input value={warningDraft} onChange={(event) => setWarningDraft(event.target.value)} className="input-field" placeholder="60, 30, 10" />
-              <span className="mt-1 block text-[11px] text-slate-500">Contoh: 60, 30, 10. Tampilan berubah warna pada ambang terbesar dan kritis.</span>
+              <span className="mt-1 block text-[11px] leading-5 text-slate-500">Pisahkan beberapa waktu dengan koma. Contoh: 60, 30, 10.</span>
             </label>
           </div>
           <button type="submit" disabled={busy || !canEditSettings} className="btn-primary min-h-11 w-full sm:w-auto"><Save className="mr-2 inline h-4 w-4" />Simpan pengaturan</button>
@@ -867,6 +1129,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
       <Modal
         open={Boolean(pendingConfirmation)}
         onClose={() => { if (!busy) setPendingConfirmation(null); }}
+        portalContainer={timerFullscreen ? timerPanelRef.current : null}
         title={pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'reset'
           ? 'Ulangi timer?'
           : pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'complete'
@@ -880,31 +1143,44 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
         size="sm"
       >
         <div className="space-y-4">
-          <p className="text-sm leading-6 text-slate-600">
-            {pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'reset'
-              ? 'Timer penampil aktif akan kembali ke durasi penuh.'
-              : pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'complete'
-                ? 'Timer akan dihentikan dan sesi ditandai selesai. Jika perlu menambah penampil setelahnya, sesi dapat dibuka kembali secara manual.'
-                : pendingConfirmation?.kind === 'delete-performer'
-                  ? `Penampil ${pendingConfirmation.performer.display_name} akan dihapus dari antrean.`
+          {pendingConfirmation?.kind === 'delete-performer' ? (
+            <div className="flex items-start gap-3 rounded-2xl border border-red-100 bg-red-50 p-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white">
+                <Trash2 className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-slate-900">Penampil ini akan dihapus dari antrean.</p>
+                <p className="mt-1 text-xs leading-5 text-slate-600">
+                  <span className="font-bold text-slate-900">{pendingConfirmation.performer.display_name}</span>. Data Komika tetap tersimpan.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm leading-6 text-slate-600">
+              {pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'reset'
+                ? 'Timer penampil aktif akan kembali ke durasi penuh.'
+                : pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'complete'
+                  ? 'Timer akan dihentikan dan sesi ditandai selesai. Jika perlu menambah penampil setelahnya, sesi dapat dibuka kembali secara manual.'
                   : pendingConfirmation?.kind === 'reopen-session'
                     ? 'Status sesi akan kembali menjadi Siap. Timer tidak otomatis berjalan, dan antrean dapat ditambah atau diubah.'
                     : 'Tautan display akan dicabut dan antrean sesi ini tidak dapat dijalankan kembali.'}
-          </p>
+            </p>
+          )}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" onClick={() => setPendingConfirmation(null)} disabled={busy} className="btn-secondary min-h-11 sm:min-w-28">Batal</button>
+            <button type="button" onClick={() => setPendingConfirmation(null)} disabled={busy} className="btn-secondary min-h-11 w-full sm:w-auto sm:min-w-28">Batal</button>
             <button
               type="button"
               onClick={() => void confirmPendingAction()}
               disabled={busy}
-              className={`min-h-11 rounded-xl px-4 text-sm font-bold text-white disabled:opacity-50 ${pendingConfirmation?.kind === 'reopen-session' || (pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'reset') ? 'bg-blue-700 hover:bg-blue-800' : 'bg-red-600 hover:bg-red-700'}`}
+              className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold text-white transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${pendingConfirmation?.kind === 'reopen-session' || (pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'reset') ? 'bg-blue-700 shadow-[0_8px_18px_rgba(29,78,216,0.2)] hover:bg-blue-800' : 'bg-red-600 shadow-[0_8px_18px_rgba(220,38,38,0.2)] hover:bg-red-700'}`}
             >
+              {pendingConfirmation?.kind === 'delete-performer' && <Trash2 className="h-4 w-4" />}
               {busy ? 'Memproses...' : pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'reset'
                 ? 'Ulangi timer'
                 : pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'complete'
                   ? 'Akhiri sesi'
                     : pendingConfirmation?.kind === 'delete-performer'
-                      ? 'Hapus penampil'
+                      ? 'Ya, hapus penampil'
                       : pendingConfirmation?.kind === 'reopen-session'
                         ? 'Buka kembali sesi'
                         : 'Arsipkan sesi'}

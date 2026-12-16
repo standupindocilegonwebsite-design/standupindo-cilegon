@@ -173,6 +173,9 @@ export default async function middleware(request: Request): Promise<Response> {
   if (PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
     return next();
   }
+  if (/^\/stage\/[0-9a-f]{64}$/.test(pathname)) {
+    return next();
+  }
 
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   if (normalizedPath !== pathname) {

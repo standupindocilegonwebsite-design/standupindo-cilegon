@@ -4,7 +4,10 @@ import { supabase } from '@/lib/supabase';
 import {
   createServerClockAnchor,
   estimateServerNow,
+  formatTimeQueueClock,
+  formatTimeQueueDate,
   formatTimeQueueDuration,
+  formatTimeQueueMinutes,
   getTimeQueueRemainingMs,
   type ServerClockAnchor,
   type TimeQueueDisplaySnapshot,
@@ -55,6 +58,7 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
   const [orientationMessage, setOrientationMessage] = useState('');
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const wallClockNow = new Date();
   const clockAnchor = useRef<ServerClockAnchor | null>(null);
   const snapshotRef = useRef<TimeQueueDisplaySnapshot | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
@@ -366,6 +370,10 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300 sm:text-xs">STANDUPINDO CILEGON · TIME QUEUE</p>
             <h1 className="mt-1 truncate text-base font-extrabold text-white sm:text-xl">{snapshot.session.name}</h1>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <time dateTime={wallClockNow.toISOString()} className="font-mono text-xs font-extrabold tabular-nums text-white sm:text-sm">{formatTimeQueueClock(wallClockNow)}</time>
+              <span className="text-[9px] font-semibold capitalize text-slate-400 sm:text-[10px]">{formatTimeQueueDate(wallClockNow)}</span>
+            </div>
           </div>
           <div className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-extrabold sm:text-xs ${connected ? 'bg-emerald-400/10 text-emerald-200' : 'bg-amber-300/10 text-amber-100'}`}>
             {connected ? <Radio className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
@@ -400,19 +408,17 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
               <span className={`h-2 w-2 rounded-full ${isOvertime ? 'bg-rose-300' : isCritical ? 'bg-red-300' : isWarning ? 'bg-amber-200' : 'bg-blue-300'}`} />
               {sessionStatus}
             </span>
-            <h2 className="mt-4 break-words text-2xl font-black leading-tight text-white sm:text-4xl landscape:mt-3">{currentPerformer?.display_name ?? 'Penampil belum dipilih'}</h2>
-            <p aria-live="polite" style={isFullscreen ? { fontSize: 'clamp(5rem, min(48vw, 48vh), 30rem)' } : undefined} className={`mt-2 font-mono ${isFullscreen ? '' : 'text-[clamp(5rem,23vw,15rem)]'} font-black leading-[0.95] tracking-[-0.06em] tabular-nums sm:mt-3 ${timeColor}`}>
+            <h2 className={`mt-4 break-words font-black leading-tight text-white landscape:mt-3 ${isFullscreen ? 'text-4xl sm:text-6xl' : 'text-3xl sm:text-5xl'}`}>{currentPerformer?.display_name ?? 'Penampil belum dipilih'}</h2>
+            <p aria-live="polite" style={{ fontSize: isFullscreen ? 'clamp(3rem, min(14vw, 22vh), 15rem)' : 'clamp(3rem, 16vw, 11rem)' }} className={`mt-2 font-mono font-black leading-[0.95] tracking-[-0.06em] tabular-nums sm:mt-3 ${timeColor}`}>
               {isOvertime ? '+' : ''}{formatTimeQueueDuration(timerMs)}
             </p>
             <p className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 sm:text-sm">{isOvertime ? 'Waktu lebih' : 'Sisa waktu tampil'}</p>
           </div>
 
-          <aside className={`w-full rounded-2xl border border-white/10 bg-white/[0.04] text-left ${isFullscreen ? 'mt-2 max-w-4xl p-3 sm:p-4' : 'mt-6 max-w-xl p-4 sm:p-5 landscape:mt-0'}`}>
-            <div className={isFullscreen ? 'flex flex-wrap items-baseline gap-x-3 gap-y-1' : ''}>
-              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 sm:text-xs">Berikutnya</p>
-              <p className={`${isFullscreen ? 'mt-0' : 'mt-2'} break-words text-lg font-extrabold text-white sm:text-2xl`}>{nextPerformer?.display_name ?? (snapshot.session.status === 'completed' ? 'Semua penampil selesai' : 'Belum ada antrean berikutnya')}</p>
-              {nextPerformer && <p className="text-xs text-slate-400">{Math.floor(nextPerformer.duration_seconds / 60)}:{String(nextPerformer.duration_seconds % 60).padStart(2, '0')} menit</p>}
-            </div>
+          <aside className={`w-full rounded-2xl border border-white/10 bg-white/[0.04] text-center ${isFullscreen ? 'mt-2 max-w-4xl p-4 sm:p-5' : 'mt-6 max-w-xl p-4 sm:p-5 landscape:mt-0'}`}>
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 sm:text-xs">Berikutnya</p>
+            <p className={`${isFullscreen ? 'mt-2 text-3xl sm:text-4xl' : 'mt-2 text-2xl sm:text-3xl'} mx-auto break-words font-extrabold text-white`}>{nextPerformer?.display_name ?? (snapshot.session.status === 'completed' ? 'Semua penampil selesai' : 'Belum ada antrean berikutnya')}</p>
+            {nextPerformer && <p className="mt-2 text-xs font-semibold text-slate-400">{formatTimeQueueMinutes(nextPerformer.duration_seconds)} menit</p>}
             {snapshot.session.status === 'paused' && <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">Timer dijeda oleh operator.</p>}
             {snapshot.session.pending_start_confirmation && <p className="mt-3 rounded-lg bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100">Menunggu konfirmasi operator untuk mulai.</p>}
           </aside>
