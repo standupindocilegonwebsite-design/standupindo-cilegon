@@ -3509,10 +3509,11 @@ function OpenMicManagement({ rows, registrations, loading, showRegistrants = tru
 function EventParticipantsView({ eventId, onBack, initialParticipantId }: { eventId: string; onBack: () => void; initialParticipantId?: string | null }) {
   const { confirm } = useAppDialog();
   const { settings } = useSiteSettings();
+  const participantTabsRef = useRef<HTMLDivElement>(null);
   const [event, setEvent] = useState<EventItem | null>(null);
   const [rows, setRows] = useState<EventParticipant[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'all' | ApplicationStatus>('all');
+  const [filter, setFilter] = useState<ApplicationStatus>('pending');
   const [search, setSearch] = useState('');
   const [viewParticipant, setViewParticipant] = useState<EventParticipant | null>(null);
   const [notice, setNotice] = useState<{ message: string; variant: StatusBannerVariant } | null>(null);
@@ -3542,7 +3543,7 @@ function EventParticipantsView({ eventId, onBack, initialParticipantId }: { even
     const { error } = await supabase.from('event_participants').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
     if (error) { notify('Status pendaftar gagal diperbarui.', 'error'); return; }
     setRows((current) => current.map((row) => row.id === id ? { ...row, status } : row));
-    setViewParticipant((current) => current?.id === id ? { ...current, status } : current);
+    setViewParticipant((current) => current?.id === id ? null : current);
     notify(status === 'approved' ? 'Pendaftar disetujui.' : status === 'rejected' ? 'Pendaftar ditolak.' : 'Status dikembalikan ke pending.', 'success');
   }
 
@@ -3555,32 +3556,98 @@ function EventParticipantsView({ eventId, onBack, initialParticipantId }: { even
     notify('Pendaftar berhasil dihapus.', 'success');
   }
 
-  const filtered = rows.filter((row) => filter === 'all' || row.status === filter).filter((row) => {
+  const filtered = rows.filter((row) => row.status === filter).filter((row) => {
     const query = search.toLowerCase().trim();
     return !query || row.full_name.toLowerCase().includes(query) || (row.stage_name ?? '').toLowerCase().includes(query);
   });
   const counts = { all: rows.length, pending: rows.filter((row) => row.status === 'pending').length, approved: rows.filter((row) => row.status === 'approved').length, rejected: rows.filter((row) => row.status === 'rejected').length };
-  const tabs: { key: 'all' | ApplicationStatus; label: string }[] = [{ key: 'all', label: 'Semua' }, { key: 'pending', label: 'Menunggu' }, { key: 'approved', label: 'Disetujui' }, { key: 'rejected', label: 'Ditolak' }];
+  const tabs: { key: ApplicationStatus; label: string }[] = [{ key: 'pending', label: 'Menunggu' }, { key: 'approved', label: 'Disetujui' }, { key: 'rejected', label: 'Ditolak' }];
+  const activeTabLabel = tabs.find((tab) => tab.key === filter)?.label ?? 'Menunggu';
+  const eventSubtitle = event
+    ? [formatDate(event.date), event.venue, `${counts.all} peserta terdaftar`].filter(Boolean).join(' · ')
+    : 'Kelola pendaftaran dan status peserta event.';
   const printRows = rows.filter((row) => row.status === 'approved');
 
   return (
     <div className="space-y-5">
-      <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-blue-700"><ArrowLeft className="h-5 w-5" /> <span className="text-slate-900">Events</span></button>
-      <div className="rounded-2xl bg-white p-5 shadow-soft ring-1 ring-slate-200/70">
-        <div className="flex items-center gap-3">
-          {event?.poster ? <img src={event.poster} alt={`Poster ${event.title}`} className="h-14 w-20 shrink-0 rounded-xl object-cover ring-1 ring-slate-200" /> : <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100"><CalendarDays className="h-6 w-6" /></div>}
-          <div className="min-w-0"><h1 className="truncate text-xl font-extrabold text-slate-900">{event?.title ?? 'Pendaftar Event'}</h1>{event && <p className="mt-1 text-sm text-slate-500">{formatDate(event.date)} · {event.venue}</p>}</div>
-        </div>
-        <div className="mt-4 flex justify-end"><button onClick={() => window.print()} className="btn-secondary !rounded-xl !px-3 !py-2.5 text-xs sm:text-sm"><Printer className="h-4 w-4" /> Print</button></div>
-        <div className="mt-3 flex flex-wrap gap-4 text-sm"><span className="font-semibold text-slate-700">{counts.all} Peserta</span>{counts.pending > 0 && <span className="font-semibold text-amber-600">{counts.pending} Menunggu</span>}{counts.approved > 0 && <span className="font-semibold text-green-600">{counts.approved} Disetujui</span>}{counts.rejected > 0 && <span className="font-semibold text-red-600">{counts.rejected} Ditolak</span>}</div>
-      </div>
+      <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition hover:text-blue-700"><ArrowLeft className="h-5 w-5" /> Kembali ke Event</button>
+      <WorkspacePageHeader
+        eyebrow="Event Workspace"
+        title={event?.title ?? 'Pendaftar Event'}
+        subtitle={eventSubtitle}
+        action={<div className="flex shrink-0 items-center gap-2">
+          {event?.poster && <img src={event.poster} alt={`Poster ${event.title}`} className="hidden h-11 w-16 rounded-lg object-cover ring-1 ring-white/30 sm:block" />}
+          <button type="button" onClick={() => window.print()} className="flex h-10 items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20 sm:text-sm" aria-label="Cetak daftar peserta yang disetujui" title="Cetak daftar peserta yang disetujui"><Printer className="h-4 w-4" /><span className="hidden sm:inline">Cetak</span></button>
+        </div>}
+      />
       {notice && <StatusBanner message={notice.message} variant={notice.variant} onDismiss={() => setNotice(null)} floating />}
-      <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(e) => setSearch(e.target.value)} className="input-field pl-10" placeholder="Cari nama atau nama panggung..." /></div>
-      <div className="flex gap-2 overflow-x-auto pb-1">{tabs.map((tab) => <button key={tab.key} onClick={() => setFilter(tab.key)} className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${filter === tab.key ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>{tab.label} <span className="ml-1 opacity-70">{counts[tab.key]}</span></button>)}</div>
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+        <div ref={participantTabsRef} data-sliding-indicator-theme="blue-700" className="relative isolate grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Status pendaftar event">
+          <SlidingTabIndicator trackRef={participantTabsRef} activeId={filter} className="rounded-lg bg-blue-700 shadow-md shadow-blue-900/20" />
+          {tabs.map((tab) => {
+            const active = filter === tab.key;
+            return <button key={tab.key} type="button" role="tab" data-sliding-tab={tab.key} aria-selected={active} onClick={() => setFilter(tab.key)} className={`relative z-10 flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-[11px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:justify-between sm:px-3 sm:text-sm ${active ? 'text-white' : 'text-slate-700 hover:text-slate-900'}`}>
+              <span className="truncate">{tab.label}</span>
+              <span className={`inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-lg px-1 text-[10px] font-extrabold tabular-nums ${active ? 'bg-white/15 text-white' : 'bg-white/80 text-slate-600'}`}>{counts[tab.key]}</span>
+            </button>;
+          })}
+        </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input id="event-participant-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} className="input-field pl-10" placeholder="Cari nama atau nama panggung..." aria-label="Cari pendaftar event" />
+        </div>
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <p className="font-semibold text-slate-700">{filtered.length} pendaftar {activeTabLabel.toLowerCase()}</p>
+          <p className="text-slate-500">{counts.all} total peserta</p>
+        </div>
+      </section>
       {loading && <div className="space-y-3">{[1, 2].map((item) => <div key={item} className="h-24 skeleton" />)}</div>}
-      {!loading && filtered.length === 0 && <AdminEmptyState title="Belum ada peserta event." />}
+      {!loading && filtered.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center shadow-sm">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><Users className="h-5 w-5" /></span>
+        <h2 className="mt-3 text-sm font-extrabold text-slate-900">{search.trim() ? 'Tidak ada hasil pencarian' : `Belum ada pendaftar ${activeTabLabel.toLowerCase()}`}</h2>
+        <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-slate-500">{search.trim() ? 'Coba kata kunci nama atau nama panggung yang berbeda.' : `Pendaftar dengan status ${activeTabLabel.toLowerCase()} untuk event ini akan tampil di sini.`}</p>
+        {search.trim() && <button type="button" onClick={() => setSearch('')} className="mt-3 rounded-lg px-3 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-50">Hapus pencarian</button>}
+      </div>}
       {!loading && filtered.length > 0 && <>
-        <div className="hidden overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-slate-200/70 lg:block"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Hadir</th><th className="px-5 py-4">No. Pendaftaran</th><th className="px-5 py-4">Nama</th><th className="px-5 py-4">Nama Panggung / Tim</th><th className="px-5 py-4">Komunitas</th><th className="px-5 py-4">WhatsApp</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Aksi</th></tr></thead><tbody className="divide-y divide-slate-100">{filtered.map((row) => <tr key={row.id} className="hover:bg-slate-50/70"><td className="px-5 py-4"><input type="checkbox" checked={Boolean(presented[row.id])} onChange={(event) => setPresented((current) => ({ ...current, [row.id]: event.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-blue-600" aria-label={`Tandai ${row.full_name} tampil`} /></td><td className="px-5 py-4 font-mono text-xs font-semibold text-blue-700">{row.registration_id}</td><td className="px-5 py-4 font-semibold text-slate-800">{row.full_name}</td><td className="px-5 py-4 text-slate-700">{row.stage_name}</td><td className="px-5 py-4 text-slate-600">{row.community || 'Umum'}</td><td className="px-5 py-4 text-slate-600">{row.whatsapp}</td><td className="px-5 py-4"><StatusBadge status={row.status} /></td><td className="px-5 py-4"><div className="flex justify-end gap-1"><button onClick={() => setViewParticipant(row)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" title="Lihat Detail"><Eye className="h-4 w-4" /></button>{row.status === 'pending' && <><button onClick={() => void updateStatus(row.id, 'approved')} className="rounded-lg p-2 text-green-600 hover:bg-green-50" title="Setujui"><Check className="h-4 w-4" /></button><button onClick={() => void updateStatus(row.id, 'rejected')} className="rounded-lg p-2 text-red-600 hover:bg-red-50" title="Tolak"><X className="h-4 w-4" /></button></>}<button onClick={() => void deleteParticipant(row)} className="rounded-lg p-2 text-red-500 hover:bg-red-50 hover:text-red-700" title="Hapus"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table></div>
+        <div className="hidden overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-slate-200/70 lg:block">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+              <tr>
+                {filter === 'approved' && <th className="px-5 py-4">Kehadiran</th>}
+                <th className="px-5 py-4">No. Pendaftaran</th>
+                <th className="px-5 py-4">Nama</th>
+                <th className="px-5 py-4">Nama Panggung / Tim</th>
+                <th className="px-5 py-4">Komunitas</th>
+                <th className="px-5 py-4">WhatsApp</th>
+                <th className="px-5 py-4">Status</th>
+                <th className="px-5 py-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((row) => (
+                <tr key={row.id} className="hover:bg-slate-50/70">
+                  {filter === 'approved' && <td className="px-5 py-4"><input type="checkbox" checked={Boolean(presented[row.id])} onChange={(event) => setPresented((current) => ({ ...current, [row.id]: event.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-blue-600" aria-label={`Tandai kehadiran ${row.full_name}`} /></td>}
+                  <td className="px-5 py-4 font-mono text-xs font-semibold text-blue-700">{row.registration_id}</td>
+                  <td className="px-5 py-4 font-semibold text-slate-800">{row.full_name}</td>
+                  <td className="px-5 py-4 text-slate-700">{row.stage_name}</td>
+                  <td className="px-5 py-4 text-slate-600">{row.community || 'Umum'}</td>
+                  <td className="px-5 py-4 text-slate-600">{row.whatsapp}</td>
+                  <td className="px-5 py-4"><StatusBadge status={row.status} /></td>
+                  <td className="px-5 py-4">
+                    <div className="flex justify-end gap-1">
+                      <button onClick={() => setViewParticipant(row)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" title="Lihat Detail"><Eye className="h-4 w-4" /></button>
+                      {row.status === 'pending' && <>
+                        <button onClick={() => void updateStatus(row.id, 'approved')} className="rounded-lg p-2 text-green-600 hover:bg-green-50" title="Setujui"><Check className="h-4 w-4" /></button>
+                        <button onClick={() => void updateStatus(row.id, 'rejected')} className="rounded-lg p-2 text-red-600 hover:bg-red-50" title="Tolak"><X className="h-4 w-4" /></button>
+                      </>}
+                      <button onClick={() => void deleteParticipant(row)} className="rounded-lg p-2 text-red-500 hover:bg-red-50 hover:text-red-700" title="Hapus"><Trash2 className="h-4 w-4" /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <div className="space-y-3 lg:hidden">{filtered.map((row) => <div key={row.id} className="rounded-2xl bg-white p-4 shadow-soft ring-1 ring-slate-200/70"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-mono text-xs font-semibold text-blue-700">{row.registration_id}</p><p className="truncate font-bold text-slate-900">{row.full_name}</p><p className="truncate text-sm text-slate-500">{row.stage_name}</p><p className="mt-1 truncate text-xs text-slate-500">{row.community || 'Umum'} · {row.whatsapp}</p></div><div className="flex items-center gap-2"><StatusBadge status={row.status} /><button onClick={() => setViewParticipant(row)} className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="Lihat Detail"><Eye className="h-4 w-4" /></button></div></div></div>)}</div>
       </>}
       <div className="print-sheet thermal-event-sheet">
@@ -3592,40 +3659,41 @@ function EventParticipantsView({ eventId, onBack, initialParticipantId }: { even
       </div>
       <Modal open={Boolean(viewParticipant)} onClose={() => setViewParticipant(null)} title="Detail Peserta Event" size="md">
         {viewParticipant && (
-          <div className="space-y-4 text-sm">
-            <div className="rounded-2xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 p-4 text-white shadow-[0_10px_24px_rgba(37,99,235,0.18)]">
+          <div className="space-y-3.5 text-sm">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[10px] font-black uppercase tracking-[0.16em] text-blue-100">Peserta Event</p>
-                  <h4 className="mt-1 truncate text-lg font-black">{viewParticipant.full_name}</h4>
-                  <p className="mt-0.5 truncate text-xs text-blue-100">{viewParticipant.stage_name || 'Tanpa nama panggung / tim'}</p>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-blue-700">Peserta Event</p>
+                  <h4 className="mt-1 truncate text-lg font-black text-slate-900">{viewParticipant.full_name}</h4>
+                  <p className="mt-0.5 truncate text-xs text-slate-500">{viewParticipant.stage_name || 'Tanpa nama panggung / tim'}</p>
                 </div>
                 <StatusBadge status={viewParticipant.status} />
               </div>
-              <div className="mt-3 flex items-center gap-1.5 border-t border-white/20 pt-2.5 text-xs font-semibold text-blue-50">
-                <CalendarDays className="h-3.5 w-3.5" /> {event?.title ?? 'Event'}
+              <div className="mt-3 flex items-start gap-1.5 border-t border-slate-200 pt-2.5 text-xs font-semibold text-slate-600">
+                <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span className="min-w-0 break-words">{event?.title ?? 'Event'}</span>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3">
-                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-blue-600"><TicketIcon className="h-3.5 w-3.5" /> No. Pendaftaran</p>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3">
+                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500"><TicketIcon className="h-3.5 w-3.5 text-slate-400" /> No. Pendaftaran</p>
                 <p className="mt-1 font-mono text-xs font-bold text-slate-800">{viewParticipant.registration_id}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500"><Users className="h-3.5 w-3.5" /> Komunitas</p>
-                <p className="mt-1 font-semibold text-slate-800">{viewParticipant.community || 'Umum'}</p>
+              <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3">
+                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500"><Users className="h-3.5 w-3.5 text-slate-400" /> Komunitas</p>
+                <p className="mt-1 break-words font-semibold text-slate-800">{viewParticipant.community || 'Umum'}</p>
               </div>
-              <div className="rounded-xl border border-green-100 bg-green-50/70 p-3">
-                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-green-700"><Phone className="h-3.5 w-3.5" /> WhatsApp</p>
-                <a href={buildWhatsAppLink(viewParticipant.whatsapp, viewParticipant.full_name, event?.title ?? '', event?.venue ?? '')} target="_blank" rel="noopener noreferrer" className="mt-1 block font-bold text-green-800 hover:underline">{viewParticipant.whatsapp}</a>
+              <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3">
+                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500"><Phone className="h-3.5 w-3.5 text-slate-400" /> WhatsApp</p>
+                <a href={buildWhatsAppLink(viewParticipant.whatsapp, viewParticipant.full_name, event?.title ?? '', event?.venue ?? '')} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all font-bold text-blue-700 hover:underline">{viewParticipant.whatsapp}</a>
               </div>
-              {viewParticipant.instagram && <div className="rounded-xl border border-violet-100 bg-violet-50/70 p-3">
-                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-violet-700"><Instagram className="h-3.5 w-3.5" /> Instagram</p>
-                <a href={buildInstagramLink(viewParticipant.instagram)} target="_blank" rel="noopener noreferrer" className="mt-1 block truncate font-semibold text-violet-800 hover:underline">{viewParticipant.instagram}</a>
+              {viewParticipant.instagram && <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3">
+                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500"><Instagram className="h-3.5 w-3.5 text-slate-400" /> Instagram</p>
+                <a href={buildInstagramLink(viewParticipant.instagram)} target="_blank" rel="noopener noreferrer" className="mt-1 block truncate font-semibold text-blue-700 hover:underline">{viewParticipant.instagram}</a>
               </div>}
             </div>
-            {viewParticipant.notes && <div className="rounded-xl border border-amber-100 bg-amber-50/70 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-amber-700">Catatan Peserta</p><p className="mt-1 whitespace-pre-wrap text-slate-700">{viewParticipant.notes}</p></div>}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+            {viewParticipant.notes && <div className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Catatan Peserta</p><p className="mt-1 whitespace-pre-wrap text-slate-700">{viewParticipant.notes}</p></div>}
+            {viewParticipant.status === 'approved' && <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
               <div className="flex items-center justify-between gap-3">
                 <div><p className="font-bold text-slate-800">Kehadiran</p><p className="mt-0.5 text-xs text-slate-500">Tandai jika peserta hadir di lokasi event.</p></div>
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-3 py-2 font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200">
@@ -3633,15 +3701,15 @@ function EventParticipantsView({ eventId, onBack, initialParticipantId }: { even
                   {presented[viewParticipant.id] ? 'Hadir' : 'Belum hadir'}
                 </label>
               </div>
-            </div>
-            <div className="space-y-2 border-t border-slate-100 pt-3">
-              <a href={buildEventParticipantWhatsAppLink(viewParticipant.whatsapp, viewParticipant, event?.title ?? 'Event', viewParticipant.status)} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-700"><MessageCircle className="h-4 w-4" /> Konfirmasi via WhatsApp</a>
-              <div className="flex gap-3">
-                {viewParticipant.status !== 'rejected' && <button onClick={() => void updateStatus(viewParticipant.id, 'rejected')} className="flex-1 rounded-xl bg-red-100 px-5 py-3 text-sm font-bold text-red-700 hover:bg-red-200">Tolak</button>}
-                {viewParticipant.status !== 'approved' && <button onClick={() => void updateStatus(viewParticipant.id, 'approved')} className="flex-1 rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white hover:bg-green-700">Setujui</button>}
-                {viewParticipant.status !== 'pending' && <button onClick={() => void updateStatus(viewParticipant.id, 'pending')} className="flex-1 rounded-xl bg-slate-200 px-5 py-3 text-sm font-bold text-slate-800 hover:bg-slate-300">Kembalikan ke Pending</button>}
+            </div>}
+            <div className="space-y-3 border-t border-slate-200 pt-3">
+              <a href={buildEventParticipantWhatsAppLink(viewParticipant.whatsapp, viewParticipant, event?.title ?? 'Event', viewParticipant.status)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800"><MessageCircle className="h-4 w-4" /> Konfirmasi via WhatsApp</a>
+              <div className="flex items-center justify-end gap-2">
+                {viewParticipant.status !== 'rejected' && <button type="button" onClick={() => void updateStatus(viewParticipant.id, 'rejected')} className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-red-200 bg-white text-red-700 transition hover:bg-red-50" aria-label="Tolak pendaftar" title="Tolak pendaftar"><X className="h-5 w-5" /></button>}
+                {viewParticipant.status !== 'approved' && <button type="button" onClick={() => void updateStatus(viewParticipant.id, 'approved')} className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-700 text-white transition hover:bg-emerald-800" aria-label="Setujui pendaftar" title="Setujui pendaftar"><Check className="h-5 w-5" /></button>}
+                {viewParticipant.status !== 'pending' && <button type="button" onClick={() => void updateStatus(viewParticipant.id, 'pending')} className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition hover:border-blue-700 hover:text-blue-700" aria-label="Kembalikan ke status menunggu" title="Kembalikan ke status menunggu"><RefreshCw className="h-4 w-4" /></button>}
+                <button type="button" onClick={() => void deleteParticipant(viewParticipant)} className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-red-700 text-white transition hover:bg-red-800" aria-label="Hapus pendaftar" title="Hapus pendaftar"><Trash2 className="h-5 w-5" /></button>
               </div>
-              <button onClick={() => void deleteParticipant(viewParticipant)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-5 py-3 text-sm font-bold text-red-700 transition hover:bg-red-50"><Trash2 className="h-4 w-4" /> Hapus Pendaftar</button>
             </div>
           </div>
         )}

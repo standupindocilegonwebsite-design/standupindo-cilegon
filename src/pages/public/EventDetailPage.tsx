@@ -315,6 +315,8 @@ export function EventDetailPage({ router, slug }: Props) {
   const isFreeEvent = tickets.length === 0 && event.ticket_sales_mode === 'free';
   const pageUrl = `${window.location.origin}/event/${event.slug}`;
   const currentStatus = getEventStatus(event.status, event.date);
+  const participantRegistrationOpen = currentStatus === 'upcoming' && event.registration_status === 'open';
+  const showFloatingTicketCta = currentStatus === 'upcoming' && !ticketLoadError && tickets.length > 0;
   const shareMessage = currentStatus === 'completed'
     ? `Terima kasih sudah menjadi bagian dari keseruan *${event.title}* bersama Standupindo Cilegon! 🙌\n\nKenangan dan informasi lengkap event:\n${pageUrl}`
     : currentStatus === 'upcoming'
@@ -400,22 +402,48 @@ export function EventDetailPage({ router, slug }: Props) {
                     <span className="ml-4 inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-white/40 bg-white px-4 text-sm font-extrabold text-blue-800 shadow-sm transition group-hover:bg-blue-50">{cheapestTicketPrice === null ? 'Lihat Tiket' : 'Pilih Tiket'} <ArrowRight className="h-4 w-4" /></span>
                   </button>
                 )}
-                {event.registration_status === 'open' && <button onClick={() => router.navigate(`/event/${event.slug}/daftar`)} className="btn-secondary w-full !py-3.5 text-base">Daftar sebagai Peserta</button>}
+                {event.registration_status === 'open' && <button type="button" onClick={() => router.navigate(`/event/${event.slug}/daftar`)} className="btn-secondary hidden w-full !py-3.5 text-base md:flex">Daftar sebagai Peserta</button>}
               </div>
             )}
           </div>
         </div>
 
-        {currentStatus === 'upcoming' && !ticketLoadError && tickets.length > 0 && createPortal(
+        {(showFloatingTicketCta || participantRegistrationOpen) && createPortal(
           <div className="fixed inset-x-0 z-30 px-4 md:hidden" style={{ bottom: 'var(--mobile-nav-clearance, calc(7.5rem + var(--safe-bottom)))' }}>
             <div className="mx-auto max-w-3xl">
-              <button type="button" onClick={() => router.navigate(`/event/${event.slug}/tiket`)} className="btn-primary event-ticket-light-leak group flex w-full !min-h-[4rem] items-center justify-between !rounded-2xl !bg-gradient-to-r !from-blue-700 !via-blue-600 !to-indigo-600 !px-4 !py-2.5 text-left shadow-[0_12px_30px_rgba(29,78,216,0.46)] ring-1 ring-white/30 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(29,78,216,0.54)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:translate-y-0 active:scale-[0.99]">
-                <span className="min-w-0">
-                  <span className="block text-[9px] font-extrabold uppercase tracking-[0.14em] text-blue-100">{cheapestTicketPrice === null ? 'Informasi Tiket' : 'Harga Online Mulai Dari'}</span>
-                  <span className="block text-lg font-black leading-tight text-white">{cheapestTicketPrice === null ? 'Lihat status kategori' : formatPrice(cheapestTicketPrice)}</span>
-                </span>
-                <span className="ml-3 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/40 bg-white px-3 text-xs font-extrabold text-blue-800 shadow-sm">{cheapestTicketPrice === null ? 'Lihat Tiket' : 'Pilih Tiket'} <ArrowRight className="h-4 w-4" /></span>
-              </button>
+              {showFloatingTicketCta && participantRegistrationOpen ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => router.navigate(`/event/${event.slug}/tiket`)} className="group flex min-h-[4.25rem] min-w-0 items-center justify-between gap-1.5 rounded-2xl border border-blue-500 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-600 px-2.5 py-2 text-left shadow-[0_10px_24px_rgba(29,78,216,0.34)] ring-1 ring-white/30 transition hover:from-blue-800 hover:via-blue-700 hover:to-indigo-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:scale-[0.99] sm:px-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-[9px] font-extrabold uppercase tracking-[0.1em] text-blue-100">{cheapestTicketPrice === null ? 'Informasi Tiket' : 'Tiket Mulai Dari'}</span>
+                      <span className="block truncate text-sm font-black leading-tight text-white">{cheapestTicketPrice === null ? 'Lihat kategori' : formatPrice(cheapestTicketPrice)}</span>
+                      <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-white/90">{cheapestTicketPrice === null ? 'Lihat Tiket' : 'Pilih Tiket'} <ArrowRight className="h-3 w-3" /></span>
+                    </span>
+                  </button>
+                  <button type="button" onClick={() => router.navigate(`/event/${event.slug}/daftar`)} className="group flex min-h-[4.25rem] min-w-0 items-center justify-between gap-1.5 rounded-2xl border border-blue-200 bg-white px-2.5 py-2 text-left shadow-[0_8px_20px_rgba(15,23,42,0.12)] ring-1 ring-white/30 transition hover:border-blue-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:scale-[0.99] sm:px-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-[9px] font-extrabold uppercase tracking-[0.1em] text-blue-700">Peserta Event</span>
+                      <span className="mt-1 flex items-center gap-1 text-xs font-black leading-tight text-slate-900"><ClipboardList className="h-4 w-4 shrink-0 text-blue-700" /><span className="truncate">Daftar</span><ArrowRight className="h-3 w-3 shrink-0 text-blue-700" /></span>
+                    </span>
+                  </button>
+                </div>
+              ) : showFloatingTicketCta ? (
+                <button type="button" onClick={() => router.navigate(`/event/${event.slug}/tiket`)} className="btn-primary event-ticket-light-leak group flex w-full !min-h-[4rem] items-center justify-between !rounded-2xl !bg-gradient-to-r !from-blue-700 !via-blue-600 !to-indigo-600 !px-4 !py-2.5 text-left shadow-[0_12px_30px_rgba(29,78,216,0.46)] ring-1 ring-white/30 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(29,78,216,0.54)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:translate-y-0 active:scale-[0.99]">
+                  <span className="min-w-0">
+                    <span className="block text-[9px] font-extrabold uppercase tracking-[0.14em] text-blue-100">{cheapestTicketPrice === null ? 'Informasi Tiket' : 'Harga Online Mulai Dari'}</span>
+                    <span className="block text-lg font-black leading-tight text-white">{cheapestTicketPrice === null ? 'Lihat status kategori' : formatPrice(cheapestTicketPrice)}</span>
+                  </span>
+                  <span className="ml-3 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/40 bg-white px-3 text-xs font-extrabold text-blue-800 shadow-sm">{cheapestTicketPrice === null ? 'Lihat Tiket' : 'Pilih Tiket'} <ArrowRight className="h-4 w-4" /></span>
+                </button>
+              ) : (
+                <button type="button" onClick={() => router.navigate(`/event/${event.slug}/daftar`)} className="group flex w-full items-center justify-between rounded-2xl border border-blue-500 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-700 px-3 py-2.5 text-left shadow-[0_12px_30px_rgba(29,78,216,0.46)] ring-1 ring-white/30 transition-all duration-200 hover:-translate-y-0.5 hover:from-blue-900 hover:via-blue-800 hover:to-indigo-800 hover:shadow-[0_16px_36px_rgba(29,78,216,0.54)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:translate-y-0 active:scale-[0.99] sm:px-4">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[9px] font-extrabold uppercase tracking-[0.12em] text-blue-100">{event.title}</span>
+                    <span className="mt-0.5 inline-flex items-center gap-2 text-base font-black leading-tight text-white"><ClipboardList className="h-5 w-5 shrink-0" /> Daftar sebagai Peserta</span>
+                  </span>
+                  <span className="ml-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border-2 border-white bg-white px-3 text-xs font-extrabold text-blue-800 shadow-[0_2px_8px_rgba(15,23,42,0.2)] sm:ml-3 sm:px-4">Daftar <ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
+                </button>
+              )}
             </div>
           </div>,
           document.body,
