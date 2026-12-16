@@ -14,7 +14,7 @@ const ITEMS = [
 
 export function MemberBottomNav({ router }: { router: Router }) {
   const { openMic: openMicNotifications, evaluations: evaluationNotifications } = useMemberNotificationCounts();
-  const morePaths = ['/member/more', '/member/help', '/member/roles', '/member/settings'];
+  const morePaths = ['/member/more', '/member/help', '/member/roles', '/member/settings', '/member/time-queue'];
   const isActive = (to: string) => {
     if (to === '/member') return router.path === '/member' || router.path === '/member/komika-recap';
     if (to === '/member/open-mic') {

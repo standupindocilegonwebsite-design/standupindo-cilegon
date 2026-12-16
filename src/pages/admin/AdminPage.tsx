@@ -1271,9 +1271,9 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
 
       <div className="flex">
         {/* Desktop Sidebar */}
-        <aside className={`hidden lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:shrink-0 lg:border-r lg:border-slate-200 lg:bg-white lg:p-3 ${sidebarCollapsed ? 'lg:w-[4.5rem]' : 'lg:w-60'}`}>
-          <div className={`mb-3 flex ${sidebarCollapsed ? 'justify-center' : 'justify-end'}`}>
-            <button type="button" onClick={() => setSidebarCollapsed((current) => !current)} className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-blue-50 hover:text-blue-700" title={sidebarCollapsed ? 'Buka sidebar' : 'Kecilkan sidebar'} aria-label={sidebarCollapsed ? 'Buka sidebar' : 'Kecilkan sidebar'}><ChevronRight className={`h-4 w-4 transition-transform ${sidebarCollapsed ? '' : 'rotate-180'}`} /></button>
+        <aside className={`hidden overflow-x-hidden lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-slate-200 lg:bg-white lg:p-3 lg:transition-[width] lg:duration-300 lg:ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'lg:w-[4.5rem]' : 'lg:w-60'}`}>
+          <div className={`mb-3 flex justify-end transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'pr-1.5' : ''}`}>
+            <button type="button" onClick={() => setSidebarCollapsed((current) => !current)} className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700" title={sidebarCollapsed ? 'Buka sidebar' : 'Kecilkan sidebar'} aria-label={sidebarCollapsed ? 'Buka sidebar' : 'Kecilkan sidebar'} aria-expanded={!sidebarCollapsed}><ChevronRight className={`h-4 w-4 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? '' : 'rotate-180'}`} /></button>
           </div>
           <nav className="space-y-1">
             {visibleNav.map((item) => {
@@ -1291,20 +1291,22 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
                       : item.key === 'applications' ? communityPendingCount : 0;
               const showPendingBadge = menuBadgeCount > 0;
               return (
-                <button key={item.key} onClick={() => navigateSection(item.key)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition ${sidebarCollapsed ? 'justify-center px-2' : ''} ${(item.key === 'more' ? isMoreNavigationActive(section, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner) : item.key === 'account-management' ? ['account-management', 'member-accounts', 'admin-accounts'].includes(section) : section === item.key) ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`} title={sidebarCollapsed ? item.label : undefined}>
-                  <Icon className="h-5 w-5" />
-                  {!sidebarCollapsed && <span className="flex-1 text-left">{item.label}</span>}
-                  {showPendingBadge && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold leading-none text-white" aria-label="Data menunggu review">{menuBadgeCount > 99 ? '99+' : menuBadgeCount}</span>}
+                <button key={item.key} onClick={() => navigateSection(item.key)} className={`relative flex w-full items-center rounded-xl py-3 text-sm font-semibold transition-all duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'gap-0 px-2' : 'gap-3 px-3'} ${(item.key === 'more' ? isMoreNavigationActive(section, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner) : item.key === 'account-management' ? ['account-management', 'member-accounts', 'admin-accounts'].includes(section) : section === item.key) ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`} title={sidebarCollapsed ? item.label : undefined}>
+                  <Icon className={`h-5 w-5 shrink-0 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'translate-x-1.5' : ''}`} />
+                  <span aria-hidden={sidebarCollapsed} className={`min-w-0 overflow-hidden whitespace-nowrap text-left transition-[max-width,opacity,transform] duration-200 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none max-w-0 -translate-x-1 opacity-0' : 'max-w-[12rem] flex-1 translate-x-0 opacity-100'}`}>{item.label}</span>
+                  {showPendingBadge && <span className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold leading-none text-white ${sidebarCollapsed ? 'absolute right-1 top-1' : 'shrink-0'}`} aria-label="Data menunggu review">{menuBadgeCount > 99 ? '99+' : menuBadgeCount}</span>}
                 </button>
               );
             })}
           </nav>
           <div className="mt-8 border-t border-slate-100 pt-4">
-            <button onClick={() => router.navigate('/')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-blue-700 ${sidebarCollapsed ? 'justify-center px-2' : ''}`} title={sidebarCollapsed ? 'Lihat Website' : undefined}>
-              <ExternalLink className="h-5 w-5" /> {!sidebarCollapsed && 'Lihat Website'}
+            <button onClick={() => router.navigate('/')} className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-slate-500 transition-all duration-300 ease-in-out hover:bg-slate-100 hover:text-blue-700 motion-reduce:transition-none ${sidebarCollapsed ? 'gap-0 px-2' : 'gap-3 px-3'}`} title={sidebarCollapsed ? 'Lihat Website' : undefined}>
+              <ExternalLink className={`h-5 w-5 shrink-0 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'translate-x-1.5' : ''}`} />
+              <span aria-hidden={sidebarCollapsed} className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-200 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none max-w-0 -translate-x-1 opacity-0' : 'max-w-[12rem] translate-x-0 opacity-100'}`}>Lihat Website</span>
             </button>
-            <button onClick={async () => { await signOut(); router.navigate('/admin/login'); }} className={`mt-2 flex w-full items-center gap-3 rounded-xl bg-red-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-red-700 ${sidebarCollapsed ? 'justify-center px-2' : ''}`} title="Keluar" aria-label="Keluar dari Admin Panel">
-              <LogOut className="h-5 w-5" /> {!sidebarCollapsed && 'Keluar'}
+            <button onClick={async () => { await signOut(); router.navigate('/admin/login'); }} className={`mt-2 flex w-full items-center rounded-xl bg-red-600 py-3 text-sm font-semibold text-white transition-all duration-300 ease-in-out hover:bg-red-700 motion-reduce:transition-none ${sidebarCollapsed ? 'gap-0 px-2' : 'gap-3 px-3'}`} title={sidebarCollapsed ? 'Keluar' : undefined} aria-label="Keluar dari Admin Panel">
+              <LogOut className={`h-5 w-5 shrink-0 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'translate-x-1.5' : ''}`} />
+              <span aria-hidden={sidebarCollapsed} className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-200 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none max-w-0 -translate-x-1 opacity-0' : 'max-w-[12rem] translate-x-0 opacity-100'}`}>Keluar</span>
             </button>
           </div>
         </aside>

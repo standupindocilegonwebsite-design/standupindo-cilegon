@@ -142,7 +142,7 @@ function TimeQueueSessionsPage({ router }: { router: Router }) {
   return (
     <div className="space-y-4">
       <WorkspacePageHeader
-        eyebrow="Admin Penuh · More"
+        eyebrow={isAdmin ? 'Admin Penuh · More' : 'Member · More'}
         title="Time Queue"
         subtitle="Kelola antrean penampil dan timer panggung untuk tiap acara."
         action={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15"><Clock3 className="h-5 w-5" /></span>}
@@ -193,7 +193,7 @@ function TimeQueueSessionsPage({ router }: { router: Router }) {
         ) : (
           <div className="grid gap-3 xl:grid-cols-2">
             {sessions.map((session) => (
-              <button key={session.id} type="button" onClick={() => router.navigate(`/admin/time-queue/${session.id}`)} className="flex min-h-24 w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md">
+              <button key={session.id} type="button" onClick={() => router.navigate(`${router.path.startsWith('/member/') ? '/member' : '/admin'}/time-queue/${session.id}`)} className="flex min-h-24 w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><CalendarDays className="h-5 w-5" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-extrabold text-slate-900">{session.name}</span>

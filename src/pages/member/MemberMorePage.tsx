@@ -1,15 +1,42 @@
-import { useState } from 'react';
-import { ArrowLeftRight, CircleHelp, ClipboardCheck, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeftRight, CircleHelp, ClipboardCheck, Clock3, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import { PageHeader } from '@/components/PageHeader';
 import { useAuth } from '@/lib/auth-context';
 import { MemberModal } from '@/components/member/MemberModal';
+import { supabase } from '@/lib/supabase';
 
 export function MemberMorePage({ router }: { router: Router }) {
-  const { isEvaluator, signOut } = useAuth();
+  const { isEvaluator, user, signOut } = useAuth();
+  const userId = user?.id;
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [hasTimeQueueAccess, setHasTimeQueueAccess] = useState(false);
+  const [timeQueueAccessError, setTimeQueueAccessError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setHasTimeQueueAccess(false);
+    setTimeQueueAccessError('');
+    if (!userId) return () => { active = false; };
+
+    void supabase.from('time_queue_sessions')
+      .select('id')
+      .is('archived_at', null)
+      .limit(1)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.error('Gagal memeriksa akses Operator Sesi.', error);
+          setTimeQueueAccessError('Akses Operator Sesi belum dapat diperiksa. Coba muat ulang halaman.');
+          return;
+        }
+        setHasTimeQueueAccess((data?.length ?? 0) > 0);
+      });
+
+    return () => { active = false; };
+  }, [userId]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -23,6 +50,7 @@ export function MemberMorePage({ router }: { router: Router }) {
 
   const items: Array<{ label: string; description?: string; icon: LucideIcon; onClick: () => void }> = [
     ...(isEvaluator ? [{ label: 'Evaluator', icon: ClipboardCheck, onClick: () => router.navigate('/evaluator') }] : []),
+    ...(hasTimeQueueAccess ? [{ label: 'Operator Sesi', icon: Clock3, description: 'Kelola antrean dan timer panggung.', onClick: () => router.navigate('/member/time-queue') }] : []),
     { label: 'Akun', icon: KeyRound, onClick: () => router.navigate('/member/settings') },
     { label: 'Peran', icon: ShieldCheck, onClick: () => router.navigate('/member/roles') },
     { label: 'Bantuan', icon: CircleHelp, onClick: () => router.navigate('/member/help') },
@@ -45,6 +73,8 @@ export function MemberMorePage({ router }: { router: Router }) {
               </div>
             </div>
           </div>
+
+          {timeQueueAccessError && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{timeQueueAccessError}</p>}
 
           <div className="space-y-2.5">
             {items.map((item) => {

@@ -44,6 +44,7 @@ const MemberMaterialSetlistsPage = lazy(() => import('@/pages/member/MemberMater
 const MemberMaterialDetailPage = lazy(() => import('@/pages/member/MemberMaterialDetailPage').then(({ MemberMaterialDetailPage }) => ({ default: MemberMaterialDetailPage })));
 const MemberAccountSettingsPage = lazy(() => import('@/pages/member/MemberAccountSettingsPage').then(({ MemberAccountSettingsPage }) => ({ default: MemberAccountSettingsPage })));
 const MemberInfoPage = lazy(() => import('@/pages/member/MemberInfoPage').then(({ MemberInfoPage }) => ({ default: MemberInfoPage })));
+const MemberTimeQueuePage = lazy(() => import('@/pages/admin/TimeQueueAdminPage').then(({ TimeQueueAdminPage }) => ({ default: TimeQueueAdminPage })));
 const EvaluatorDashboardPage = lazy(() => import('@/pages/evaluator/EvaluatorDashboardPage').then(({ EvaluatorDashboardPage }) => ({ default: EvaluatorDashboardPage })));
 import { MemberBottomNav } from '@/components/nav/MemberBottomNav';
 import { MemberDesktopNav } from '@/components/nav/MemberDesktopNav';
@@ -197,6 +198,10 @@ function ProtectedMember({ router }: { router: Router }) {
   if (router.path === '/member/evaluations') return <MemberEvaluationPage router={router} />;
   if (router.path === '/member/evaluations/history') return <MemberPerformanceHistoryPage router={router} />;
   if (router.path === '/member/more') return <MemberMorePage router={router} />;
+  const memberTimeQueueSession = matchRoute(router.path, '/member/time-queue/[id]');
+  if (router.path === '/member/time-queue' || memberTimeQueueSession) {
+    return <Suspense fallback={<RouteLoading />}><MemberTimeQueuePage router={router} sessionId={memberTimeQueueSession?.id ?? null} /></Suspense>;
+  }
   if (router.path === '/member/open-mic-history') return <MemberOpenMicHistoryPage router={router} />;
   if (router.path === '/member/materials/new') return <MemberMaterialsPage router={router} />;
   if (router.path === '/member/materials/setlists') return <MemberMaterialSetlistsPage router={router} />;

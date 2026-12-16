@@ -1,4 +1,5 @@
-import { ClipboardCheck, ClipboardList, House, Menu, Mic, UserRound } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, House, Menu, Mic, UserRound } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import { MemberNotificationBell } from '@/components/nav/MemberNotificationBell';
 import { useMemberNotificationCounts } from '@/components/nav/member-notification-counts';
@@ -14,11 +15,13 @@ const LINKS = [
 ];
 
 export function MemberDesktopNav({ router, settings, sticky = true, compact = false }: { router: Router; settings: SiteSettings; sticky?: boolean; compact?: boolean }) {
+  const [navCollapsed, setNavCollapsed] = useState(false);
   const { isEvaluator } = useAuth();
   const { openMic: openMicNotifications, evaluations: evaluationNotifications } = useMemberNotificationCounts();
   const links = isEvaluator ? [...LINKS.slice(0, 2), { to: '/evaluator', label: 'Evaluator', icon: ClipboardCheck }, ...LINKS.slice(2)] : LINKS;
   const isActive = (to: string) => {
     if (to === '/member') return router.path === '/member';
+    if (to === '/member/more') return ['/member/more', '/member/help', '/member/roles', '/member/settings', '/member/time-queue'].some((path) => router.path === path || router.path.startsWith(`${path}/`));
     return router.path === to || router.path.startsWith(`${to}/`);
   };
 
@@ -37,7 +40,7 @@ export function MemberDesktopNav({ router, settings, sticky = true, compact = fa
           </span>
         </button>
 
-        <nav className="hidden items-center gap-1 rounded-2xl border border-white/20 bg-blue-800/45 p-1 md:flex">
+        <nav className="hidden items-center gap-1 rounded-2xl border border-white/20 bg-blue-800/45 p-1 transition-[gap,padding] duration-300 ease-in-out motion-reduce:transition-none md:flex">
           {links.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.to);
@@ -49,18 +52,25 @@ export function MemberDesktopNav({ router, settings, sticky = true, compact = fa
                 key={item.to}
                 type="button"
                 onClick={() => router.navigate(item.to)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all duration-200 ${
+                aria-label={navCollapsed ? item.label : undefined}
+                title={navCollapsed ? item.label : undefined}
+                className={`inline-flex items-center rounded-xl py-2 text-sm font-semibold transition-all duration-300 ease-in-out motion-reduce:transition-none ${
+                  navCollapsed ? 'gap-0 px-3' : 'gap-2 px-3.5'
+                } ${
                   active ? 'bg-white text-blue-700 shadow-sm' : 'text-blue-50 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <span className="relative inline-flex">
-                  <Icon className="h-4 w-4" />
+                  <Icon className={`h-4 w-4 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${navCollapsed ? 'translate-x-1' : ''}`} />
                   {notificationCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold text-white">{notificationCount > 99 ? '99+' : notificationCount}</span>}
                 </span>
-                <span>{item.label}</span>
+                <span aria-hidden={navCollapsed} className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-200 ease-in-out motion-reduce:transition-none ${navCollapsed ? 'pointer-events-none max-w-0 -translate-x-1 opacity-0' : 'max-w-[8rem] translate-x-0 opacity-100'}`}>{item.label}</span>
               </button>
             );
           })}
+          <button type="button" onClick={() => setNavCollapsed((collapsed) => !collapsed)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-blue-50 transition-colors duration-200 hover:bg-white/10 hover:text-white" aria-label={navCollapsed ? 'Buka navigasi' : 'Ciutkan navigasi'} title={navCollapsed ? 'Buka navigasi' : 'Ciutkan navigasi'} aria-expanded={!navCollapsed}>
+            {navCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
         </nav>
 
         <div className="flex items-center gap-2">
