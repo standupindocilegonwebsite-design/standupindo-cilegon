@@ -1,0 +1,427 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Maximize, Minimize, Radio, Volume2, VolumeX, WifiOff, Zap, ZapOff } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import {
+  createServerClockAnchor,
+  estimateServerNow,
+  formatTimeQueueDuration,
+  getTimeQueueRemainingMs,
+  type ServerClockAnchor,
+  type TimeQueueDisplaySnapshot,
+} from '@/lib/time-queue';
+
+type DisplayState = 'loading' | 'ready' | 'invalid' | 'error';
+type PreviousWarningCheck = { performerId: string; remainingMs: number | null };
+type WakeLockSentinelLike = {
+  release: () => Promise<void>;
+  addEventListener?: (type: 'release', listener: EventListenerOrEventListenerObject) => void;
+};
+type NavigatorWithWakeLock = Navigator & {
+  wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
+};
+type ScreenOrientationWithLock = ScreenOrientation & {
+  lock?: (orientation: 'landscape') => Promise<void>;
+};
+
+async function hashToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function playTone(context: AudioContext, frequency = 740, duration = 0.16) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(0.0001, context.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + duration);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start();
+  oscillator.stop(context.currentTime + duration);
+}
+
+export function TimeQueueDisplayPage({ token }: { token: string }) {
+  const [snapshot, setSnapshot] = useState<TimeQueueDisplaySnapshot | null>(null);
+  const [state, setState] = useState<DisplayState>('loading');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [connected, setConnected] = useState(false);
+  const [nowTick, setNowTick] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [audioMessage, setAudioMessage] = useState('');
+  const [wakeLockEnabled, setWakeLockEnabled] = useState(false);
+  const [wakeLockMessage, setWakeLockMessage] = useState('');
+  const [orientationMessage, setOrientationMessage] = useState('');
+  const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const clockAnchor = useRef<ServerClockAnchor | null>(null);
+  const snapshotRef = useRef<TimeQueueDisplaySnapshot | null>(null);
+  const audioContext = useRef<AudioContext | null>(null);
+  const wakeLock = useRef<WakeLockSentinelLike | null>(null);
+  const wakeLockWanted = useRef(false);
+  const previousWarningCheck = useRef<PreviousWarningCheck | null>(null);
+  const warnedThresholds = useRef(new Set<string>());
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const loadSnapshot = useCallback(async () => {
+    if (!/^[0-9a-f]{64}$/.test(token)) {
+      snapshotRef.current = null;
+      setSnapshot(null);
+      setState('invalid');
+      setErrorMessage('Tautan display tidak valid.');
+      return;
+    }
+
+    const requestStart = performance.now();
+    const { data, error } = await supabase.rpc('time_queue_display_snapshot', { p_display_token: token });
+    const requestEnd = performance.now();
+    if (error) {
+      console.error('Gagal memuat snapshot layar Time Queue.', error);
+      setErrorMessage('Data display belum dapat dimuat. Periksa koneksi internet.');
+      setState(snapshotRef.current ? 'ready' : 'error');
+      return;
+    }
+    if (!data || typeof data !== 'object') {
+      snapshotRef.current = null;
+      setSnapshot(null);
+      setState('invalid');
+      setErrorMessage('Sesi tidak ditemukan, telah diarsipkan, atau tautannya sudah dicabut.');
+      return;
+    }
+
+    const nextSnapshot = data as TimeQueueDisplaySnapshot;
+    if (!nextSnapshot.session || !Array.isArray(nextSnapshot.performers) || !nextSnapshot.server_now) {
+      setErrorMessage('Data display yang diterima tidak valid.');
+      setState('error');
+      return;
+    }
+    clockAnchor.current = createServerClockAnchor(nextSnapshot.server_now, requestStart, requestEnd);
+    snapshotRef.current = nextSnapshot;
+    setSnapshot(nextSnapshot);
+    setErrorMessage('');
+    setState('ready');
+  }, [token]);
+
+  useEffect(() => {
+    void loadSnapshot();
+    const online = () => void loadSnapshot();
+    window.addEventListener('online', online);
+    return () => window.removeEventListener('online', online);
+  }, [loadSnapshot]);
+
+  useEffect(() => {
+    if (!snapshot?.session.id) return undefined;
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    void hashToken(token).then((tokenHash) => {
+      if (!active || !snapshotRef.current) return;
+      const topic = `time-queue-display:${snapshot.session.id}:${tokenHash}`;
+      channel = supabase.channel(topic, { config: { private: true } })
+        .on('broadcast', { event: 'state_changed' }, () => void loadSnapshot())
+        .on('broadcast', { event: 'display_revoked' }, () => {
+          snapshotRef.current = null;
+          setSnapshot(null);
+          setConnected(false);
+          setState('invalid');
+          setErrorMessage('Tautan display telah dicabut oleh operator.');
+        })
+        .subscribe((status) => {
+          if (!active) return;
+          setConnected(status === 'SUBSCRIBED');
+          if (status === 'SUBSCRIBED') void loadSnapshot();
+        });
+    }).catch((error: unknown) => {
+      console.error('Gagal menyiapkan kanal real-time Time Queue.', error);
+      setConnected(false);
+    });
+
+    return () => {
+      active = false;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [loadSnapshot, snapshot?.session.id, token]);
+
+  useEffect(() => {
+    const tick = window.setInterval(() => setNowTick((value) => value + 1), 200);
+    const updateFullscreen = () => {
+      const fullscreen = Boolean(document.fullscreenElement) || fallbackFullscreen;
+      setIsFullscreen(fullscreen);
+      if (!fullscreen) {
+        screen.orientation?.unlock?.();
+        setOrientationMessage('');
+      }
+    };
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    updateFullscreen();
+    return () => {
+      window.clearInterval(tick);
+      document.removeEventListener('fullscreenchange', updateFullscreen);
+    };
+  }, [fallbackFullscreen]);
+
+  useEffect(() => {
+    if (!isFullscreen || !window.matchMedia('(pointer: coarse)').matches) {
+      setOrientationMessage('');
+      return;
+    }
+    const portraitQuery = window.matchMedia('(orientation: portrait)');
+    const updateOrientationMessage = () => {
+      setOrientationMessage(portraitQuery.matches ? 'Putar perangkat ke posisi landscape agar timer tampil lebih besar.' : '');
+    };
+    updateOrientationMessage();
+    portraitQuery.addEventListener('change', updateOrientationMessage);
+    return () => portraitQuery.removeEventListener('change', updateOrientationMessage);
+  }, [isFullscreen]);
+
+  const currentPerformer = useMemo(
+    () => snapshot?.performers.find((performer) => performer.id === snapshot.session.current_performer_id) ?? null,
+    [snapshot],
+  );
+  const orderedPerformers = useMemo(
+    () => [...(snapshot?.performers ?? [])].sort((first, second) => first.sort_order - second.sort_order),
+    [snapshot?.performers],
+  );
+  const currentIndex = orderedPerformers.findIndex((performer) => performer.id === snapshot?.session.current_performer_id);
+  const nextPerformer = currentIndex >= 0 ? orderedPerformers[currentIndex + 1] ?? null : orderedPerformers[0] ?? null;
+  const serverNow = estimateServerNow(clockAnchor.current);
+  const remainingMs = snapshot ? getTimeQueueRemainingMs(snapshot.session, serverNow) : null;
+  const timerMs = snapshot?.session.status === 'idle'
+    ? (currentPerformer?.duration_seconds ?? 0) * 1000
+    : snapshot?.session.status === 'completed' ? 0 : remainingMs ?? 0;
+  const isOvertime = Boolean(remainingMs !== null && remainingMs < 0 && snapshot?.session.status !== 'completed');
+  const isCritical = Boolean(timerMs >= 0 && timerMs <= (snapshot?.session.critical_threshold_seconds ?? 10) * 1000);
+  const isWarning = Boolean(!isCritical && timerMs >= 0 && timerMs <= Math.max(0, ...(snapshot?.session.warning_intervals_seconds ?? [])) * 1000);
+  void nowTick;
+
+  useEffect(() => {
+    const performerId = currentPerformer?.id ?? '';
+    const previous = previousWarningCheck.current;
+    if (previous && previous.performerId !== performerId) warnedThresholds.current.clear();
+    const currentRemaining = snapshot ? getTimeQueueRemainingMs(snapshot.session, estimateServerNow(clockAnchor.current)) : null;
+    if (!previous || previous.performerId !== performerId || previous.remainingMs === null || currentRemaining === null) {
+      previousWarningCheck.current = { performerId, remainingMs: currentRemaining };
+      return;
+    }
+
+    if (currentRemaining > previous.remainingMs) warnedThresholds.current.clear();
+    if (soundEnabled && audioContext.current) {
+      for (const threshold of snapshot?.session.warning_intervals_seconds ?? []) {
+        const key = `${performerId}:${threshold}`;
+        if (previous.remainingMs > threshold * 1000 && currentRemaining <= threshold * 1000 && !warnedThresholds.current.has(key)) {
+          warnedThresholds.current.add(key);
+          playTone(audioContext.current, threshold <= (snapshot?.session.critical_threshold_seconds ?? 10) ? 920 : 700);
+        }
+      }
+      if (previous.remainingMs >= 0 && currentRemaining < 0) playTone(audioContext.current, 480, 0.35);
+    }
+    previousWarningCheck.current = { performerId, remainingMs: currentRemaining };
+  }, [currentPerformer?.id, nowTick, snapshot, soundEnabled]);
+
+  const requestWakeLock = useCallback(async () => {
+    const supportedNavigator = navigator as NavigatorWithWakeLock;
+    if (!supportedNavigator.wakeLock) {
+      setWakeLockMessage('Perangkat/browser ini tidak mendukung Screen Wake Lock. Atur layar agar tidak tidur selama display digunakan.');
+      setWakeLockEnabled(false);
+      return;
+    }
+    try {
+      wakeLock.current = await supportedNavigator.wakeLock.request('screen');
+      wakeLockWanted.current = true;
+      setWakeLockEnabled(true);
+      setWakeLockMessage('');
+      wakeLock.current.addEventListener?.('release', () => {
+        if (wakeLockWanted.current) setWakeLockEnabled(false);
+      });
+    } catch (error) {
+      console.error('Gagal mengaktifkan Screen Wake Lock.', error);
+      wakeLockWanted.current = false;
+      setWakeLockEnabled(false);
+      setWakeLockMessage('Layar tidak dapat dikunci tetap aktif. Matikan penguncian otomatis perangkat selama pertunjukan.');
+    }
+  }, []);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && wakeLockWanted.current && !wakeLock.current) void requestWakeLock();
+      if (document.visibilityState === 'hidden' && wakeLock.current) {
+        void wakeLock.current.release();
+        wakeLock.current = null;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (wakeLock.current) void wakeLock.current.release();
+      wakeLock.current = null;
+      wakeLockWanted.current = false;
+      if (audioContext.current) void audioContext.current.close();
+    };
+  }, [requestWakeLock]);
+
+  async function toggleSound() {
+    if (soundEnabled) {
+      setSoundEnabled(false);
+      return;
+    }
+    if (!window.AudioContext) {
+      setAudioMessage('Audio tidak didukung browser ini. Indikator visual tetap aktif.');
+      return;
+    }
+    try {
+      const context = audioContext.current ?? new AudioContext();
+      audioContext.current = context;
+      await context.resume();
+      playTone(context, 760, 0.12);
+      setSoundEnabled(true);
+      setAudioMessage('');
+    } catch (error) {
+      console.error('Gagal mengaktifkan audio display Time Queue.', error);
+      setAudioMessage('Audio tidak dapat diaktifkan. Indikator visual tetap aktif.');
+    }
+  }
+
+  async function toggleFullscreen() {
+    if (document.fullscreenElement || fallbackFullscreen) {
+      if (document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch (error) {
+          console.error('Gagal keluar dari mode fullscreen.', error);
+          return;
+        }
+      }
+      screen.orientation?.unlock?.();
+      setOrientationMessage('');
+      setFallbackFullscreen(false);
+      setIsFullscreen(false);
+      return;
+    }
+
+    const requestLandscape = async () => {
+      const orientation = screen.orientation as ScreenOrientationWithLock;
+      if (!window.matchMedia('(pointer: coarse)').matches || typeof orientation.lock !== 'function') return;
+      try {
+        await orientation.lock('landscape');
+      } catch (error) {
+        console.error('Gagal mengunci orientasi layar ke landscape.', error);
+      }
+    };
+
+    if (rootRef.current?.requestFullscreen) {
+      try {
+        await rootRef.current.requestFullscreen();
+        setFallbackFullscreen(false);
+        setIsFullscreen(true);
+        await requestLandscape();
+        return;
+      } catch (error) {
+        console.error('Fullscreen API gagal; menggunakan tampilan layar penuh alternatif.', error);
+      }
+    }
+    setFallbackFullscreen(true);
+    setIsFullscreen(true);
+    await requestLandscape();
+  }
+
+  async function toggleWakeLock() {
+    if (wakeLockEnabled) {
+      wakeLockWanted.current = false;
+      if (wakeLock.current) await wakeLock.current.release();
+      wakeLock.current = null;
+      setWakeLockEnabled(false);
+      setWakeLockMessage('');
+      return;
+    }
+    await requestWakeLock();
+  }
+
+  if (state !== 'ready' || !snapshot) {
+    return (
+      <main className="flex min-h-[100svh] items-center justify-center bg-slate-950 px-5 text-white">
+        <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-white/5 p-6 text-center shadow-2xl">
+          <Radio className="mx-auto h-10 w-10 text-blue-300" />
+          <h1 className="mt-4 text-xl font-black">{state === 'loading' ? 'Memuat layar panggung...' : state === 'invalid' ? 'Display tidak tersedia' : 'Koneksi bermasalah'}</h1>
+          <p role={state === 'error' ? 'alert' : 'status'} className="mt-2 text-sm leading-6 text-slate-300">{errorMessage || 'Menghubungkan ke sesi Time Queue.'}</p>
+          <button type="button" onClick={() => void loadSnapshot()} className="mt-5 min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white hover:bg-blue-500">Coba lagi</button>
+        </div>
+      </main>
+    );
+  }
+
+  const rootClass = `relative min-h-[100svh] overflow-x-hidden bg-[#080E1B] text-white ${fallbackFullscreen ? 'fixed inset-0 z-[9999] overflow-y-auto' : ''}`;
+  const timeColor = isOvertime ? 'text-rose-300' : isCritical ? 'text-red-300' : isWarning ? 'text-amber-200' : 'text-white';
+  const sessionStatus = snapshot.session.status === 'completed'
+    ? 'SELESAI'
+    : isOvertime ? 'OVERTIME'
+      : snapshot.session.status === 'running' ? 'SEDANG TAMPIL'
+        : snapshot.session.status === 'paused' ? 'DIJEDA'
+          : snapshot.session.pending_start_confirmation ? 'MENUNGGU KONFIRMASI'
+            : 'SIAP';
+
+  return (
+    <main ref={rootRef} className={rootClass}>
+      <div className="mx-auto flex min-h-[100svh] w-full max-w-[1800px] flex-col px-4 pb-5 pt-4 sm:px-7 sm:pt-6 landscape:justify-center">
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300 sm:text-xs">STANDUPINDO CILEGON · TIME QUEUE</p>
+            <h1 className="mt-1 truncate text-base font-extrabold text-white sm:text-xl">{snapshot.session.name}</h1>
+          </div>
+          <div className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-extrabold sm:text-xs ${connected ? 'bg-emerald-400/10 text-emerald-200' : 'bg-amber-300/10 text-amber-100'}`}>
+            {connected ? <Radio className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+            {connected ? 'LIVE' : 'OFFLINE'}
+          </div>
+        </header>
+
+        <div className="my-4 flex flex-wrap gap-2 sm:my-5">
+          <button type="button" onClick={() => void toggleFullscreen()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-white hover:bg-white/10">
+            {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}{isFullscreen ? 'Keluar fullscreen' : 'Fullscreen'}
+          </button>
+          <button type="button" onClick={() => void toggleWakeLock()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-white hover:bg-white/10">
+            {wakeLockEnabled ? <Zap className="h-4 w-4 text-amber-300" /> : <ZapOff className="h-4 w-4" />}{wakeLockEnabled ? 'Layar aktif' : 'Jaga layar aktif'}
+          </button>
+          <button type="button" onClick={() => void toggleSound()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-white hover:bg-white/10">
+            {soundEnabled ? <Volume2 className="h-4 w-4 text-emerald-300" /> : <VolumeX className="h-4 w-4" />}{soundEnabled ? 'Suara aktif' : 'Aktifkan suara'}
+          </button>
+        </div>
+
+        {(wakeLockMessage || audioMessage || orientationMessage || !connected) && (
+          <div className="mb-3 space-y-1">
+            {wakeLockMessage && <p role="status" className="rounded-lg bg-amber-300/10 px-3 py-2 text-[11px] leading-5 text-amber-100">{wakeLockMessage}</p>}
+            {audioMessage && <p role="status" className="rounded-lg bg-amber-300/10 px-3 py-2 text-[11px] leading-5 text-amber-100">{audioMessage}</p>}
+            {orientationMessage && <p role="status" className="rounded-lg bg-blue-300/10 px-3 py-2 text-[11px] leading-5 text-blue-100">{orientationMessage}</p>}
+            {!connected && <p role="status" className="rounded-lg bg-amber-300/10 px-3 py-2 text-[11px] leading-5 text-amber-100">Koneksi terputus. Countdown tetap memakai waktu acuan terakhir dan akan disinkronkan lagi saat tersambung.</p>}
+          </div>
+        )}
+
+        <section className={`flex flex-1 items-center text-center ${isFullscreen ? 'flex-col justify-center gap-2 sm:gap-3' : 'flex-col justify-center landscape:grid landscape:grid-cols-[minmax(0,1.3fr)_minmax(16rem,0.7fr)] landscape:gap-8'}`}>
+          <div className="w-full min-w-0">
+            <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black tracking-[0.15em] sm:text-xs ${isOvertime ? 'border-rose-300/30 bg-rose-400/10 text-rose-200' : isCritical ? 'border-red-300/30 bg-red-400/10 text-red-200' : isWarning ? 'border-amber-200/30 bg-amber-300/10 text-amber-100' : 'border-blue-300/20 bg-blue-300/10 text-blue-100'}`}>
+              <span className={`h-2 w-2 rounded-full ${isOvertime ? 'bg-rose-300' : isCritical ? 'bg-red-300' : isWarning ? 'bg-amber-200' : 'bg-blue-300'}`} />
+              {sessionStatus}
+            </span>
+            <h2 className="mt-4 break-words text-2xl font-black leading-tight text-white sm:text-4xl landscape:mt-3">{currentPerformer?.display_name ?? 'Penampil belum dipilih'}</h2>
+            <p aria-live="polite" style={isFullscreen ? { fontSize: 'clamp(5rem, min(48vw, 48vh), 30rem)' } : undefined} className={`mt-2 font-mono ${isFullscreen ? '' : 'text-[clamp(5rem,23vw,15rem)]'} font-black leading-[0.95] tracking-[-0.06em] tabular-nums sm:mt-3 ${timeColor}`}>
+              {isOvertime ? '+' : ''}{formatTimeQueueDuration(timerMs)}
+            </p>
+            <p className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 sm:text-sm">{isOvertime ? 'Waktu lebih' : 'Sisa waktu tampil'}</p>
+          </div>
+
+          <aside className={`w-full rounded-2xl border border-white/10 bg-white/[0.04] text-left ${isFullscreen ? 'mt-2 max-w-4xl p-3 sm:p-4' : 'mt-6 max-w-xl p-4 sm:p-5 landscape:mt-0'}`}>
+            <div className={isFullscreen ? 'flex flex-wrap items-baseline gap-x-3 gap-y-1' : ''}>
+              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 sm:text-xs">Berikutnya</p>
+              <p className={`${isFullscreen ? 'mt-0' : 'mt-2'} break-words text-lg font-extrabold text-white sm:text-2xl`}>{nextPerformer?.display_name ?? (snapshot.session.status === 'completed' ? 'Semua penampil selesai' : 'Belum ada antrean berikutnya')}</p>
+              {nextPerformer && <p className="text-xs text-slate-400">{Math.floor(nextPerformer.duration_seconds / 60)}:{String(nextPerformer.duration_seconds % 60).padStart(2, '0')} menit</p>}
+            </div>
+            {snapshot.session.status === 'paused' && <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">Timer dijeda oleh operator.</p>}
+            {snapshot.session.pending_start_confirmation && <p className="mt-3 rounded-lg bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100">Menunggu konfirmasi operator untuk mulai.</p>}
+          </aside>
+        </section>
+
+        <footer className={`flex items-center justify-center gap-2 text-[10px] font-semibold text-slate-500 sm:text-xs ${isFullscreen ? 'mt-2' : 'mt-5'}`}>
+          <Radio className="h-3.5 w-3.5" />Sinkronisasi real-time · {orderedPerformers.length} penampil dalam antrean
+        </footer>
+      </div>
+    </main>
+  );
+}

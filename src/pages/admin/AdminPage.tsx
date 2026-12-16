@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, Link2, LogOut, MapPin, MessageCircle, Mic, Minus, MoreHorizontal, Pencil, Phone, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import type { ApplicationStatus, AttendanceStatus, CommunityApplication, EventItem, EventPartnership, EventParticipant, EventTicket, EvaluatorAssignment, Komika, MemberOpenMicHistoryStatus, MemberOpenMicHistorySubmission, OpenMic, OpenMicHost, OpenMicRegistration, Partner, SiteSettings, TicketOrder, TicketOrderStatus } from '@/lib/types';
@@ -50,11 +50,12 @@ import { HomeOpenMicRanking } from '@/components/HomeOpenMicRanking';
 
 import { MerchAdminPage } from '@/pages/admin/MerchAdminPage';
 import { EventProposalsAdminPage } from '@/pages/admin/EventProposalsAdminPage';
+const TimeQueueAdminPage = lazy(() => import('@/pages/admin/TimeQueueAdminPage').then(({ TimeQueueAdminPage }) => ({ default: TimeQueueAdminPage })));
 
 interface Props { router: Router; settings: SiteSettings; onSettingsUpdated: () => Promise<void>; }
 type AdminNoticeHandler = (message: string, variant: StatusBannerVariant) => void;
 
-type Section = 'dashboard' | 'account-management' | 'open-mic' | 'registrants' | 'open-mic-list' | 'open-mic-performers' | 'open-mic-history' | 'event-participants' | 'events' | 'applications' | 'komika' | 'partners' | 'member-accounts' | 'admin-accounts' | 'evaluator' | 'annual-recap' | 'home-ranking' | 'settings' | 'profile-settings' | 'ticket-orders' | 'tickets' | 'scan' | 'payment-info' | 'ticket-report' | 'ticket-gates' | 'ticket-fees' | 'ticket-vouchers' | 'check-in-report' | 'maintenance' | 'ccs-schedule' | 'merch' | 'proposals' | 'more';
+type Section = 'dashboard' | 'account-management' | 'open-mic' | 'registrants' | 'open-mic-list' | 'open-mic-performers' | 'open-mic-history' | 'event-participants' | 'events' | 'applications' | 'komika' | 'partners' | 'member-accounts' | 'admin-accounts' | 'evaluator' | 'annual-recap' | 'home-ranking' | 'settings' | 'profile-settings' | 'ticket-orders' | 'tickets' | 'scan' | 'payment-info' | 'ticket-report' | 'ticket-gates' | 'ticket-fees' | 'ticket-vouchers' | 'check-in-report' | 'maintenance' | 'ccs-schedule' | 'merch' | 'proposals' | 'time-queue' | 'more';
 type RecapOfficialLineupQuery = Omit<RecapOfficialLineup, 'event'> & { event: RecapOfficialLineup['event'] | NonNullable<RecapOfficialLineup['event']>[] };
 
 function getErrorMessage(error: unknown): string {
@@ -173,6 +174,7 @@ function getSection(path: string): Section {
   if (parts[1] === 'profile-settings') return 'profile-settings';
   if (parts[1] === 'applications') return 'applications';
   if (parts[1] === 'proposals') return 'proposals';
+  if (parts[1] === 'time-queue') return 'time-queue';
   if (parts[1] === 'account-management') return 'account-management';
   const part = parts[1] as Section | undefined;
   if (part === 'more') return 'more';
@@ -184,6 +186,7 @@ function getSection(path: string): Section {
 function canAccessSection(section: Section, isAdmin: boolean, isOpenMicAdmin: boolean, isEventAdmin: boolean, isTicketAdmin: boolean, isQrScanner: boolean): boolean {
   if (section === 'ticket-fees' || section === 'ticket-vouchers') return isTicketAdmin;
   if (isAdmin) return true;
+  if (section === 'time-queue') return true;
   if (section === 'proposals') return isEventAdmin;
   if (section === 'ccs-schedule') return isOpenMicAdmin;
   if (section === 'annual-recap') return isAdmin;
@@ -293,7 +296,7 @@ function getWorkspaceBottomNav(isAdmin: boolean, isOpenMicAdmin: boolean, isEven
 
 function isMoreNavigationActive(section: Section, isAdmin: boolean, isOpenMicAdmin: boolean, isEventAdmin: boolean, isTicketAdmin: boolean, isQrScanner: boolean) {
   return section === 'more'
-    || (isAdmin && ['settings', 'annual-recap', 'applications', 'profile-settings', 'ccs-schedule', 'merch', 'proposals'].includes(section))
+    || (isAdmin && ['settings', 'annual-recap', 'applications', 'profile-settings', 'ccs-schedule', 'merch', 'proposals', 'time-queue'].includes(section))
     || (isOpenMicAdmin && ['ccs-schedule', 'member-accounts', 'evaluator'].includes(section))
     || (isEventAdmin && ['admin-accounts', 'proposals'].includes(section))
     || section === 'profile-settings'
@@ -1360,6 +1363,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
           )}
           {section === 'merch' && isAdmin && <MerchAdminPage settings={settings} onSaved={onSettingsUpdated} />}
           {section === 'proposals' && (isAdmin || isEventAdmin) && <EventProposalsAdminPage events={events} onNotice={notify} />}
+          {section === 'time-queue' && <Suspense fallback={<div className="flex min-h-48 items-center justify-center text-sm text-slate-500">Memuat Time Queue...</div>}><TimeQueueAdminPage router={router} sessionId={router.path.split('/').filter(Boolean)[2] ?? null} /></Suspense>}
           {section === 'settings' && <SettingsPanel settings={settings} onSaved={load} onNotice={notify} />}
           {section === 'more' && <MorePage onNavigate={navigateSection} onSignOut={async () => { await signOut(); router.navigate('/admin/login'); }} ticketOrderUnreadCount={notificationCounts['ticket-orders']} applicationUnreadCount={notificationCounts.applications} isAdmin={isAdmin} isOpenMicAdmin={isOpenMicAdmin} isEventAdmin={isEventAdmin} isTicketAdmin={isTicketAdmin} isQrScanner={isQrScanner} />}
         </main>
@@ -5342,6 +5346,12 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
     { label: 'Settings', icon: Settings, onClick: () => onNavigate('settings'), section: 'settings' },
   ];
   const superadminGroups: { label: string; items: { label: string; icon: typeof BarChart3; section: Section; badge?: number }[] }[] = [
+    {
+      label: 'Operasional Panggung',
+      items: [
+        { label: 'Time Queue', icon: Clock3, section: 'time-queue' },
+      ],
+    },
     {
       label: 'Komunitas',
       items: [

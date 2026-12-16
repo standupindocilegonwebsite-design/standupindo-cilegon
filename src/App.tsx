@@ -30,6 +30,7 @@ const EventRegisterPage = lazy(() => import('@/pages/public/EventRegisterPage').
 const AnnualRecapPage = lazy(() => import('@/pages/public/AnnualRecapPage').then(({ AnnualRecapPage }) => ({ default: AnnualRecapPage })));
 const AdminLoginPage = lazy(() => import('@/pages/admin/AdminLoginPage').then(({ AdminLoginPage }) => ({ default: AdminLoginPage })));
 const AdminPage = lazy(() => import('@/pages/admin/AdminPage').then(({ AdminPage }) => ({ default: AdminPage })));
+const TimeQueueDisplayPage = lazy(() => import('@/pages/public/TimeQueueDisplayPage').then(({ TimeQueueDisplayPage }) => ({ default: TimeQueueDisplayPage })));
 const MemberLoginPage = lazy(() => import('@/pages/member/MemberLoginPage').then(({ MemberLoginPage }) => ({ default: MemberLoginPage })));
 const MemberDashboardPage = lazy(() => import('@/pages/member/MemberDashboardPage').then(({ MemberDashboardPage }) => ({ default: MemberDashboardPage })));
 const MemberKomikaRecapPage = lazy(() => import('@/pages/member/MemberKomikaRecapPage').then(({ MemberKomikaRecapPage }) => ({ default: MemberKomikaRecapPage })));
@@ -53,6 +54,10 @@ import { AppCredit } from '@/components/AppCredit';
 import { setNoIndexMetadata, setPageMetadata } from '@/lib/seo';
 
 function updateSeo(path: string, siteName: string) {
+  if (path.startsWith('/stage/')) {
+    setNoIndexMetadata(`Time Queue Display | ${siteName}`, `Layar panggung Time Queue ${siteName}.`);
+    return;
+  }
   if (path === '/admin/login') {
     setNoIndexMetadata(`Admin Panel | ${siteName}`, `Masuk ke panel administrasi ${siteName}.`);
     return;
@@ -244,6 +249,10 @@ function RoutedApp() {
   }, [router.path, settings.site_name]);
 
   if (router.path.startsWith('/admin')) return <ProtectedAdmin router={router} settings={settings} onSettingsUpdated={refreshSettings} />;
+  const stageDisplay = matchRoute(router.path, '/stage/[token]');
+  if (stageDisplay) {
+    return <Suspense fallback={<RouteLoading />}><TimeQueueDisplayPage token={stageDisplay.token} /></Suspense>;
+  }
   if (router.path === '/member/login' || router.path.startsWith('/member')) {
     const memberContent = router.path === '/member/login'
       ? (loading
