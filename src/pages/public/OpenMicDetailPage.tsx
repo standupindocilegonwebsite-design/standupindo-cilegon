@@ -47,7 +47,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
   const [hosts, setHosts] = useState<OpenMicHostRecord[]>([]);
   const [numberedMics, setNumberedMics] = useState<OpenMic[]>([]);
   const [lightbox, setLightbox] = useState(false);
-  const [completedPosterColored, setCompletedPosterColored] = useState(false);
+  const [completedPosterTouchActive, setCompletedPosterTouchActive] = useState(false);
   const completedPosterTouchRef = useRef(false);
   const [copied, setCopied] = useState(false);
   const [posterShareFile, setPosterShareFile] = useState<{ posterUrl: string; slug: string; file: File } | null>(null);
@@ -397,25 +397,32 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
               <div>
                 {mic.poster ? (
                   <button
-                    onPointerDown={(event) => { completedPosterTouchRef.current = event.pointerType !== 'mouse'; }}
-                    onPointerCancel={() => { completedPosterTouchRef.current = false; }}
+                    onPointerDown={(event) => {
+                      const isTouch = event.pointerType !== 'mouse';
+                      completedPosterTouchRef.current = isTouch;
+                      if (currentStatus === 'completed' && isTouch) setCompletedPosterTouchActive(true);
+                    }}
+                    onPointerUp={() => {
+                      if (completedPosterTouchRef.current) setCompletedPosterTouchActive(false);
+                    }}
+                    onPointerCancel={() => {
+                      completedPosterTouchRef.current = false;
+                      setCompletedPosterTouchActive(false);
+                    }}
                     onClick={() => {
                       const wasTouch = completedPosterTouchRef.current;
                       completedPosterTouchRef.current = false;
-                      if (currentStatus === 'completed' && wasTouch) {
-                        setCompletedPosterColored((colored) => !colored);
-                      } else {
-                        setLightbox(true);
-                      }
+                      setCompletedPosterTouchActive(false);
+                      if (currentStatus === 'completed' && wasTouch) return;
+                      setLightbox(true);
                     }}
-                    aria-label={currentStatus === 'completed' ? `Tampilkan poster ${completedPosterColored ? 'hitam putih' : 'berwarna'} ${mic.title}` : `Lihat poster ${mic.title}`}
-                    aria-pressed={currentStatus === 'completed' ? completedPosterColored : undefined}
-                    className="block w-full"
+                    aria-label={`Lihat poster ${mic.title}`}
+                    className={`block w-full ${currentStatus === 'completed' ? 'open-mic-completed-poster-button' : ''}`}
                   >
                     <img
                       src={mic.poster}
                       alt={`${mic.title} poster`}
-                      data-color-toggled={currentStatus === 'completed' && completedPosterColored ? 'true' : undefined}
+                      data-color-active={currentStatus === 'completed' && completedPosterTouchActive ? 'true' : undefined}
                       className={`block h-auto w-full ${currentStatus === 'completed' ? 'open-mic-completed-poster grayscale' : ''}`}
                     />
                   </button>

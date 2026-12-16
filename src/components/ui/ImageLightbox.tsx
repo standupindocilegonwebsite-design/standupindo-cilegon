@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { acquireBodyScrollLock } from '@/lib/body-scroll-lock';
 
 interface ImageLightboxProps {
   src: string;
@@ -21,6 +22,9 @@ interface ImageLightboxProps {
 export function ImageLightbox({ src, alt, open, onClose, closeAriaLabel = 'Tutup', onPrevious, onNext, positionLabel, hideNavigationControls = false, edgeToEdge = false, pagination, peekPreviousSrc, peekNextSrc }: ImageLightboxProps) {
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const onCloseRef = useRef(onClose);
+  const onPreviousRef = useRef(onPrevious);
+  const onNextRef = useRef(onNext);
   const slidingRef = useRef(false);
   const transitionTimeoutRef = useRef<number | null>(null);
   const [slideOffset, setSlideOffset] = useState(0);
@@ -30,6 +34,12 @@ export function ImageLightbox({ src, alt, open, onClose, closeAriaLabel = 'Tutup
   const imageHeightClass = showPagination
     ? 'max-h-[calc(100dvh-8rem)] sm:max-h-[calc(100dvh-9rem)]'
     : 'max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)]';
+
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+    onPreviousRef.current = onPrevious;
+    onNextRef.current = onNext;
+  }, [onClose, onNext, onPrevious]);
 
   useLayoutEffect(() => {
     slidingRef.current = false;
@@ -46,18 +56,17 @@ export function ImageLightbox({ src, alt, open, onClose, closeAriaLabel = 'Tutup
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowLeft') onPrevious?.();
-      if (e.key === 'ArrowRight') onNext?.();
+      if (e.key === 'Escape') onCloseRef.current();
+      if (e.key === 'ArrowLeft') onPreviousRef.current?.();
+      if (e.key === 'ArrowRight') onNextRef.current?.();
     };
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseBodyScrollLock = acquireBodyScrollLock();
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      releaseBodyScrollLock();
     };
-  }, [open, onClose, onNext, onPrevious]);
+  }, [open]);
 
   if (!open) return null;
 

@@ -24,7 +24,8 @@
     linear-gradient(180deg, #0A1F43 0%, #071A38 48%, #091D40 100%);
 }
 
-.open-mic-completed-poster[data-color-toggled="true"] {
+.open-mic-completed-poster[data-color-toggled="true"],
+.open-mic-completed-poster[data-color-active="true"] {
   filter: grayscale(0);
 }
 
@@ -896,44 +897,6 @@
     background: radial-gradient(ellipse at 100% 100%, rgba(59, 130, 246, 0.16), transparent 68%);
   }
 
-  .member-login-page.is-lit {
-    background:
-      radial-gradient(ellipse at 24% 48%, rgba(245, 158, 11, 0.16), transparent 34%),
-      radial-gradient(circle at 22% 12%, rgba(96, 165, 250, 0.14) 0%, transparent 22%),
-      radial-gradient(circle at 78% 18%, rgba(255, 255, 255, 0.05) 0%, transparent 24%),
-      linear-gradient(112deg, #07101f 0%, #0b1f44 28%, #123268 54%, #1d4ed8 82%, #0b1f44 100%);
-  }
-
-  .member-login-page.is-lit::before {
-    top: 4%;
-    left: 0;
-    width: 58%;
-    height: 92%;
-    background: radial-gradient(ellipse at 52% 46%, rgba(251, 191, 36, 0.2), rgba(245, 158, 11, 0.08) 36%, transparent 72%);
-  }
-
-  .member-login-page.is-lit::after {
-    top: 0;
-    right: auto;
-    bottom: auto;
-    left: 0;
-    width: 60%;
-    height: 100%;
-    background: radial-gradient(ellipse at 52% 48%, rgba(251, 191, 36, 0.11), transparent 70%);
-  }
-
-  .member-login-page.is-revealing::before {
-    position: fixed;
-    z-index: 0;
-    top: 50%;
-    left: 50%;
-    width: 200vmax;
-    height: 200vmax;
-    background: radial-gradient(circle, rgba(255, 237, 153, 0.94) 0%, rgba(251, 191, 36, 0.8) 20%, rgba(217, 119, 6, 0.42) 48%, transparent 72%);
-    transform: translate(-50%, -50%) scale(0.02);
-    animation: memberLoginLightWash 0.82s cubic-bezier(0.2, 0.75, 0.2, 1) both;
-  }
-
   .member-login-intro {
     position: relative;
     z-index: 1;
@@ -963,10 +926,6 @@
 
   .member-login-intro.is-transitioning .member-login-microphone {
     animation: memberLoginMicLift 0.64s cubic-bezier(0.2, 0.75, 0.2, 1) both;
-  }
-
-  .member-login-intro.is-transitioning .member-login-pull-cord {
-    transform: translateY(1.4rem);
   }
 
   .member-login-page.is-lit .member-login-login-stage .member-login-stage-beam {
@@ -1062,6 +1021,8 @@
 
   .member-login-stage-art {
     position: relative;
+    --member-login-lamp-height: 3rem;
+    --member-login-beam-half-width: 17%;
     width: min(100%, 22rem);
     height: clamp(13rem, 36vh, 16rem);
     margin: 0.5rem auto 0;
@@ -1069,15 +1030,18 @@
 
   .member-login-stage-beam {
     position: absolute;
-    top: 0.8rem;
+    z-index: 0;
+    top: calc(var(--member-login-lamp-height) - 0.25rem);
     left: 50%;
-    width: 85%;
-    height: 95%;
-    background: linear-gradient(180deg, rgba(251, 191, 36, 0.7), rgba(245, 158, 11, 0.32) 56%, transparent);
-    clip-path: polygon(39% 0, 61% 0, 94% 100%, 6% 100%);
+    width: 100%;
+    height: calc(100% - var(--member-login-lamp-height) + 0.25rem);
+    background: linear-gradient(180deg, rgba(255, 215, 100, 0.82), rgba(251, 191, 36, 0.48) 44%, rgba(217, 119, 6, 0.14) 82%, transparent);
+    clip-path: polygon(calc(50% - var(--member-login-beam-half-width)) 0, calc(50% + var(--member-login-beam-half-width)) 0, 100% 100%, 0 100%);
     filter: drop-shadow(0 0 1.5rem rgba(245, 158, 11, 0.42));
     opacity: 0;
     transform: translateX(-50%);
+    transform-origin: top center;
+    pointer-events: none;
   }
 
   .member-login-stage-floor {
@@ -1100,7 +1064,7 @@
     top: 0.15rem;
     left: 50%;
     width: 7.5rem;
-    height: 3rem;
+    height: var(--member-login-lamp-height);
     border: 2px solid rgba(148, 163, 184, 0.78);
     border-radius: 65% 65% 35% 35% / 85% 85% 30% 30%;
     background: linear-gradient(145deg, #475569 12%, #1e293b 75%);
@@ -1134,17 +1098,17 @@
   .member-login-pull-cord {
     position: absolute;
     z-index: 3;
-    top: 0.1rem;
-    left: calc(50% + 3.1rem);
+    top: calc(var(--member-login-lamp-height) - 0.35rem);
+    left: calc(50% + 1rem);
     display: block;
     width: 3.5rem;
-    height: 7.65rem;
+    height: 10rem;
     border-radius: 9999px;
     background: transparent;
     padding: 0;
     cursor: grab;
     touch-action: none;
-    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    user-select: none;
   }
 
   .member-login-pull-cord svg {
@@ -1167,28 +1131,12 @@
   .member-login-pull-cord:active,
   .member-login-pull-cord.is-pulling {
     cursor: grabbing;
-    transform: translateY(1.4rem);
   }
 
   .member-login-intro-actions {
     position: relative;
     z-index: 2;
     margin-top: 0.3rem;
-  }
-
-  @media (max-width: 1023px) {
-    .member-login-page.is-lit {
-      background:
-        radial-gradient(ellipse at 24% 48%, rgba(245, 158, 11, 0.14), transparent 34%),
-        radial-gradient(circle at 22% 12%, rgba(96, 165, 250, 0.18) 0%, transparent 22%),
-        radial-gradient(circle at 78% 18%, rgba(255, 255, 255, 0.06) 0%, transparent 24%),
-        linear-gradient(135deg, #07101f 0%, #0b1f44 26%, #123268 52%, #1d4ed8 78%, #0b1f44 100%);
-    }
-
-    .member-login-page.is-lit::before,
-    .member-login-page.is-lit::after {
-      display: none;
-    }
   }
 
   @media (max-width: 1023px) and (max-height: 700px) {
@@ -1240,8 +1188,10 @@
       animation: memberLoginDesktopStageEnter 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
-    .member-login-intro .member-login-stage-beam {
-      width: 94%;
+    .member-login-intro > .member-login-stage-art,
+    .member-login-login-stage .member-login-stage-art {
+      --member-login-lamp-height: 3.6rem;
+      --member-login-beam-half-width: 15%;
     }
 
     .member-login-intro .member-login-stage-floor {
@@ -1251,7 +1201,6 @@
 
     .member-login-intro .member-login-lamp {
       width: 9.5rem;
-      height: 3.6rem;
     }
 
     .member-login-intro .member-login-microphone {
@@ -1260,9 +1209,8 @@
     }
 
     .member-login-intro .member-login-pull-cord {
-      left: calc(50% + 4rem);
+      left: calc(50% + 1.75rem);
       width: 4rem;
-      height: 9rem;
     }
 
     .member-login-intro-actions {
@@ -1293,10 +1241,6 @@
       width: min(100%, 34rem);
       height: clamp(26rem, 62vh, 40rem);
       margin: 0;
-    }
-
-    .member-login-login-stage .member-login-stage-beam {
-      width: 94%;
     }
 
     .member-login-login-stage .member-login-stage-floor {
@@ -2702,19 +2646,14 @@
   0%, 100% { opacity: 0.72; }
   50% { opacity: 1; }
 }
-@keyframes memberLoginLightWash {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.02); }
-  34% { opacity: 0.92; transform: translate(-50%, -50%) scale(0.52); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
-}
 @keyframes memberLoginIntroExit {
   0%, 28% { opacity: 1; transform: scale(1); filter: blur(0); }
   100% { opacity: 0; transform: scale(1.035); filter: blur(5px); }
 }
 @keyframes memberLoginBeamBurst {
   0% { opacity: 0.8; transform: translateX(-50%) scale(1); }
-  38% { opacity: 1; transform: translateX(-50%) scale(1.18, 1.25); }
-  100% { opacity: 0; transform: translateX(-50%) scale(3.2, 3.4); }
+  38% { opacity: 1; transform: translateX(-50%) scale(1.08, 1.05); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.24, 1.12); }
 }
 @keyframes memberLoginFloorFlash {
   0%, 24% { opacity: 0.72; transform: translateX(-50%) scale(1); }
@@ -2770,7 +2709,6 @@
   .member-login-intro,
   .member-login-stage-beam,
   .member-login-intro.is-transitioning,
-  .member-login-page.is-revealing::before,
   .member-login-login-panel,
   .member-login-intro > .member-login-stage-art,
   .member-login-login-stage {
@@ -2784,13 +2722,6 @@
     animation: none;
   }
 
-  .member-login-pull-cord {
-    transition: none;
-  }
-
-  .member-login-page.is-revealing::before {
-    opacity: 0;
-  }
 }
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(100%); }

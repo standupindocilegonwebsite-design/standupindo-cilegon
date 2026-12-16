@@ -211,7 +211,7 @@ export function KomikaDetailPage({ router, slug }: Props) {
   const specialties = normalizeSpecialties(komika.specialties);
   const stageName = formatStageName(komika.stage_name);
   const partnershipWhatsapp = settings.whatsapp_partnership || settings.whatsapp_admin;
-  const partnershipMessage = `Halo, saya ingin menanyakan informasi mengenai kerja sama dan penawaran penampilan untuk komika *${stageName}* dari *Standupindo Cilegon*.\n\nMohon informasi lebih lanjut mengenai prosedur booking, ketersediaan jadwal, serta ketentuan atau penawaran untuk kebutuhan acara.\n\nTerima kasih atas waktu dan informasinya. Saya menantikan kabar selanjutnya.`;
+  const partnershipMessage = `Halo, saya ingin menanyakan informasi mengenai kerja sama dan penawaran penampilan untuk komika *${stageName}* dari *Standupindo Cilegon*.\n\nProfil website: ${pageUrl}\n\nMohon informasi lebih lanjut mengenai prosedur booking, ketersediaan jadwal, serta ketentuan atau penawaran untuk kebutuhan acara.\n\nTerima kasih atas waktu dan informasinya. Saya menantikan kabar selanjutnya.`;
   const partnershipUrl = waLink(partnershipWhatsapp, partnershipMessage);
 
   function handlePartnershipClick() {

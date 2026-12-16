@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { acquireBodyScrollLock } from '@/lib/body-scroll-lock';
 
 interface ModalProps {
   open: boolean;
@@ -22,13 +23,17 @@ interface ModalProps {
 
 export function Modal({ open, onClose, title, titleEyebrow, titleLayout = 'inline', headerClassName = '', titleClassName = '', titleEyebrowClassName = '', closeButtonClassName = '', ariaLabel, headerContent, panelClassName = '', bodyClassName = '', children, size = 'md' }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
 
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current();
+    const releaseBodyScrollLock = acquireBodyScrollLock();
     const visualViewport = window.visualViewport;
     let animationFrame = 0;
     const updateViewport = () => {
@@ -53,9 +58,9 @@ export function Modal({ open, onClose, title, titleEyebrow, titleLayout = 'inlin
       window.removeEventListener('resize', updateViewport);
       visualViewport?.removeEventListener('resize', updateViewport);
       visualViewport?.removeEventListener('scroll', updateViewport);
-      document.body.style.overflow = previousOverflow;
+      releaseBodyScrollLock();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   const maxW = size === 'sm' ? 'sm:max-w-sm' : size === 'lg' ? 'sm:max-w-2xl' : size === 'xl' ? 'sm:max-w-5xl' : 'sm:max-w-md';

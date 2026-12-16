@@ -11,6 +11,7 @@ import { MemberModal } from '@/components/member/MemberModal';
 import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 import { MaterialDurationInput } from '@/components/MaterialDurationInput';
 import { formatEstimatedDuration, isEstimatedDurationInputValid, parseEstimatedDuration } from '@/lib/material-duration';
+import { acquireBodyScrollLock } from '@/lib/body-scroll-lock';
 import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 type DetailTab = 'current' | 'previous';
@@ -95,9 +96,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
 
   useEffect(() => {
     if (!mappingFullscreen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previousOverflow; };
+    return acquireBodyScrollLock();
   }, [mappingFullscreen]);
 
   useEffect(() => {

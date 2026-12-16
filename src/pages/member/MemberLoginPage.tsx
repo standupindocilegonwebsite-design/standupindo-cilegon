@@ -4,6 +4,15 @@ import type { Router } from '@/lib/router';
 import { useAuth } from '@/lib/auth-context';
 import { useSiteSettings } from '@/lib/useSiteSettings';
 
+const CORD_VIEWBOX_WIDTH = 56;
+const CORD_VIEWBOX_HEIGHT = 160;
+const PULL_TRIGGER_DISTANCE = 42;
+const MAX_PULL_DISTANCE = 48;
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
 export function MemberLoginPage({ router }: { router: Router }) {
   const { signIn, deviceSwitchPending, sessionNotice, clearSessionNotice, confirmDeviceSwitch, cancelDeviceSwitch } = useAuth();
   const { settings } = useSiteSettings();
@@ -156,26 +165,128 @@ export function MemberLoginPage({ router }: { router: Router }) {
 }
 
 function MemberLoginIntro({ logoUrl, siteName, transitioning, onStart, onSkip }: { logoUrl: string; siteName: string; transitioning: boolean; onStart: () => void; onSkip: () => void }) {
-  const pullStartY = useRef<number | null>(null);
+  const pullStart = useRef<{ pointerId: number; x: number; y: number; scaleX: number; scaleY: number } | null>(null);
+  const pointerDragged = useRef(false);
+  const suppressClick = useRef(false);
+  const returnFrame = useRef<number | null>(null);
   const [pulling, setPulling] = useState(false);
+  const [pullOffset, setPullOffset] = useState({ x: 0, y: 0 });
+  const pullOffsetRef = useRef(pullOffset);
+  const pullProgress = clamp(Math.max(0, pullOffset.y) / PULL_TRIGGER_DISTANCE, 0, 1);
+
+  function updatePullOffset(offset: { x: number; y: number }) {
+    pullOffsetRef.current = offset;
+    setPullOffset(offset);
+  }
+
+  function cancelReturnAnimation() {
+    if (returnFrame.current === null) return;
+    window.cancelAnimationFrame(returnFrame.current);
+    returnFrame.current = null;
+  }
+
+  function returnCordToRest() {
+    cancelReturnAnimation();
+    const startOffset = pullOffsetRef.current;
+    if (Math.abs(startOffset.x) < 0.1 && Math.abs(startOffset.y) < 0.1) {
+      updatePullOffset({ x: 0, y: 0 });
+      setPulling(false);
+      return;
+    }
+
+    const startTime = performance.now();
+    const duration = 240;
+    const animateReturn = (time: number) => {
+      const progress = clamp((time - startTime) / duration, 0, 1);
+      const eased = 1 - (1 - progress) ** 3;
+      updatePullOffset({
+        x: startOffset.x * (1 - eased),
+        y: startOffset.y * (1 - eased),
+      });
+      if (progress < 1) {
+        returnFrame.current = window.requestAnimationFrame(animateReturn);
+      } else {
+        returnFrame.current = null;
+        updatePullOffset({ x: 0, y: 0 });
+      }
+    };
+
+    setPulling(false);
+    returnFrame.current = window.requestAnimationFrame(animateReturn);
+  }
+
+  useEffect(() => () => {
+    if (returnFrame.current !== null) window.cancelAnimationFrame(returnFrame.current);
+  }, []);
 
   function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    pullStartY.current = event.clientY;
+    cancelReturnAnimation();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    pullStart.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      scaleX: CORD_VIEWBOX_WIDTH / bounds.width,
+      scaleY: CORD_VIEWBOX_HEIGHT / bounds.height,
+    };
+    pointerDragged.current = false;
+    suppressClick.current = false;
+    updatePullOffset({ x: 0, y: 0 });
     setPulling(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  function handlePointerUp(event: React.PointerEvent<HTMLButtonElement>) {
-    const pullDistance = pullStartY.current === null ? 0 : event.clientY - pullStartY.current;
-    pullStartY.current = null;
-    setPulling(false);
-    if (pullDistance > 18) onStart();
+  function handlePointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+    const start = pullStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+
+    const deltaX = (event.clientX - start.x) * start.scaleX;
+    const deltaY = (event.clientY - start.y) * start.scaleY;
+    if (Math.abs(deltaX) > 6 || Math.abs(deltaY) > 6) pointerDragged.current = true;
+    updatePullOffset({
+      x: clamp(deltaX, -7, 7),
+      y: clamp(deltaY, -24, MAX_PULL_DISTANCE),
+    });
   }
 
-  function cancelPull() {
-    pullStartY.current = null;
+  function handlePointerUp(event: React.PointerEvent<HTMLButtonElement>) {
+    const start = pullStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    pullStart.current = null;
+
+    const deltaX = (event.clientX - start.x) * start.scaleX;
+    const deltaY = (event.clientY - start.y) * start.scaleY;
+    const dragged = pointerDragged.current || Math.abs(deltaX) > 6 || Math.abs(deltaY) > 6;
+    pointerDragged.current = false;
+    updatePullOffset({
+      x: clamp(deltaX, -7, 7),
+      y: clamp(deltaY, -24, MAX_PULL_DISTANCE),
+    });
     setPulling(false);
+    if (dragged) {
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 0);
+    }
+
+    if (deltaY >= PULL_TRIGGER_DISTANCE) onStart();
+    else returnCordToRest();
+  }
+
+  function cancelPull(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!pullStart.current || pullStart.current.pointerId !== event.pointerId) return;
+    pullStart.current = null;
+    pointerDragged.current = false;
+    suppressClick.current = false;
+    returnCordToRest();
+  }
+
+  function handleCordClick() {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    onStart();
   }
 
   return (
@@ -199,10 +310,14 @@ function MemberLoginIntro({ logoUrl, siteName, transitioning, onStart, onSkip }:
         interactive
         pulling={pulling}
         transitioning={transitioning}
+        pullOffsetX={pullOffset.x}
+        pullOffsetY={pullOffset.y}
+        pullProgress={pullProgress}
         onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={cancelPull}
-        onStart={onStart}
+        onStart={handleCordClick}
       />
 
       <div className="member-login-intro-actions">
@@ -219,7 +334,11 @@ function MemberLoginStageArt({
   interactive = false,
   pulling = false,
   transitioning = false,
+  pullOffsetX = 0,
+  pullOffsetY = 0,
+  pullProgress = 0,
   onPointerDown,
+  onPointerMove,
   onPointerUp,
   onPointerCancel,
   onStart,
@@ -227,20 +346,51 @@ function MemberLoginStageArt({
   interactive?: boolean;
   pulling?: boolean;
   transitioning?: boolean;
+  pullOffsetX?: number;
+  pullOffsetY?: number;
+  pullProgress?: number;
   onPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
+  onPointerMove?: React.PointerEventHandler<HTMLButtonElement>;
   onPointerUp?: React.PointerEventHandler<HTMLButtonElement>;
   onPointerCancel?: React.PointerEventHandler<HTMLButtonElement>;
   onStart?: () => void;
 }) {
+  const handleX = 28 + pullOffsetX;
+  const handleY = 101 + pullOffsetY;
+  const cordEndY = handleY - 10;
+  const curve = 4 + Math.sin(pullProgress * Math.PI) * 10;
+  const cordPath = `M16 0 C${16 + curve} ${cordEndY * 0.32}, ${handleX + curve} ${cordEndY * 0.72}, ${handleX} ${cordEndY}`;
+
   return (
     <div className="member-login-stage-art">
       <div aria-hidden="true">
-        <div className="member-login-stage-beam" />
-        <div className="member-login-stage-floor" />
-        <div className="member-login-lamp">
-          <span />
+        <div className="member-login-stage-beam" style={interactive ? { opacity: pullProgress * 0.86 } : undefined} />
+        <div
+          className="member-login-stage-floor"
+          style={interactive ? {
+            opacity: 0.2 + pullProgress * 0.72,
+            boxShadow: `0 0 ${0.4 + pullProgress * 1.8}rem rgba(245, 158, 11, ${0.12 + pullProgress * 0.5})`,
+          } : undefined}
+        />
+        <div
+          className="member-login-lamp"
+          style={interactive ? {
+            filter: `brightness(${1 + pullProgress * 0.7})`,
+            boxShadow: `0 0.4rem 1rem rgba(0, 0, 0, 0.5), 0 0 ${0.8 + pullProgress * 2.4}rem rgba(251, 191, 36, ${pullProgress * 0.8})`,
+          } : undefined}
+        >
+          <span style={interactive ? {
+            boxShadow: `0 0 ${0.6 + pullProgress * 1.8}rem rgba(255, 237, 153, ${0.3 + pullProgress * 0.65})`,
+          } : undefined} />
         </div>
-        <svg className="member-login-microphone" viewBox="0 0 180 230" fill="none">
+        <svg
+          className="member-login-microphone"
+          viewBox="0 0 180 230"
+          fill="none"
+          style={interactive ? {
+            filter: `brightness(${0.42 + pullProgress * 0.58}) saturate(${0.45 + pullProgress * 0.45}) drop-shadow(0 0.6rem 1.2rem rgba(0, 0, 0, 0.5))`,
+          } : undefined}
+        >
           <ellipse cx="90" cy="214" rx="55" ry="9" fill="#071A38" fillOpacity=".75" />
           <ellipse cx="90" cy="210" rx="39" ry="6" fill="#60A5FA" />
           <path d="M90 204V94" stroke="#DBEAFE" strokeWidth="8" strokeLinecap="round" />
@@ -254,18 +404,28 @@ function MemberLoginStageArt({
         <button
           type="button"
           className={`member-login-pull-cord${pulling ? ' is-pulling' : ''}`}
-          aria-label="Tarik tali lampu untuk membuka form login"
+          aria-label="Tahan dan tarik tali lampu ke bawah untuk membuka form login"
           disabled={transitioning}
           onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
           onLostPointerCapture={onPointerCancel}
           onClick={onStart}
         >
-          <svg viewBox="0 0 56 122" fill="none" focusable="false">
-            <path d="M28 0V91" stroke="#BFDBFE" strokeWidth="3" strokeLinecap="round" />
-            <circle cx="28" cy="101" r="10" fill="#1D4ED8" stroke="#DBEAFE" strokeWidth="4" />
-            <circle cx="28" cy="101" r="3" fill="white" />
+          <svg
+            viewBox={`0 0 ${CORD_VIEWBOX_WIDTH} ${CORD_VIEWBOX_HEIGHT}`}
+            fill="none"
+            focusable="false"
+            preserveAspectRatio="none"
+            style={{
+              filter: `brightness(${0.55 + pullProgress * 0.8}) saturate(${0.45 + pullProgress * 0.55}) drop-shadow(0 0 ${pullProgress * 0.65}rem rgba(251, 191, 36, ${pullProgress * 0.8}))`,
+            }}
+          >
+            <path d={cordPath} stroke="#1E3A8A" strokeWidth="5" strokeLinecap="round" />
+            <path d={cordPath} stroke="#BFDBFE" strokeWidth="2" strokeLinecap="round" />
+            <circle cx={handleX} cy={handleY} r="10" fill="#1D4ED8" stroke="#DBEAFE" strokeWidth="4" />
+            <circle cx={handleX} cy={handleY} r="3" fill="white" />
           </svg>
         </button>
       )}
