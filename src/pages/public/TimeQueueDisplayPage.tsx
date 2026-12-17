@@ -52,6 +52,11 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
   const [wakeLockEnabled, setWakeLockEnabled] = useState(false);
   const [wakeLockMessage, setWakeLockMessage] = useState('');
   const [isCoarsePointer, setIsCoarsePointer] = useState(() => window.matchMedia('(any-pointer: coarse)').matches);
+  const [viewportSize, setViewportSize] = useState(() => ({
+    width: window.visualViewport?.width ?? window.innerWidth,
+    height: window.visualViewport?.height ?? window.innerHeight,
+    offsetTop: window.visualViewport?.offsetTop ?? 0,
+  }));
   const [autoDesktopFullscreen, setAutoDesktopFullscreen] = useState(() => !window.matchMedia('(any-pointer: coarse)').matches);
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(() => !window.matchMedia('(any-pointer: coarse)').matches);
@@ -71,6 +76,28 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
     updatePointerType();
     pointerQuery.addEventListener('change', updatePointerType);
     return () => pointerQuery.removeEventListener('change', updatePointerType);
+  }, []);
+
+  useEffect(() => {
+    const visualViewport = window.visualViewport;
+    const updateViewportSize = () => {
+      setViewportSize({
+        width: visualViewport?.width ?? window.innerWidth,
+        height: visualViewport?.height ?? window.innerHeight,
+        offsetTop: visualViewport?.offsetTop ?? 0,
+      });
+    };
+    updateViewportSize();
+    window.addEventListener('resize', updateViewportSize);
+    window.addEventListener('orientationchange', updateViewportSize);
+    visualViewport?.addEventListener('resize', updateViewportSize);
+    visualViewport?.addEventListener('scroll', updateViewportSize);
+    return () => {
+      window.removeEventListener('resize', updateViewportSize);
+      window.removeEventListener('orientationchange', updateViewportSize);
+      visualViewport?.removeEventListener('resize', updateViewportSize);
+      visualViewport?.removeEventListener('scroll', updateViewportSize);
+    };
   }, []);
 
   const loadSnapshot = useCallback(async () => {
@@ -350,27 +377,31 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
     );
   }
 
-  const rootClass = `relative bg-[#080E1B] text-white ${isCoarsePointer ? 'h-[100dvh] min-h-0 overflow-hidden' : 'min-h-[100svh] overflow-x-hidden'} ${fallbackFullscreen || autoDesktopFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] overflow-hidden' : ''}`;
   const isMobileLayout = isCoarsePointer;
+  const rootClass = `relative bg-[#080E1B] text-white ${isMobileLayout ? 'h-[100dvh] min-h-0 overflow-hidden' : 'min-h-[100svh] overflow-x-hidden'} ${fallbackFullscreen || autoDesktopFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] overflow-hidden' : ''}`;
+  const rootStyle = isMobileLayout ? {
+    height: `${viewportSize.height}px`,
+    ...(fallbackFullscreen ? { top: `${viewportSize.offsetTop}px`, bottom: 'auto' } : {}),
+  } : undefined;
   const compactControls = isFullscreen || isMobileLayout;
   const isDesktopFullscreen = isFullscreen && !isCoarsePointer;
   const clockTime = formatTimeQueueClock(wallClockNow);
   const timerText = `${isOvertime ? '+' : ''}${formatTimeQueueDuration(timerMs)}`;
   const timerCharacterWidth = timerText.length * 0.54 + 0.06;
-  const mobileLandscape = isMobileLayout && window.innerWidth > window.innerHeight;
+  const mobileLandscape = isMobileLayout && viewportSize.width > viewportSize.height;
   const timerMaxHeightRatio = isDesktopFullscreen
     ? 0.6
     : isMobileLayout
       ? mobileLandscape ? 0.34 : 0.58
       : isFullscreen ? 0.5 : 0.42;
-  const horizontalPadding = isMobileLayout || window.innerWidth < 640 ? 32 : 56;
+  const horizontalPadding = isMobileLayout || viewportSize.width < 640 ? 32 : 56;
   const timerAvailableWidth = Math.min(
-    window.innerWidth * 0.95,
-    Math.min(window.innerWidth, 1800) - horizontalPadding,
+    viewportSize.width * 0.95,
+    Math.min(viewportSize.width, 1800) - horizontalPadding,
   );
   const timerFontSize = `${Math.max(
     48,
-    Math.min(timerAvailableWidth / timerCharacterWidth, window.innerHeight * timerMaxHeightRatio),
+    Math.min(timerAvailableWidth / timerCharacterWidth, viewportSize.height * timerMaxHeightRatio),
   )}px`;
   const timerProgressPercent = currentPerformer
     ? Math.max(0, Math.min(100, (timerMs / Math.max(1, currentPerformer.duration_seconds * 1000)) * 100))
@@ -388,8 +419,8 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
             : 'SIAP';
 
   return (
-    <main ref={rootRef} className={rootClass}>
-      <div className={`mx-auto flex h-full w-full max-w-[1800px] flex-col ${isMobileLayout ? 'min-h-0 px-4 py-3' : 'min-h-[100svh] px-4 pb-5 pt-4 sm:px-7 sm:pt-6 landscape:justify-center'}`}>
+    <main ref={rootRef} className={rootClass} style={rootStyle}>
+      <div className={`mx-auto flex h-full w-full max-w-[1800px] flex-col ${isMobileLayout ? 'time-queue-display-mobile-content min-h-0' : 'min-h-[100svh] px-4 pb-5 pt-4 sm:px-7 sm:pt-6 landscape:justify-center'}`}>
         <header className={`flex items-start justify-between gap-3 ${isFullscreen ? 'hidden' : ''}`}>
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300 sm:text-xs">STANDUPINDO CILEGON · TIME QUEUE</p>

@@ -152,6 +152,11 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
   const [createSessionMessage, setCreateSessionMessage] = useState('');
   const [timerFullscreen, setTimerFullscreen] = useState(false);
   const [fallbackTimerFullscreen, setFallbackTimerFullscreen] = useState(false);
+  const [fullscreenViewport, setFullscreenViewport] = useState(() => ({
+    width: window.visualViewport?.width ?? window.innerWidth,
+    height: window.visualViewport?.height ?? window.innerHeight,
+    offsetTop: window.visualViewport?.offsetTop ?? 0,
+  }));
   const [fullscreenExiting, setFullscreenExiting] = useState(false);
   const [queueListExpanded, setQueueListExpanded] = useState(false);
   const [performanceDetail, setPerformanceDetail] = useState<TimeQueuePerformer | null>(null);
@@ -237,6 +242,29 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [fallbackTimerFullscreen]);
+
+  useEffect(() => {
+    if (!timerFullscreen) return undefined;
+    const visualViewport = window.visualViewport;
+    const updateViewport = () => {
+      setFullscreenViewport({
+        width: visualViewport?.width ?? window.innerWidth,
+        height: visualViewport?.height ?? window.innerHeight,
+        offsetTop: visualViewport?.offsetTop ?? 0,
+      });
+    };
+    updateViewport();
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('orientationchange', updateViewport);
+    visualViewport?.addEventListener('resize', updateViewport);
+    visualViewport?.addEventListener('scroll', updateViewport);
+    return () => {
+      window.removeEventListener('resize', updateViewport);
+      window.removeEventListener('orientationchange', updateViewport);
+      visualViewport?.removeEventListener('resize', updateViewport);
+      visualViewport?.removeEventListener('scroll', updateViewport);
+    };
+  }, [timerFullscreen]);
 
   useEffect(() => () => {
     if (fullscreenExitTimer.current !== null) window.clearTimeout(fullscreenExitTimer.current);
@@ -1090,6 +1118,15 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
 
   const statusLabel = getStatusLabel(session, remainingMs);
   const timerColor = isOvertime ? 'text-rose-300' : isCritical ? 'text-red-300' : isWarning ? 'text-amber-300' : 'text-white';
+  const timerDisplayText = `${isOvertime ? '+' : ''}${formatTimeQueueDuration(timerMs)}`;
+  const timerCharacterWidth = timerDisplayText.length * 0.54 + 0.06;
+  const timerDisplayFontSize = timerFullscreen
+    ? `${Math.max(48, Math.min((fullscreenViewport.width - 32) / timerCharacterWidth, fullscreenViewport.height * 0.22, 240))}px`
+    : 'clamp(3rem, 16vw, 11rem)';
+  const timerPanelStyle = timerFullscreen ? {
+    height: `${fullscreenViewport.height}px`,
+    ...(fallbackTimerFullscreen ? { top: `${fullscreenViewport.offsetTop}px`, bottom: 'auto' } : {}),
+  } : undefined;
   const stageStatusLabel = session.status === 'completed'
     ? 'SELESAI'
     : isOvertime ? 'OVERTIME'
@@ -1129,7 +1166,8 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
         <FullscreenPortal active={fallbackTimerFullscreen}>
           <section
             ref={timerPanelRef}
-            className={`relative flex flex-col bg-[#080E1B] text-white shadow-lg ${timerFullscreen ? `${fullscreenExiting ? 'time-queue-fullscreen-exit' : 'time-queue-fullscreen-enter'} h-[100dvh] min-h-0 justify-center overflow-y-auto rounded-none p-3 sm:p-5 landscape:justify-start landscape:p-3` : 'min-h-[340px] overflow-hidden rounded-2xl p-4 sm:min-h-[420px] sm:rounded-3xl sm:p-6'} ${fallbackTimerFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] w-screen max-w-none' : ''}`}
+            className={`relative flex flex-col bg-[#080E1B] text-white shadow-lg ${timerFullscreen ? `${fullscreenExiting ? 'time-queue-fullscreen-exit' : 'time-queue-fullscreen-enter'} time-queue-operator-fullscreen h-[100dvh] min-h-0 justify-center overflow-y-auto overscroll-contain rounded-none p-3 sm:p-5 landscape:justify-start landscape:p-3` : 'min-h-[340px] overflow-hidden rounded-2xl p-4 sm:min-h-[420px] sm:rounded-3xl sm:p-6'} ${fallbackTimerFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] w-screen max-w-none' : ''}`}
+            style={timerPanelStyle}
           >
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -1157,8 +1195,8 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
                 {stageStatusLabel}
               </span>
               <h4 className={`mt-3 break-words font-black leading-tight text-white ${timerFullscreen ? 'text-4xl sm:text-6xl' : 'text-3xl sm:text-5xl'}`}>{currentPerformer?.display_name ?? 'Penampil belum dipilih'}</h4>
-              <p aria-live="polite" style={{ fontSize: timerFullscreen ? 'clamp(3rem, min(14vw, 22vh), 15rem)' : 'clamp(3rem, 16vw, 11rem)' }} className={`mt-2 font-mono font-black leading-[0.95] tracking-[-0.06em] tabular-nums ${timerColor}`}>
-                {isOvertime ? '+' : ''}{formatTimeQueueDuration(timerMs)}
+              <p aria-live="polite" style={{ fontSize: timerDisplayFontSize }} className={`mt-2 font-mono font-black leading-[0.95] tracking-[-0.06em] tabular-nums ${timerColor}`}>
+                {timerDisplayText}
               </p>
               <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 sm:text-sm">{isOvertime ? 'Waktu lebih' : 'Sisa waktu tampil'}</p>
             </div>

@@ -3751,6 +3751,24 @@
   opacity: 1;
 }
 
+.time-queue-display-mobile-content {
+  box-sizing: border-box;
+  padding: max(0.5rem, env(safe-area-inset-top, 0px))
+    max(1rem, env(safe-area-inset-right, 0px))
+    max(0.5rem, env(safe-area-inset-bottom, 0px))
+    max(1rem, env(safe-area-inset-left, 0px));
+}
+
+@media (any-pointer: coarse) {
+  .time-queue-operator-fullscreen {
+    box-sizing: border-box;
+    padding: max(0.75rem, env(safe-area-inset-top, 0px))
+      max(0.75rem, env(safe-area-inset-right, 0px))
+      max(0.75rem, env(safe-area-inset-bottom, 0px))
+      max(0.75rem, env(safe-area-inset-left, 0px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .time-queue-fullscreen-enter,
   .time-queue-fullscreen-exit,
