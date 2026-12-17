@@ -65,7 +65,7 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const pointerQuery = window.matchMedia('(pointer: coarse)');
+    const pointerQuery = window.matchMedia('(any-pointer: coarse)');
     const updatePointerType = () => setIsCoarsePointer(pointerQuery.matches);
     updatePointerType();
     pointerQuery.addEventListener('change', updatePointerType);
@@ -327,8 +327,9 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
     );
   }
 
-  const rootClass = `relative min-h-[100svh] overflow-x-hidden bg-[#080E1B] text-white ${fallbackFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] overflow-y-auto' : ''}`;
-  const isMobileFullscreen = isFullscreen && isCoarsePointer;
+  const rootClass = `relative bg-[#080E1B] text-white ${isCoarsePointer ? 'h-[100dvh] min-h-0 overflow-hidden' : 'min-h-[100svh] overflow-x-hidden'} ${fallbackFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] overflow-hidden' : ''}`;
+  const isMobileLayout = isCoarsePointer;
+  const compactControls = isFullscreen || isMobileLayout;
   const isDesktopFullscreen = isFullscreen && !isCoarsePointer;
   const clockTime = formatTimeQueueClock(wallClockNow);
   const timerProgressPercent = currentPerformer
@@ -348,8 +349,8 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
 
   return (
     <main ref={rootRef} className={rootClass}>
-      <div className={`mx-auto flex min-h-[100svh] w-full max-w-[1800px] flex-col ${isMobileFullscreen ? 'min-h-[100dvh] px-4 py-3' : 'px-4 pb-5 pt-4 sm:px-7 sm:pt-6 landscape:justify-center'}`}>
-        <header className="flex items-start justify-between gap-3">
+      <div className={`mx-auto flex h-full w-full max-w-[1800px] flex-col ${isMobileLayout ? 'min-h-0 px-4 py-3' : 'min-h-[100svh] px-4 pb-5 pt-4 sm:px-7 sm:pt-6 landscape:justify-center'}`}>
+        <header className={`flex items-start justify-between gap-3 ${isMobileLayout ? 'hidden' : ''}`}>
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300 sm:text-xs">STANDUPINDO CILEGON · TIME QUEUE</p>
             <h1 className="mt-1 truncate text-base font-extrabold text-white sm:text-xl">{snapshot.session.name}</h1>
@@ -364,29 +365,29 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
           </div>
         </header>
 
-        <div className={`flex flex-wrap gap-2 ${isMobileFullscreen ? 'my-2 justify-end' : 'my-4 sm:my-5'}`}>
-          <button type="button" aria-label={isFullscreen ? 'Keluar fullscreen' : 'Aktifkan fullscreen'} title={isFullscreen ? 'Keluar fullscreen' : 'Fullscreen'} onClick={() => void toggleFullscreen()} className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white hover:bg-white/10 ${isFullscreen ? 'h-9 min-h-9 w-9 justify-center px-0' : 'px-3'}`}>
-            {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}{!isFullscreen && 'Fullscreen'}
+        <div className={`flex flex-wrap gap-2 ${isMobileLayout ? 'my-1 justify-end' : 'my-4 sm:my-5'}`}>
+          <button type="button" aria-label={isFullscreen ? 'Keluar fullscreen' : 'Aktifkan fullscreen'} title={isFullscreen ? 'Keluar fullscreen' : 'Fullscreen'} onClick={() => void toggleFullscreen()} className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white hover:bg-white/10 ${compactControls ? 'h-9 min-h-9 w-9 justify-center px-0' : 'px-3'}`}>
+            {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}{!compactControls && 'Fullscreen'}
           </button>
           <button
             type="button"
             aria-label={wakeLockEnabled ? 'Nonaktifkan jaga layar' : 'Jaga layar tetap aktif'}
             title={wakeLockEnabled ? 'Layar aktif' : 'Jaga layar aktif'}
             onClick={() => void toggleWakeLock()}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white hover:bg-white/10 ${isFullscreen ? 'h-9 min-h-9 w-9 justify-center px-0' : 'px-3'}`}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white hover:bg-white/10 ${compactControls ? 'h-9 min-h-9 w-9 justify-center px-0' : 'px-3'}`}
           >
             {wakeLockEnabled ? <Zap className="h-4 w-4 text-amber-300" /> : <ZapOff className="h-4 w-4" />}
-            <span className={isFullscreen ? 'sr-only' : ''}>{wakeLockEnabled ? 'Layar aktif' : 'Jaga layar aktif'}</span>
+            <span className={compactControls ? 'sr-only' : ''}>{wakeLockEnabled ? 'Layar aktif' : 'Jaga layar aktif'}</span>
           </button>
           <button
             type="button"
             aria-label={soundEnabled ? 'Nonaktifkan suara' : 'Aktifkan suara'}
             title={soundEnabled ? 'Suara aktif' : 'Aktifkan suara'}
             onClick={() => void toggleSound()}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white hover:bg-white/10 ${isFullscreen ? 'h-9 min-h-9 w-9 justify-center px-0' : 'px-3'}`}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white hover:bg-white/10 ${compactControls ? 'h-9 min-h-9 w-9 justify-center px-0' : 'px-3'}`}
           >
             {soundEnabled ? <Volume2 className="h-4 w-4 text-emerald-300" /> : <VolumeX className="h-4 w-4" />}
-            <span className={isFullscreen ? 'sr-only' : ''}>{soundEnabled ? 'Suara aktif' : 'Aktifkan suara'}</span>
+            <span className={compactControls ? 'sr-only' : ''}>{soundEnabled ? 'Suara aktif' : 'Aktifkan suara'}</span>
           </button>
         </div>
 
@@ -398,20 +399,20 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
           </div>
         )}
 
-        <section className={`flex flex-1 items-center text-center ${isDesktopFullscreen ? 'flex-col justify-between gap-2 py-2' : isMobileFullscreen ? 'flex-col justify-between gap-3 py-2' : isFullscreen ? 'flex-col justify-center gap-2 sm:gap-3' : 'flex-col justify-center landscape:grid landscape:grid-cols-[minmax(0,1.3fr)_minmax(16rem,0.7fr)] landscape:gap-8'}`}>
+        <section className={`flex min-h-0 flex-1 items-center text-center ${isDesktopFullscreen ? 'flex-col justify-between gap-2 py-2' : isMobileLayout ? 'flex-col justify-between gap-2 py-1' : isFullscreen ? 'flex-col justify-center gap-2 sm:gap-3' : 'flex-col justify-center landscape:grid landscape:grid-cols-[minmax(0,1.3fr)_minmax(16rem,0.7fr)] landscape:gap-8'}`}>
           <div className="w-full min-w-0">
             <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black tracking-[0.15em] sm:text-xs ${isOvertime ? 'border-rose-300/30 bg-rose-400/10 text-rose-200' : isCritical ? 'border-red-300/30 bg-red-400/10 text-red-200' : isWarning ? 'border-amber-200/30 bg-amber-300/10 text-amber-100' : 'border-blue-300/20 bg-blue-300/10 text-blue-100'}`}>
               <span className={`h-2 w-2 rounded-full ${isOvertime ? 'bg-rose-300' : isCritical ? 'bg-red-300' : isWarning ? 'bg-amber-200' : 'bg-blue-300'}`} />
               {sessionStatus}
             </span>
-            <h2 className={`break-words font-black leading-tight text-white ${isMobileFullscreen ? 'mt-1 text-4xl sm:text-6xl' : isFullscreen ? 'mt-4 text-4xl sm:text-6xl landscape:mt-3' : 'mt-4 text-3xl sm:text-5xl landscape:mt-3'}`}>{currentPerformer?.display_name ?? 'Penampil belum dipilih'}</h2>
-            <p aria-live="polite" style={{ fontSize: isMobileFullscreen ? 'clamp(2.7rem, min(18vw, 26vh), 8rem)' : isDesktopFullscreen ? 'clamp(7rem, min(20vw, 32vh), 25rem)' : isFullscreen ? 'clamp(3rem, min(14vw, 22vh), 15rem)' : 'clamp(3rem, 16vw, 11rem)' }} className={`font-mono font-black leading-[0.95] tracking-[-0.06em] tabular-nums ${isMobileFullscreen ? 'mt-1' : 'mt-2 sm:mt-3'} ${timeColor}`}>
+            <h2 className={`break-words font-black leading-tight text-white ${isMobileLayout ? 'mt-1 text-2xl sm:text-3xl' : isFullscreen ? 'mt-4 text-4xl sm:text-6xl landscape:mt-3' : 'mt-4 text-3xl sm:text-5xl landscape:mt-3'}`}>{currentPerformer?.display_name ?? 'Penampil belum dipilih'}</h2>
+            <p aria-live="polite" style={{ fontSize: isMobileLayout ? 'clamp(2.6rem, min(17vw, 26vh), 12rem)' : isDesktopFullscreen ? 'clamp(7rem, min(20vw, 32vh), 25rem)' : isFullscreen ? 'clamp(3rem, min(14vw, 22vh), 15rem)' : 'clamp(3rem, 16vw, 11rem)' }} className={`font-mono font-black leading-[0.95] tracking-[-0.06em] tabular-nums ${isMobileLayout ? 'mt-1' : 'mt-2 sm:mt-3'} ${timeColor}`}>
               {isOvertime ? '+' : ''}{formatTimeQueueDuration(timerMs)}
             </p>
             <p className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 sm:text-sm">{isOvertime ? 'Waktu lebih' : 'Sisa waktu tampil'}</p>
           </div>
 
-          {isFullscreen && currentPerformer && (
+          {(isFullscreen || isMobileLayout) && currentPerformer && (
             <div
               role="progressbar"
               aria-label="Sisa waktu penampilan"
@@ -420,7 +421,7 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
               aria-valuenow={Math.round(timerProgressPercent)}
               className="w-full max-w-5xl px-2"
             >
-              <div className={`${isMobileFullscreen ? 'h-3 landscape:h-4' : 'h-5'} overflow-hidden rounded-full bg-white/10 shadow-inner`}>
+              <div className={`${isMobileLayout ? 'h-3 landscape:h-4' : 'h-5'} overflow-hidden rounded-full bg-white/10 shadow-inner`}>
                 <div
                   className={`h-full rounded-full transition-[width,background-color] duration-500 ${timerProgressColor}`}
                   style={{ width: `${timerProgressPercent}%` }}
@@ -429,24 +430,24 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
             </div>
           )}
 
-          {isDesktopFullscreen || isMobileFullscreen ? (
-            <div className={`mt-auto flex w-full items-end justify-between pb-1 ${isMobileFullscreen ? 'gap-3 landscape:gap-8' : 'gap-8'}`}>
+          {isDesktopFullscreen || isMobileLayout ? (
+            <div className={`mt-auto flex w-full items-end justify-between pb-1 ${isMobileLayout ? 'gap-3 landscape:gap-8' : 'gap-8'}`}>
               <div className="min-w-0 text-left">
-                <time dateTime={wallClockNow.toISOString()} aria-label={clockTime} className={`block font-mono font-black tabular-nums text-white ${isMobileFullscreen ? 'text-3xl landscape:text-4xl sm:text-5xl' : 'text-5xl sm:text-6xl'}`}>
+                <time dateTime={wallClockNow.toISOString()} aria-label={clockTime} className={`block font-mono font-black tabular-nums text-white ${isMobileLayout ? 'text-3xl landscape:text-4xl sm:text-5xl' : 'text-5xl sm:text-6xl'}`}>
                   {clockTime.slice(0, 2)}<span className="clock-colon-blink">:</span>{clockTime.slice(3, 5)}
                 </time>
-                <p className={`mt-1 font-semibold capitalize text-slate-400 ${isMobileFullscreen ? 'text-[9px] leading-4 sm:text-xs' : 'text-sm sm:text-base'}`}>{formatTimeQueueDate(wallClockNow)}</p>
+                <p className={`mt-1 font-semibold capitalize text-slate-400 ${isMobileLayout ? 'text-[9px] leading-4 sm:text-xs' : 'text-sm sm:text-base'}`}>{formatTimeQueueDate(wallClockNow)}</p>
               </div>
-              <aside className={`min-w-0 w-full rounded-2xl border border-white/10 bg-white/[0.04] text-center ${isMobileFullscreen ? 'max-w-[68%] p-2.5 sm:max-w-sm sm:p-4 landscape:p-3' : 'max-w-sm p-4 sm:p-5'}`}>
+              <aside className={`min-w-0 w-full rounded-2xl border border-white/10 bg-white/[0.04] text-center ${isMobileLayout ? 'max-w-[68%] p-2.5 sm:max-w-sm sm:p-4 landscape:p-3' : 'max-w-sm p-4 sm:p-5'}`}>
                 <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 sm:text-xs">Berikutnya</p>
-                <p className={`mt-1 break-words font-extrabold text-white ${isMobileFullscreen ? 'text-base sm:mt-2 sm:text-2xl landscape:text-xl' : 'mt-2 text-2xl sm:text-3xl'}`}>{nextPerformer?.display_name ?? (snapshot.session.status === 'completed' ? 'Semua penampil selesai' : 'Belum ada antrean berikutnya')}</p>
-                {nextPerformer && <p className={`mt-1 font-semibold text-slate-400 ${isMobileFullscreen ? 'text-[9px] sm:mt-2 sm:text-xs' : 'mt-2 text-xs'}`}>{formatTimeQueueMinutes(nextPerformer.duration_seconds)} menit</p>}
+                <p className={`mt-1 break-words font-extrabold text-white ${isMobileLayout ? 'text-base sm:mt-2 sm:text-2xl landscape:text-xl' : 'mt-2 text-2xl sm:text-3xl'}`}>{nextPerformer?.display_name ?? (snapshot.session.status === 'completed' ? 'Semua penampil selesai' : 'Belum ada antrean berikutnya')}</p>
+                {nextPerformer && <p className={`mt-1 font-semibold text-slate-400 ${isMobileLayout ? 'text-[9px] sm:mt-2 sm:text-xs' : 'mt-2 text-xs'}`}>{formatTimeQueueMinutes(nextPerformer.duration_seconds)} menit</p>}
                 {snapshot.session.status === 'paused' && <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">Timer dijeda oleh operator.</p>}
                 {snapshot.session.pending_start_confirmation && <p className="mt-3 rounded-lg bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100">Menunggu konfirmasi operator untuk mulai.</p>}
               </aside>
             </div>
           ) : (
-            <aside className={`w-full text-center ${isMobileFullscreen ? 'mt-2 max-w-3xl border-t border-white/10 px-2 pt-2 sm:pt-3' : isFullscreen ? 'mt-2 max-w-4xl rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5' : 'mt-6 max-w-xl rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5 landscape:mt-0'}`}>
+            <aside className={`w-full text-center ${isFullscreen ? 'mt-2 max-w-4xl rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5' : 'mt-6 max-w-xl rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5 landscape:mt-0'}`}>
               <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 sm:text-xs">Berikutnya</p>
               <p className={`${isFullscreen ? 'mt-2 text-3xl sm:text-4xl' : 'mt-2 text-2xl sm:text-3xl'} mx-auto break-words font-extrabold text-white`}>{nextPerformer?.display_name ?? (snapshot.session.status === 'completed' ? 'Semua penampil selesai' : 'Belum ada antrean berikutnya')}</p>
               {nextPerformer && <p className="mt-2 text-xs font-semibold text-slate-400">{formatTimeQueueMinutes(nextPerformer.duration_seconds)} menit</p>}
@@ -456,7 +457,7 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
           )}
         </section>
 
-        <footer className={`flex items-center justify-center gap-2 font-semibold text-slate-500 ${isMobileFullscreen ? 'mt-1 text-[9px] landscape:mt-0' : isFullscreen ? 'mt-2 text-[10px] sm:text-xs' : 'mt-5 text-[10px] sm:text-xs'}`}>
+        <footer className={`flex items-center justify-center gap-2 font-semibold text-slate-500 ${isMobileLayout ? 'hidden' : isFullscreen ? 'mt-2 text-[10px] sm:text-xs' : 'mt-5 text-[10px] sm:text-xs'}`}>
           <Radio className="h-3.5 w-3.5" />Sinkronisasi real-time · {orderedPerformers.length} penampil dalam antrean
         </footer>
       </div>
