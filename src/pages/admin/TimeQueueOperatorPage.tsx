@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Eye, ExternalLink, Link2, LoaderCircle, Maximize, Minimize, Pause, Pencil, Play, Plus, Radio, RefreshCw, RotateCcw, Save, Search, SkipBack, SkipForward, Square, Trash2, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
@@ -7,6 +8,7 @@ import { WorkspacePageHeader } from '@/components/admin/WorkspacePageHeader';
 import { AdminFormSelect } from '@/components/ui/AdminFormSelect';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBanner, type StatusBannerVariant } from '@/components/ui/StatusBanner';
+import { acquireBodyScrollLock } from '@/lib/body-scroll-lock';
 import {
   createServerClockAnchor,
   estimateServerNow,
@@ -96,10 +98,14 @@ function getPerformerQueueStatus(
   active: boolean,
 ) {
   if (typeof performer.actual_duration_seconds === 'number' || (currentIndex >= 0 && index < currentIndex)) {
-    return { label: 'Sudah tampil', className: 'bg-emerald-600 text-white' };
+    return { label: 'Sudah Tampil', className: 'bg-emerald-600 text-white' };
   }
-  if (active) return { label: 'Sedang tampil', className: 'bg-blue-700 text-white' };
-  return { label: 'Belum tampil', className: 'bg-slate-600 text-white' };
+  if (active) return { label: 'Sedang Tampil', className: 'bg-blue-700 text-white' };
+  return { label: 'Belum Tampil', className: 'bg-slate-600 text-white' };
+}
+
+function FullscreenPortal({ active, children }: { active: boolean; children: React.ReactNode }) {
+  return active ? createPortal(children, document.body) : children;
 }
 
 export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
@@ -118,10 +124,12 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
   const [displayLink, setDisplayLink] = useState('');
   const [timerFullscreen, setTimerFullscreen] = useState(false);
   const [fallbackTimerFullscreen, setFallbackTimerFullscreen] = useState(false);
-  const [orientationHint, setOrientationHint] = useState('');
+  const [fullscreenExiting, setFullscreenExiting] = useState(false);
   const [queueListExpanded, setQueueListExpanded] = useState(false);
   const [performanceDetail, setPerformanceDetail] = useState<TimeQueuePerformer | null>(null);
+  const [performanceDetailOpen, setPerformanceDetailOpen] = useState(false);
   const [queueManagerOpen, setQueueManagerOpen] = useState(false);
+  const [queueManagerClosing, setQueueManagerClosing] = useState(false);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [operatorModalOpen, setOperatorModalOpen] = useState(false);
@@ -144,22 +152,21 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
   const komikaDropdownRef = useRef<HTMLDivElement>(null);
   const komikaSearchRef = useRef<HTMLInputElement>(null);
   const timerPanelRef = useRef<HTMLElement>(null);
+  const fullscreenExitTimer = useRef<number | null>(null);
+  const queueManagerCloseTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const syncFullscreenState = () => {
       const nativeFullscreen = document.fullscreenElement === timerPanelRef.current;
       setTimerFullscreen(nativeFullscreen || fallbackTimerFullscreen);
       if (!nativeFullscreen && !fallbackTimerFullscreen) {
-        unlockScreenOrientation();
-        setOrientationHint('');
+        setFullscreenExiting(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && fallbackTimerFullscreen) {
-        setFallbackTimerFullscreen(false);
-        setTimerFullscreen(false);
-        unlockScreenOrientation();
-        setOrientationHint('');
+        event.preventDefault();
+        void exitTimerFullscreen();
       }
     };
     document.addEventListener('fullscreenchange', syncFullscreenState);
@@ -168,6 +175,16 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
       document.removeEventListener('fullscreenchange', syncFullscreenState);
       window.removeEventListener('keydown', handleKeyDown);
     };
+  }, [fallbackTimerFullscreen]);
+
+  useEffect(() => () => {
+    if (fullscreenExitTimer.current !== null) window.clearTimeout(fullscreenExitTimer.current);
+    if (queueManagerCloseTimer.current !== null) window.clearTimeout(queueManagerCloseTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!fallbackTimerFullscreen) return undefined;
+    return acquireBodyScrollLock();
   }, [fallbackTimerFullscreen]);
 
   const loadSnapshot = useCallback(async () => {
@@ -684,31 +701,45 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     setOperatorDraftIds((current) => current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId]);
   }
 
+  async function exitTimerFullscreen() {
+    if (fullscreenExitTimer.current !== null) return;
+    setFullscreenExiting(true);
+    const animationDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300;
+    await new Promise<void>((resolve) => {
+      fullscreenExitTimer.current = window.setTimeout(() => {
+        fullscreenExitTimer.current = null;
+        resolve();
+      }, animationDuration);
+    });
+
+    if (document.fullscreenElement === timerPanelRef.current) {
+      try {
+        await document.exitFullscreen();
+      } catch (error) {
+        console.error('Gagal keluar dari mode layar penuh Time Queue.', error);
+        setFullscreenExiting(false);
+        setBanner({ message: 'Mode layar penuh tidak dapat ditutup. Tekan Esc untuk mencoba keluar.', variant: 'error' });
+        return;
+      }
+    }
+
+    setFallbackTimerFullscreen(false);
+    setTimerFullscreen(false);
+  }
+
   async function toggleTimerFullscreen() {
     if (timerFullscreen) {
-      if (document.fullscreenElement === timerPanelRef.current) {
-        try {
-          await document.exitFullscreen();
-        } catch (error) {
-          console.error('Gagal keluar dari mode layar penuh Time Queue.', error);
-          setBanner({ message: 'Mode layar penuh tidak dapat ditutup. Tekan Esc untuk mencoba keluar.', variant: 'error' });
-          return;
-        }
-      }
-      setFallbackTimerFullscreen(false);
-      setTimerFullscreen(false);
-      unlockScreenOrientation();
-      setOrientationHint('');
+      await exitTimerFullscreen();
       return;
     }
 
-    setOrientationHint('');
+    setFullscreenExiting(false);
     if (timerPanelRef.current?.requestFullscreen) {
       try {
         await timerPanelRef.current.requestFullscreen();
-        setFallbackTimerFullscreen(false);
+        const nativeFullscreen = document.fullscreenElement === timerPanelRef.current;
+        setFallbackTimerFullscreen(!nativeFullscreen);
         setTimerFullscreen(true);
-        await lockLandscapeOrientation();
         return;
       } catch (error) {
         console.error('Fullscreen API gagal untuk panel operator Time Queue.', error);
@@ -716,30 +747,6 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     }
     setFallbackTimerFullscreen(true);
     setTimerFullscreen(true);
-    await lockLandscapeOrientation();
-  }
-
-  async function lockLandscapeOrientation() {
-    if (!window.matchMedia('(pointer: coarse)').matches) return;
-    const orientation = window.screen.orientation as ScreenOrientation & {
-      lock?: (orientation: 'landscape') => Promise<void>;
-    };
-    if (typeof orientation.lock !== 'function') {
-      setOrientationHint('Putar perangkat ke landscape untuk tampilan penuh.');
-      return;
-    }
-    try {
-      await orientation.lock('landscape');
-      setOrientationHint('');
-    } catch (error) {
-      console.info('Kunci orientasi landscape tidak didukung; pengguna dapat memutar perangkat secara manual.', error);
-      setOrientationHint('Putar perangkat ke landscape untuk tampilan penuh.');
-    }
-  }
-
-  function unlockScreenOrientation() {
-    const orientation = window.screen.orientation;
-    if (orientation && typeof orientation.unlock === 'function') orientation.unlock();
   }
 
   function addPerformerFromPreview() {
@@ -752,7 +759,23 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
   }
 
   function openQueueFromPreview() {
+    if (queueManagerCloseTimer.current !== null) {
+      window.clearTimeout(queueManagerCloseTimer.current);
+      queueManagerCloseTimer.current = null;
+    }
+    setQueueManagerClosing(false);
     setQueueManagerOpen(true);
+  }
+
+  function closeQueueManager() {
+    if (!queueManagerOpen || queueManagerCloseTimer.current !== null) return;
+    setQueueManagerClosing(true);
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240;
+    queueManagerCloseTimer.current = window.setTimeout(() => {
+      queueManagerCloseTimer.current = null;
+      setQueueManagerOpen(false);
+      setQueueManagerClosing(false);
+    }, duration);
   }
 
   if (loading && !session) {
@@ -805,10 +828,11 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
             <p className="text-xs text-slate-500">Tampilan panggung mengikuti antrean secara langsung.</p>
           </div>
         </div>
-        <section
-          ref={timerPanelRef}
-          className={`relative flex flex-col bg-[#080E1B] text-white shadow-lg ${timerFullscreen ? 'min-h-[100svh] justify-center overflow-y-auto rounded-none p-5 sm:p-8 landscape:h-[100dvh] landscape:min-h-0 landscape:justify-start landscape:p-3' : 'min-h-[340px] overflow-hidden rounded-2xl p-4 sm:min-h-[420px] sm:rounded-3xl sm:p-6'} ${fallbackTimerFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] w-screen max-w-none' : ''}`}
-        >
+        <FullscreenPortal active={fallbackTimerFullscreen}>
+          <section
+            ref={timerPanelRef}
+            className={`relative flex flex-col bg-[#080E1B] text-white shadow-lg ${timerFullscreen ? `${fullscreenExiting ? 'time-queue-fullscreen-exit' : 'time-queue-fullscreen-enter'} h-[100dvh] min-h-0 justify-center overflow-y-auto rounded-none p-3 sm:p-5 landscape:justify-start landscape:p-3` : 'min-h-[340px] overflow-hidden rounded-2xl p-4 sm:min-h-[420px] sm:rounded-3xl sm:p-6'} ${fallbackTimerFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] w-screen max-w-none' : ''}`}
+          >
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300 sm:text-xs">STANDUPINDO CILEGON · TIME QUEUE</p>
@@ -822,14 +846,12 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
               <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-extrabold sm:text-xs ${isConnected ? 'bg-emerald-400/10 text-emerald-200' : 'bg-amber-300/10 text-amber-100'}`}>
                 <Radio className="h-3.5 w-3.5" />{isConnected ? 'LIVE' : 'OFFLINE'}
               </span>
-              <button type="button" onClick={() => void toggleTimerFullscreen()} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 text-[11px] font-bold text-white transition hover:bg-white/10 sm:min-h-10 sm:px-3 sm:text-xs" aria-label={timerFullscreen ? 'Keluar dari pratinjau layar penuh' : 'Pratinjau layar penuh'} title={timerFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}>
+              <button type="button" onClick={() => void toggleTimerFullscreen()} disabled={fullscreenExiting} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 text-[11px] font-bold text-white transition hover:bg-white/10 disabled:cursor-wait disabled:opacity-70 sm:min-h-10 sm:px-3 sm:text-xs" aria-label={timerFullscreen ? 'Keluar dari pratinjau layar penuh' : 'Pratinjau layar penuh'} title={timerFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}>
                 {timerFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
                 <span>{timerFullscreen ? 'Keluar' : 'Fullscreen'}</span>
               </button>
             </div>
           </header>
-          {orientationHint && <p role="status" className="mt-2 rounded-lg bg-amber-400 px-3 py-1.5 text-center text-xs font-bold text-slate-950">{orientationHint}</p>}
-
           <section className={`flex flex-1 items-center text-center ${timerFullscreen ? 'flex-col justify-center gap-2 sm:gap-3 landscape:grid landscape:min-h-0 landscape:grid-cols-[minmax(0,1.3fr)_minmax(14rem,0.7fr)] landscape:gap-3' : 'flex-col justify-center landscape:grid landscape:grid-cols-[minmax(0,1.3fr)_minmax(16rem,0.7fr)] landscape:gap-8'}`}>
             <div className="w-full min-w-0">
               <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black tracking-[0.15em] sm:text-xs ${isOvertime ? 'border-rose-300/30 bg-rose-400/10 text-rose-200' : isCritical ? 'border-red-300/30 bg-red-400/10 text-red-200' : isWarning ? 'border-amber-200/30 bg-amber-300/10 text-amber-100' : 'border-blue-300/20 bg-blue-300/10 text-blue-100'}`}>
@@ -874,11 +896,11 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
               </div>
               <div className="flex flex-wrap gap-2">
                 {canEditQueue && (
-                  <button type="button" aria-label="Tambah penampil" title="Tambah penampil" disabled={busy} onClick={() => void addPerformerFromPreview()} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-extrabold text-white transition hover:bg-blue-500 disabled:opacity-50">
+                  <button type="button" aria-label="Tambah penampil" title="Tambah penampil" disabled={busy} onClick={() => void addPerformerFromPreview()} className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition disabled:opacity-50 ${timerFullscreen ? 'h-10 w-10 border border-blue-400/30 bg-blue-600 p-0 text-white shadow-[0_6px_18px_rgba(37,99,235,0.2)] hover:bg-blue-500' : 'bg-blue-600 px-3 text-white hover:bg-blue-500'}`}>
                     <Plus className="h-4 w-4" /><span className={controlLabelClass}>Tambah</span>
                   </button>
                 )}
-                <button type="button" aria-label="Kelola antrean" title="Kelola antrean" onClick={openQueueFromPreview} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-white transition hover:bg-white/10">
+                <button type="button" aria-label="Kelola antrean" title="Kelola antrean" onClick={openQueueFromPreview} className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition ${timerFullscreen ? 'h-10 w-10 border border-white/10 bg-white/[0.06] p-0 text-white hover:bg-white/10' : 'border border-white/15 bg-white/5 px-3 text-white hover:bg-white/10'}`}>
                   <Users className="h-4 w-4" /><span className={controlLabelClass}>Kelola antrean</span>
                 </button>
               </div>
@@ -900,13 +922,13 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
           </div>
 
           {queueManagerOpen && (
-            <div className="fixed inset-0 z-[70] flex justify-end bg-slate-950/65 backdrop-blur-sm">
-              <button type="button" aria-label="Tutup kelola antrean" onClick={() => setQueueManagerOpen(false)} className="absolute inset-0 h-full w-full cursor-default" />
+            <div className={`fixed inset-0 z-[70] flex justify-end bg-slate-950/65 backdrop-blur-sm ${queueManagerClosing ? 'time-queue-drawer-backdrop-exit pointer-events-none' : 'animate-fade-in'}`}>
+              <button type="button" aria-label="Tutup kelola antrean" onClick={closeQueueManager} className="absolute inset-0 h-full w-full cursor-default" />
               <aside
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="queue-manager-title"
-                className={`relative z-10 flex h-full flex-col bg-white text-slate-900 shadow-2xl animate-slide-in-right motion-reduce:animate-none ${timerFullscreen ? 'w-[min(88vw,28rem)] max-w-[28rem] landscape:w-[min(56vw,30rem)] landscape:max-w-[30rem]' : 'w-full max-w-xl'}`}
+                className={`relative z-10 flex h-full flex-col bg-white text-slate-900 shadow-2xl ${queueManagerClosing ? 'time-queue-drawer-exit' : 'animate-slide-in-right'} motion-reduce:animate-none ${timerFullscreen ? 'time-queue-fullscreen-drawer w-[min(88vw,28rem)] max-w-[28rem] landscape:w-[min(56vw,30rem)] landscape:max-w-[30rem]' : 'w-full max-w-xl'}`}
               >
                 <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
                   <div className="min-w-0">
@@ -914,7 +936,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                     <h3 id="queue-manager-title" className="mt-1 text-lg font-extrabold">Kelola antrean</h3>
                     <p className="mt-0.5 text-xs text-slate-500">{performers.length} penampil · perubahan langsung tersinkron</p>
                   </div>
-                  <button type="button" aria-label="Tutup kelola antrean" onClick={() => setQueueManagerOpen(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-slate-200"><X className="h-5 w-5" /></button>
+                  <button type="button" aria-label="Tutup kelola antrean" onClick={closeQueueManager} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-slate-200"><X className="h-5 w-5" /></button>
                 </header>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
                   {session.status === 'running' && <p className="mb-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-800">Sesi berlangsung: penampil baru masuk di akhir antrean. Penampil yang sudah tampil atau sedang aktif tidak dapat diubah.</p>}
@@ -932,7 +954,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                         const displayStatus = getPerformerQueueStatus(performer, index, currentIndex, active);
                         return (
                           <li key={performer.id} className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 sm:gap-3 sm:p-3 ${active ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'}`}>
-                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${active ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'}`}>{index + 1}</span>
+                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${timerFullscreen ? 'time-queue-rank-number' : ''} ${active ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'}`}>{index + 1}</span>
                             <span className="min-w-0 flex-1">
                               <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                                 <span className="break-words text-sm font-bold text-slate-900">{performer.display_name}</span>
@@ -941,7 +963,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                               <span className="mt-0.5 block text-xs text-slate-500">{formatTimeQueueMinutes(performer.duration_seconds)} menit</span>
                             </span>
                             <div className="flex shrink-0 items-center gap-0.5">
-                              <button type="button" aria-label={`Detail ${performer.display_name}`} title="Detail penampil" onClick={() => setPerformanceDetail(performer)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-blue-700"><Eye className="h-4 w-4" /></button>
+                              <button type="button" aria-label={`Detail ${performer.display_name}`} title="Detail penampil" onClick={() => { setPerformanceDetail(performer); setPerformanceDetailOpen(true); }} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-blue-700"><Eye className="h-4 w-4" /></button>
                               <button type="button" aria-label={`Naikkan ${performer.display_name}`} title="Naikkan" disabled={!canEditQueue || busy || lockedDuringRun || index === 0} onClick={() => void movePerformer(index, -1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
                               <button type="button" aria-label={`Turunkan ${performer.display_name}`} title="Turunkan" disabled={!canEditQueue || busy || lockedDuringRun || index === orderedPerformers.length - 1} onClick={() => void movePerformer(index, 1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
                             </div>
@@ -955,6 +977,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
             </div>
           )}
         </section>
+        </FullscreenPortal>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -991,7 +1014,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                         <span className="mt-0.5 block text-xs text-slate-500">{formatTimeQueueMinutes(performer.duration_seconds)} menit</span>
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
-                        <button type="button" aria-label={`Detail ${performer.display_name}`} title="Detail penampil" onClick={() => setPerformanceDetail(performer)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-blue-700"><Eye className="h-4 w-4" /></button>
+                        <button type="button" aria-label={`Detail ${performer.display_name}`} title="Detail penampil" onClick={() => { setPerformanceDetail(performer); setPerformanceDetailOpen(true); }} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-blue-700"><Eye className="h-4 w-4" /></button>
                         <button type="button" aria-label={`Naikkan ${performer.display_name}`} title={`Naikkan ${performer.display_name}`} disabled={!canEditQueue || busy || lockedDuringRun || index === 0} onClick={() => void movePerformer(index, -1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
                         <button type="button" aria-label={`Turunkan ${performer.display_name}`} title={`Turunkan ${performer.display_name}`} disabled={!canEditQueue || busy || lockedDuringRun || index === orderedPerformers.length - 1} onClick={() => void movePerformer(index, 1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
                       </div>
@@ -1008,9 +1031,11 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
       <AdminModal
         open={performerFormOpen}
         onClose={closePerformerForm}
+        closeAnimationMs={240}
         title={performerIdDraft ? 'Edit Penampil' : 'Tambah Penampil'}
         titleEyebrow="Antrean Penampil"
         portalContainer={timerFullscreen ? timerPanelRef.current : null}
+        panelClassName={timerFullscreen ? 'time-queue-fullscreen-modal' : ''}
         size="md"
       >
           <form onSubmit={(event) => void savePerformer(event)} className="space-y-4">
@@ -1126,15 +1151,17 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
           </form>
       </AdminModal>
 
-      {performanceDetail && (
-        <AdminModal
-          open
-          onClose={() => setPerformanceDetail(null)}
-          portalContainer={timerFullscreen ? timerPanelRef.current : null}
-          title={performanceDetail.display_name}
-          titleEyebrow="Detail penampil"
-          size="sm"
-        >
+      <AdminModal
+        open={performanceDetailOpen}
+        onClose={() => setPerformanceDetailOpen(false)}
+        closeAnimationMs={240}
+        portalContainer={timerFullscreen ? timerPanelRef.current : null}
+        panelClassName={timerFullscreen ? 'time-queue-fullscreen-modal' : ''}
+        title={performanceDetail?.display_name ?? 'Detail penampil'}
+        titleEyebrow="Detail penampil"
+        size="sm"
+      >
+        {performanceDetail && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
               <p className="text-xs font-bold text-slate-600">Status</p>
@@ -1174,7 +1201,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                 disabled={!canEditQueue || busy || performanceDetailIndex < 0 || performanceDetailLocked}
                 onClick={() => {
                   startEditingPerformer(performanceDetail);
-                  setPerformanceDetail(null);
+                  setPerformanceDetailOpen(false);
                 }}
                 className="btn-primary min-h-10 !py-2"
               >
@@ -1185,7 +1212,7 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                 disabled={!canEditQueue || busy || performanceDetailIndex < 0 || performanceDetailActive || performanceDetailLocked}
                 onClick={() => {
                   setPendingConfirmation({ kind: 'delete-performer', performer: performanceDetail });
-                  setPerformanceDetail(null);
+                  setPerformanceDetailOpen(false);
                 }}
                 className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -1193,8 +1220,8 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
               </button>
             </div>
           </div>
-        </AdminModal>
-      )}
+        )}
+      </AdminModal>
 
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex items-center gap-2">
@@ -1230,7 +1257,9 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
       <Modal
         open={settingsModalOpen}
         onClose={() => { if (!busy) setSettingsModalOpen(false); }}
+        closeAnimationMs={240}
         portalContainer={timerFullscreen ? timerPanelRef.current : null}
+        panelClassName={timerFullscreen ? 'time-queue-fullscreen-modal' : ''}
         title="Edit Pengaturan Sesi"
         titleEyebrow="Time Queue"
         size="lg"
@@ -1330,7 +1359,9 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
       <Modal
         open={operatorModalOpen}
         onClose={() => { if (!savingOperators) setOperatorModalOpen(false); }}
+        closeAnimationMs={240}
         portalContainer={timerFullscreen ? timerPanelRef.current : null}
+        panelClassName={timerFullscreen ? 'time-queue-fullscreen-modal' : ''}
         title="Tambah Operator Sesi"
         titleEyebrow="Kelola akses sesi"
         size="lg"
@@ -1386,7 +1417,9 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
       <Modal
         open={Boolean(pendingConfirmation)}
         onClose={() => { if (!busy) setPendingConfirmation(null); }}
+        closeAnimationMs={240}
         portalContainer={timerFullscreen ? timerPanelRef.current : null}
+        panelClassName={timerFullscreen ? 'time-queue-fullscreen-modal' : ''}
         title={pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'reset'
           ? 'Ulangi timer?'
           : pendingConfirmation?.kind === 'control' && pendingConfirmation.action === 'complete'
