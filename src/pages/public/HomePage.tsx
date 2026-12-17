@@ -335,13 +335,13 @@ export function HomePage({ router }: Props) {
   useEffect(() => {
     (async () => {
       const today = new Date().toISOString().slice(0, 10);
-      const [{ data: micData }, { data: allMicData }, { data: eventData }, { data: latestCompletedEventData }, { data: komikaData }, { data: ticketData }, { data: partnerData, error: partnerError }, { data: recapData }] = await Promise.all([
+      const [{ data: micData }, { data: allMicData }, { data: eventData }, { data: latestCompletedEventData }, { data: komikaData }, { data: ticketData, error: ticketError }, { data: partnerData, error: partnerError }, { data: recapData }] = await Promise.all([
         supabase.from('open_mics').select('id, title, slug, poster, date, time, venue, location, maps_url, capacity, status, registration_status').eq('published', true).eq('status', 'upcoming').gte('date', today).order('date', { ascending: true }),
         supabase.from('open_mics').select('id, date, created_at, status, time, slug').eq('published', true),
         supabase.from('events').select('id, title, slug, poster, date, time, venue, location, maps_url, description, status, ticket_sales_mode').eq('published', true).eq('status', 'upcoming').gte('date', today).order('date', { ascending: true }).limit(5),
         supabase.from('events').select('slug, status, date').eq('published', true).or(`status.eq.completed,and(status.eq.upcoming,date.lte.${today})`).order('date', { ascending: false }).order('time', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('komika').select('id, stage_name, slug, photo, photo_card, instagram_url, tiktok_url, youtube_url, specialties').eq('published', true).eq('status', 'active'),
-        supabase.from('event_tickets').select('event_id, price').eq('status', 'active').eq('available_public', true).order('price', { ascending: true }),
+        supabase.from('event_tickets').select('event_id, price').eq('status', 'active').eq('available_public', true),
         supabase.from('partner_page_public').select('id, name, logo_url, category, sort_order').order('sort_order', { ascending: true }).order('name', { ascending: true }),
         supabase.from('annual_recaps').select('year').eq('published', true).order('year', { ascending: false }).limit(1).maybeSingle(),
       ]);
@@ -349,6 +349,8 @@ export function HomePage({ router }: Props) {
       const micsList = (micData as HomeOpenMic[] | null) ?? [];
       const eventsList = (eventData as HomeEvent[] | null) ?? [];
       const komikaList = (komikaData as HomeKomika[] | null) ?? [];
+      if (ticketError) console.error('Gagal memuat harga tiket Event Home.', ticketError);
+
       const prices: Record<string, number> = {};
 
       (ticketData as EventTicket[] | null)?.forEach((ticket) => {

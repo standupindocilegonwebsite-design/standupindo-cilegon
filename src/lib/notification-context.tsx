@@ -221,7 +221,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       status: row.description.split('Status: ').slice(-1)[0] ?? '',
     })));
     setError(null);
-    setRevision((value) => value + 1);
   }, [activeSources, user?.id]);
 
   useEffect(() => {
@@ -232,40 +231,57 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
 
     const broadcast = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(TAB_CHANNEL) : null;
+    let active = true;
+    let resyncTimeout: number | null = null;
+    let refreshAdminDataAfterResync = false;
+    const scheduleResync = (refreshAdminData = false) => {
+      if (!active) return;
+      refreshAdminDataAfterResync = refreshAdminDataAfterResync || refreshAdminData;
+      if (resyncTimeout !== null) window.clearTimeout(resyncTimeout);
+      resyncTimeout = window.setTimeout(() => {
+        resyncTimeout = null;
+        if (!active) return;
+        const shouldRefreshAdminData = refreshAdminDataAfterResync;
+        refreshAdminDataAfterResync = false;
+        void resync().finally(() => {
+          if (active && shouldRefreshAdminData) setRevision((value) => value + 1);
+        });
+      }, 250);
+    };
     setRecords([]);
     void resync();
     const channel = supabase.channel(`admin-notifications-${user.id}-${activeSources.join('-')}`);
     if (activeSources.includes('ticket-orders')) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'ticket_orders' }, () => {
-      void resync();
+      scheduleResync(true);
       broadcast?.postMessage({ type: 'notification-changed' });
     });
     if (activeSources.includes('open-mic')) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'open_mic_registrations' }, () => {
-      void resync();
+      scheduleResync(true);
       broadcast?.postMessage({ type: 'notification-changed' });
     });
     if (activeSources.includes('event-participants')) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'event_participants' }, () => {
-      void resync();
+      scheduleResync(true);
       broadcast?.postMessage({ type: 'notification-changed' });
     });
     if (activeSources.includes('applications')) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'community_applications' }, () => {
-      void resync();
+      scheduleResync(true);
       broadcast?.postMessage({ type: 'notification-changed' });
     });
-    let active = true;
     channel.subscribe((status) => {
       if (!active) return;
       setRealtimeConnected(status === 'SUBSCRIBED');
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
         setChannelRevision((value) => value + 1);
-        void resync();
+        setRevision((value) => value + 1);
       }
     });
 
     const onBroadcast = (event: MessageEvent<{ type?: string }>) => {
-      if (event.data?.type === 'notification-changed' || event.data?.type === 'notification-read') void resync();
+      if (event.data?.type === 'notification-changed') scheduleResync(true);
+      if (event.data?.type === 'notification-read') scheduleResync();
     };
     const resyncOnResume = () => {
-      if (document.visibilityState === 'visible') void resync();
+      if (document.visibilityState === 'visible') scheduleResync(true);
     };
     broadcast?.addEventListener('message', onBroadcast);
     window.addEventListener('pageshow', resyncOnResume);
@@ -274,6 +290,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
+      if (resyncTimeout !== null) window.clearTimeout(resyncTimeout);
       broadcast?.removeEventListener('message', onBroadcast);
       broadcast?.close();
       window.removeEventListener('pageshow', resyncOnResume);

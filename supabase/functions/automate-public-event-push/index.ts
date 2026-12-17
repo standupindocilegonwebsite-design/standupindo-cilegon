@@ -125,8 +125,7 @@ function countdownMessage(kind: EntityKind, days: number, title: string): { titl
   };
 }
 
-function buildNotifications(kind: EntityKind, item: PublicItem, cycle: NotificationCycle, now: number): ScheduledNotification[] {
-  const eventStart = eventStartTime(item);
+function buildNotifications(kind: EntityKind, item: PublicItem, cycle: NotificationCycle, now: number, eventStart: number): ScheduledNotification[] {
   const eventDateAtNine = jakartaDateTime(item.date, 9, 0);
   const cycleStart = Date.parse(cycle.published_at);
   const detailUrl = kind === 'event' ? `/event/${item.slug}` : `/open-mic/${item.slug}`;
@@ -245,7 +244,7 @@ function buildNotifications(kind: EntityKind, item: PublicItem, cycle: Notificat
     });
   }
   const oneDayAfter = eventStart + DAY_MS;
-  if (now >= oneDayAfter) {
+  if (now >= oneDayAfter && now < oneDayAfter + POST_EVENT_WINDOW_MS) {
     due.push({
       stage: 'lineup-h-plus-1',
       scheduledAt: oneDayAfter,
@@ -636,7 +635,17 @@ serve(async (request) => {
     const item = itemsByKind.get(cycle.entity_type)?.get(cycle.entity_id);
     if (!item || item.status === 'cancelled') continue;
     try {
-      const notifications = buildNotifications(cycle.entity_type, item, cycle, now);
+      const eventStart = eventStartTime(item);
+      const lastNotificationAt = eventStart + (cycle.entity_type === 'event' ? 2 * 60 * MINUTE_MS : DAY_MS);
+      if (now >= lastNotificationAt + POST_EVENT_WINDOW_MS) {
+        const { error } = await adminClient.from('push_notification_automation_cycles')
+          .update({ is_active: false })
+          .eq('id', cycle.id)
+          .eq('is_active', true);
+        if (error) throw error;
+        continue;
+      }
+      const notifications = buildNotifications(cycle.entity_type, item, cycle, now, eventStart);
       let lineupContext: OpenMicLineupContext | undefined;
       for (const notification of notifications) {
         let preparedNotification = notification;

@@ -135,30 +135,59 @@ serve(async (request) => {
     if (!userId && !guestToken) return response({ error: 'Token perangkat wajib diisi.' }, 400);
 
     try {
-      let subscription: { id: string } | null = null;
-      let subscriptionError: { message: string } | null = null;
-      if (userId) {
-        const result = await adminClient.from('push_subscriptions').select('id')
-          .eq('user_id', userId).eq('app_identity', appIdentity)
-          .order('created_at', { ascending: false }).limit(1).maybeSingle();
-        subscription = result.data;
-        subscriptionError = result.error;
-        if (!subscription && guestToken && !subscriptionError) {
-          const guestResult = await adminClient.from('push_subscriptions').select('id')
-            .is('user_id', null).eq('guest_token_hash', await sha256(guestToken)).eq('app_identity', appIdentity)
-            .order('created_at', { ascending: false }).limit(1).maybeSingle();
-          subscription = guestResult.data;
-          subscriptionError = guestResult.error;
+      const requestedEndpoint = body.endpoint?.trim();
+      let targetSubscriptionId: string;
+      if (requestedEndpoint) {
+        let endpoint: string;
+        try {
+          endpoint = validateEndpoint(requestedEndpoint);
+        } catch (error) {
+          return response({ error: error instanceof Error ? error.message : 'Endpoint subscription tidak valid.' }, 400);
         }
+
+        const { data: target, error: targetError } = await adminClient.from('push_subscriptions')
+          .select('id, user_id, guest_token_hash, app_identity')
+          .eq('endpoint', endpoint)
+          .maybeSingle();
+        if (targetError) return response({ error: 'Subscription perangkat tidak dapat diperiksa.' }, 500);
+        if (!target) return response({ error: 'Subscription perangkat tidak ditemukan.' }, 404);
+        if (target.app_identity !== appIdentity) return response({ error: 'Subscription tidak sesuai dengan aplikasi ini.' }, 403);
+
+        const guestTokenHash = guestToken ? await sha256(guestToken) : null;
+        const ownsAuthenticatedSubscription = Boolean(userId && target.user_id === userId);
+        const ownsGuestSubscription = Boolean(!userId && !target.user_id && guestTokenHash && target.guest_token_hash === guestTokenHash);
+        if (!ownsAuthenticatedSubscription && !ownsGuestSubscription) {
+          return response({ error: 'Subscription bukan milik perangkat atau akun ini.' }, 403);
+        }
+        targetSubscriptionId = target.id;
       } else {
-        const result = await adminClient.from('push_subscriptions').select('id')
-          .is('user_id', null).eq('guest_token_hash', await sha256(guestToken!)).eq('app_identity', appIdentity)
-          .order('created_at', { ascending: false }).limit(1).maybeSingle();
-        subscription = result.data;
-        subscriptionError = result.error;
+        let subscription: { id: string; app_identity: PushAppIdentity } | null = null;
+        let subscriptionError: { message: string } | null = null;
+        if (userId) {
+          const result = await adminClient.from('push_subscriptions').select('id, app_identity')
+            .eq('user_id', userId).eq('app_identity', appIdentity)
+            .order('created_at', { ascending: false }).limit(1).maybeSingle();
+          subscription = result.data;
+          subscriptionError = result.error;
+          if (!subscription && guestToken && !subscriptionError) {
+            const guestResult = await adminClient.from('push_subscriptions').select('id, app_identity')
+              .is('user_id', null).eq('guest_token_hash', await sha256(guestToken)).eq('app_identity', appIdentity)
+              .order('created_at', { ascending: false }).limit(1).maybeSingle();
+            subscription = guestResult.data;
+            subscriptionError = guestResult.error;
+          }
+        } else {
+          const result = await adminClient.from('push_subscriptions').select('id, app_identity')
+            .is('user_id', null).eq('guest_token_hash', await sha256(guestToken!)).eq('app_identity', appIdentity)
+            .order('created_at', { ascending: false }).limit(1).maybeSingle();
+          subscription = result.data;
+          subscriptionError = result.error;
+        }
+        if (subscriptionError) return response({ error: 'Subscription perangkat tidak dapat diperiksa.' }, 500);
+        if (!subscription) return response({ error: 'Subscription perangkat tidak ditemukan.' }, 404);
+        if (subscription.app_identity !== appIdentity) return response({ error: 'Subscription tidak sesuai dengan aplikasi ini.' }, 403);
+        targetSubscriptionId = subscription.id;
       }
-      if (subscriptionError) return response({ error: 'Subscription perangkat tidak dapat diperiksa.' }, 500);
-      if (!subscription) return response({ error: 'Subscription perangkat tidak ditemukan.' }, 404);
 
       const result = await fetch(`${supabaseUrl}/functions/v1/send-web-push`, {
         method: 'POST',
@@ -169,7 +198,7 @@ serve(async (request) => {
         body: JSON.stringify({
           action: 'test',
           app_identity: appIdentity,
-          target_subscription_id: subscription.id,
+          target_subscription_id: targetSubscriptionId,
           title: 'Test Web Push',
           body: 'Notifikasi Web Push Standupindo Cilegon berhasil diterima.',
           url: appIdentity === 'admin' ? '/admin' : appIdentity === 'member' ? '/member' : '/',

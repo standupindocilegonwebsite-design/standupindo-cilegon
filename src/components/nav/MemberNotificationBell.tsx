@@ -221,13 +221,22 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
     void loadNotifications();
     if (!user?.id) return undefined;
     let active = true;
+    let refreshTimeout: number | null = null;
+    const scheduleLoad = () => {
+      if (!active) return;
+      if (refreshTimeout !== null) window.clearTimeout(refreshTimeout);
+      refreshTimeout = window.setTimeout(() => {
+        refreshTimeout = null;
+        if (active) void loadNotifications();
+      }, 250);
+    };
     const channel = supabase.channel(`member-notifications-${user.id}`);
     channel
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mic_registrations' }, () => void loadNotifications())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_participants' }, () => void loadNotifications())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'evaluations' }, () => void loadNotifications());
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_mic_registrations' }, scheduleLoad)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_participants' }, scheduleLoad)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'evaluations' }, scheduleLoad);
     if (persistentStorageAvailable) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user.id}` }, () => void loadNotifications());
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user.id}` }, scheduleLoad);
     }
     channel.subscribe((status) => {
         if (active && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED')) {
@@ -236,7 +245,7 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
       });
     const refreshOnResume = () => {
       if (document.visibilityState === 'visible') {
-        void loadNotifications();
+        scheduleLoad();
         setChannelRevision((revision) => revision + 1);
       }
     };
@@ -245,6 +254,7 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
     document.addEventListener('visibilitychange', refreshOnResume);
     return () => {
       active = false;
+      if (refreshTimeout !== null) window.clearTimeout(refreshTimeout);
       window.removeEventListener('pageshow', refreshOnResume);
       window.removeEventListener('focus', refreshOnResume);
       document.removeEventListener('visibilitychange', refreshOnResume);

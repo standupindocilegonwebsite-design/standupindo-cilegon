@@ -51,9 +51,10 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
   const [audioMessage, setAudioMessage] = useState('');
   const [wakeLockEnabled, setWakeLockEnabled] = useState(false);
   const [wakeLockMessage, setWakeLockMessage] = useState('');
+  const [isCoarsePointer, setIsCoarsePointer] = useState(() => window.matchMedia('(any-pointer: coarse)').matches);
+  const [autoDesktopFullscreen, setAutoDesktopFullscreen] = useState(() => !window.matchMedia('(any-pointer: coarse)').matches);
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isCoarsePointer, setIsCoarsePointer] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(() => !window.matchMedia('(any-pointer: coarse)').matches);
   const wallClockNow = new Date();
   const clockAnchor = useRef<ServerClockAnchor | null>(null);
   const snapshotRef = useRef<TimeQueueDisplaySnapshot | null>(null);
@@ -153,7 +154,7 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
   useEffect(() => {
     const tick = window.setInterval(() => setNowTick((value) => value + 1), 200);
     const updateFullscreen = () => {
-      const fullscreen = Boolean(document.fullscreenElement) || fallbackFullscreen;
+      const fullscreen = Boolean(document.fullscreenElement) || fallbackFullscreen || autoDesktopFullscreen;
       setIsFullscreen(fullscreen);
       if (!fullscreen) screen.orientation?.unlock?.();
     };
@@ -163,7 +164,7 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
       window.clearInterval(tick);
       document.removeEventListener('fullscreenchange', updateFullscreen);
     };
-  }, [fallbackFullscreen]);
+  }, [autoDesktopFullscreen, fallbackFullscreen]);
 
   const currentPerformer = useMemo(
     () => snapshot?.performers.find((performer) => performer.id === snapshot.session.current_performer_id) ?? null,
@@ -273,15 +274,37 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
   }
 
   async function toggleFullscreen() {
-    if (document.fullscreenElement || fallbackFullscreen) {
-      if (document.fullscreenElement) {
-        try {
-          await document.exitFullscreen();
-        } catch (error) {
-          console.error('Gagal keluar dari mode fullscreen.', error);
-          return;
-        }
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch (error) {
+        console.error('Gagal keluar dari mode fullscreen.', error);
+        return;
       }
+      screen.orientation?.unlock?.();
+      setFallbackFullscreen(false);
+      setAutoDesktopFullscreen(false);
+      setIsFullscreen(false);
+      return;
+    }
+
+    if (autoDesktopFullscreen) {
+      if (!rootRef.current?.requestFullscreen) {
+        setAutoDesktopFullscreen(false);
+        setIsFullscreen(false);
+        return;
+      }
+      try {
+        await rootRef.current.requestFullscreen();
+        setAutoDesktopFullscreen(false);
+        setIsFullscreen(true);
+      } catch (error) {
+        console.error('Browser menolak fullscreen. Tampilan tetap memenuhi viewport.', error);
+      }
+      return;
+    }
+
+    if (fallbackFullscreen) {
       screen.orientation?.unlock?.();
       setFallbackFullscreen(false);
       setIsFullscreen(false);
@@ -327,20 +350,28 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
     );
   }
 
-  const rootClass = `relative bg-[#080E1B] text-white ${isCoarsePointer ? 'h-[100dvh] min-h-0 overflow-hidden' : 'min-h-[100svh] overflow-x-hidden'} ${fallbackFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] overflow-hidden' : ''}`;
+  const rootClass = `relative bg-[#080E1B] text-white ${isCoarsePointer ? 'h-[100dvh] min-h-0 overflow-hidden' : 'min-h-[100svh] overflow-x-hidden'} ${fallbackFullscreen || autoDesktopFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] overflow-hidden' : ''}`;
   const isMobileLayout = isCoarsePointer;
   const compactControls = isFullscreen || isMobileLayout;
   const isDesktopFullscreen = isFullscreen && !isCoarsePointer;
   const clockTime = formatTimeQueueClock(wallClockNow);
   const timerText = `${isOvertime ? '+' : ''}${formatTimeQueueDuration(timerMs)}`;
-  const timerFontScale = 8 / timerText.length;
-  const timerFontSize = isMobileLayout
-    ? `clamp(${2.6 * timerFontScale}rem, min(${17 * timerFontScale}vw, ${20 * timerFontScale}vh), ${12 * timerFontScale}rem)`
-    : isDesktopFullscreen
-      ? `clamp(${7 * timerFontScale}rem, min(${20 * timerFontScale}vw, ${32 * timerFontScale}vh), ${25 * timerFontScale}rem)`
-      : isFullscreen
-        ? `clamp(${3 * timerFontScale}rem, min(${14 * timerFontScale}vw, ${22 * timerFontScale}vh), ${15 * timerFontScale}rem)`
-        : `clamp(${3 * timerFontScale}rem, ${16 * timerFontScale}vw, ${11 * timerFontScale}rem)`;
+  const timerCharacterWidth = timerText.length * 0.54 + 0.06;
+  const mobileLandscape = isMobileLayout && window.innerWidth > window.innerHeight;
+  const timerMaxHeightRatio = isDesktopFullscreen
+    ? 0.6
+    : isMobileLayout
+      ? mobileLandscape ? 0.34 : 0.58
+      : isFullscreen ? 0.5 : 0.42;
+  const horizontalPadding = isMobileLayout || window.innerWidth < 640 ? 32 : 56;
+  const timerAvailableWidth = Math.min(
+    window.innerWidth * 0.95,
+    Math.min(window.innerWidth, 1800) - horizontalPadding,
+  );
+  const timerFontSize = `${Math.max(
+    48,
+    Math.min(timerAvailableWidth / timerCharacterWidth, window.innerHeight * timerMaxHeightRatio),
+  )}px`;
   const timerProgressPercent = currentPerformer
     ? Math.max(0, Math.min(100, (timerMs / Math.max(1, currentPerformer.duration_seconds * 1000)) * 100))
     : 0;
@@ -359,7 +390,7 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
   return (
     <main ref={rootRef} className={rootClass}>
       <div className={`mx-auto flex h-full w-full max-w-[1800px] flex-col ${isMobileLayout ? 'min-h-0 px-4 py-3' : 'min-h-[100svh] px-4 pb-5 pt-4 sm:px-7 sm:pt-6 landscape:justify-center'}`}>
-        <header className={`flex items-start justify-between gap-3 ${isMobileLayout ? 'hidden' : ''}`}>
+        <header className={`flex items-start justify-between gap-3 ${isFullscreen ? 'hidden' : ''}`}>
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300 sm:text-xs">STANDUPINDO CILEGON · TIME QUEUE</p>
             <h1 className="mt-1 truncate text-base font-extrabold text-white sm:text-xl">{snapshot.session.name}</h1>
@@ -375,8 +406,8 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
         </header>
 
         <div className={`flex flex-wrap gap-2 ${isMobileLayout ? 'my-1 justify-end' : 'my-4 sm:my-5'}`}>
-          <button type="button" aria-label={isFullscreen ? 'Keluar fullscreen' : 'Aktifkan fullscreen'} title={isFullscreen ? 'Keluar fullscreen' : 'Fullscreen'} onClick={() => void toggleFullscreen()} className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white hover:bg-white/10 ${compactControls ? 'h-9 min-h-9 w-9 justify-center px-0' : 'px-3'}`}>
-            {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}{!compactControls && 'Fullscreen'}
+          <button type="button" aria-label={autoDesktopFullscreen ? 'Aktifkan fullscreen browser' : isFullscreen ? 'Keluar fullscreen' : 'Aktifkan fullscreen'} title={autoDesktopFullscreen ? 'Fullscreen browser' : isFullscreen ? 'Keluar fullscreen' : 'Fullscreen'} onClick={() => void toggleFullscreen()} className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white hover:bg-white/10 ${compactControls ? 'h-9 min-h-9 w-9 justify-center px-0' : 'px-3'}`}>
+            {isFullscreen && !autoDesktopFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}{!compactControls && 'Fullscreen'}
           </button>
           <button
             type="button"

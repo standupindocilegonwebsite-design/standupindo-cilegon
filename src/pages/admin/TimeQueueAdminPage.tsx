@@ -36,12 +36,13 @@ function getStatusClass(session: TimeQueueSession) {
 }
 
 export function TimeQueueAdminPage({ router, sessionId }: { router: Router; sessionId: string | null }) {
-  if (sessionId) return <TimeQueueOperatorPage sessionId={sessionId} />;
+  if (sessionId) return <TimeQueueOperatorPage sessionId={sessionId} router={router} />;
   return <TimeQueueSessionsPage router={router} />;
 }
 
 function TimeQueueSessionsPage({ router }: { router: Router }) {
   const { isAdmin } = useAuth();
+  const [canCreateSession, setCanCreateSession] = useState(isAdmin);
   const [sessions, setSessions] = useState<TimeQueueSession[]>([]);
   const [events, setEvents] = useState<SelectableRecord[]>([]);
   const [openMics, setOpenMics] = useState<SelectableRecord[]>([]);
@@ -75,6 +76,29 @@ function TimeQueueSessionsPage({ router }: { router: Router }) {
   }, [showBanner]);
 
   useEffect(() => { void loadSessions(); }, [loadSessions]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      setCanCreateSession(true);
+      return;
+    }
+
+    let active = true;
+    void supabase.from('time_queue_session_operators')
+      .select('session_id')
+      .limit(1)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.error('Gagal memeriksa akses pembuatan sesi Time Queue.', error);
+          showBanner('Hak akses operator Time Queue gagal diperiksa.', 'error');
+          return;
+        }
+        setCanCreateSession(Boolean(data?.length));
+      });
+
+    return () => { active = false; };
+  }, [isAdmin, showBanner]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -164,7 +188,7 @@ function TimeQueueSessionsPage({ router }: { router: Router }) {
         </section>
       )}
 
-      {isAdmin && (
+      {canCreateSession && (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div>
             <h2 className="text-base font-extrabold text-slate-900">Buat Sesi Baru</h2>
@@ -208,50 +232,54 @@ function TimeQueueSessionsPage({ router }: { router: Router }) {
           </div>
         )}
       </section>
-      <p className="flex items-start gap-2 rounded-xl bg-blue-50 px-3 py-2.5 text-xs leading-5 text-blue-900"><Users className="mt-0.5 h-4 w-4 shrink-0" />Operator yang ditugaskan membuka sesi menggunakan akunnya sendiri dan tautan operator yang dibagikan Admin Penuh.</p>
+      <p className="flex items-start gap-2 rounded-xl bg-blue-50 px-3 py-2.5 text-xs leading-5 text-blue-900"><Users className="mt-0.5 h-4 w-4 shrink-0" />{isAdmin ? 'Operator yang ditugaskan membuka sesi menggunakan akunnya sendiri dan tautan operator yang dibagikan Admin Penuh.' : 'Operator yang sudah ditugaskan dapat membuat sesi sendiri. Pembuat sesi otomatis mendapat akses sebagai operator.'}</p>
 
       <AdminModal open={createModalOpen} onClose={() => { if (!saving) setCreateModalOpen(false); }} title="Buat Sesi Time Queue" titleEyebrow="Operasional Panggung" size="lg">
         <form onSubmit={(event) => void createSession(event)} className="space-y-4">
           {banner && <StatusBanner message={banner.message} variant={banner.variant} onDismiss={() => setBanner(null)} />}
           <div className="rounded-2xl bg-blue-50 p-4 text-sm leading-6 text-blue-900 ring-1 ring-blue-100">
-            Buat sesi khusus untuk acara ini. Antrean, operator, timer, dan tautan display akan dikelola terpisah.
+            {isAdmin
+              ? 'Buat sesi khusus untuk acara ini. Antrean, operator, timer, dan tautan display akan dikelola terpisah.'
+              : 'Sesi ini akan dibuat atas nama akun Anda dan Anda otomatis mendapat akses operator. Antrean, timer, dan tautan display akan dikelola terpisah.'}
           </div>
           <label className="block">
             <span className="label-field">Nama sesi</span>
             <input autoFocus required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} className="input-field" placeholder="Contoh: Open Mic Jumat" />
           </label>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="label-field">Hubungkan ke Event <span className="font-normal text-slate-400">(Opsional)</span></span>
-              <SearchableEventSelect
-                id="time-queue-event"
-                options={events}
-                value={eventId}
-                onChange={(value) => { setEventId(value); if (value) setOpenMicId(''); }}
-                allLabel="Pilih Event"
-                emptyLabel="Tidak dihubungkan"
-                ariaLabel="Hubungkan ke Event"
-                includeAllOption={false}
-                searchPlaceholder="Cari nama Event..."
-                noResultsLabel={events.length ? 'Event tidak ditemukan.' : 'Belum ada Event untuk dipilih.'}
-              />
-            </label>
-            <label className="block">
-              <span className="label-field">Hubungkan ke Open Mic <span className="font-normal text-slate-400">(Opsional)</span></span>
-              <SearchableEventSelect
-                id="time-queue-open-mic"
-                options={openMics}
-                value={openMicId}
-                onChange={(value) => { setOpenMicId(value); if (value) setEventId(''); }}
-                allLabel="Pilih Open Mic"
-                emptyLabel="Tidak dihubungkan"
-                ariaLabel="Hubungkan ke Open Mic"
-                includeAllOption={false}
-                searchPlaceholder="Cari nama Open Mic..."
-                noResultsLabel={openMics.length ? 'Open Mic tidak ditemukan.' : 'Belum ada Open Mic untuk dipilih.'}
-              />
-            </label>
-          </div>
+          {isAdmin && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className="label-field">Hubungkan ke Event <span className="font-normal text-slate-400">(Opsional)</span></span>
+                <SearchableEventSelect
+                  id="time-queue-event"
+                  options={events}
+                  value={eventId}
+                  onChange={(value) => { setEventId(value); if (value) setOpenMicId(''); }}
+                  allLabel="Pilih Event"
+                  emptyLabel="Tidak dihubungkan"
+                  ariaLabel="Hubungkan ke Event"
+                  includeAllOption={false}
+                  searchPlaceholder="Cari nama Event..."
+                  noResultsLabel={events.length ? 'Event tidak ditemukan.' : 'Belum ada Event untuk dipilih.'}
+                />
+              </label>
+              <label className="block">
+                <span className="label-field">Hubungkan ke Open Mic <span className="font-normal text-slate-400">(Opsional)</span></span>
+                <SearchableEventSelect
+                  id="time-queue-open-mic"
+                  options={openMics}
+                  value={openMicId}
+                  onChange={(value) => { setOpenMicId(value); if (value) setEventId(''); }}
+                  allLabel="Pilih Open Mic"
+                  emptyLabel="Tidak dihubungkan"
+                  ariaLabel="Hubungkan ke Open Mic"
+                  includeAllOption={false}
+                  searchPlaceholder="Cari nama Open Mic..."
+                  noResultsLabel={openMics.length ? 'Open Mic tidak ditemukan.' : 'Belum ada Open Mic untuk dipilih.'}
+                />
+              </label>
+            </div>
+          )}
           <label className="block">
             <span className="label-field">Aksi setelah pindah</span>
             <AdminFormSelect

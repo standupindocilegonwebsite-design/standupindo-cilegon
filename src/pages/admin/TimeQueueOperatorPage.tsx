@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Eye, ExternalLink, Link2, LoaderCircle, Maximize, Minimize, Pause, Pencil, Play, Plus, Radio, RefreshCw, RotateCcw, Save, Search, SkipBack, SkipForward, Square, Trash2, Users, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Eye, ExternalLink, GripVertical, Link2, LoaderCircle, Maximize, Minimize, Pause, Pencil, Play, Plus, Radio, RefreshCw, RotateCcw, Save, Search, SkipBack, SkipForward, Square, Trash2, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
 import { AdminModal } from '@/components/admin/AdminModal';
@@ -9,6 +9,7 @@ import { AdminFormSelect } from '@/components/ui/AdminFormSelect';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBanner, type StatusBannerVariant } from '@/components/ui/StatusBanner';
 import { acquireBodyScrollLock } from '@/lib/body-scroll-lock';
+import type { Router } from '@/lib/router';
 import {
   createServerClockAnchor,
   estimateServerNow,
@@ -33,8 +34,19 @@ type OperatorSnapshot = {
   session: TimeQueueSession;
   performers: TimeQueuePerformer[];
 };
+type SelectableRecord = { id: string; title: string; poster: string | null };
 type KomikaOption = { id: string; stage_name: string };
 type AdminListResponse = { admins?: TimeQueueOperatorAccount[]; error?: string };
+type PerformerDragVisual = {
+  performer: TimeQueuePerformer;
+  active: boolean;
+  status: ReturnType<typeof getPerformerQueueStatus>;
+  pointerX: number;
+  pointerY: number;
+  offsetX: number;
+  offsetY: number;
+  width: number;
+};
 type MemberListResponse = {
   members?: Array<{
     id: string;
@@ -93,14 +105,19 @@ function getPerformanceSummary(performer: TimeQueuePerformer) {
 
 function getPerformerQueueStatus(
   performer: TimeQueuePerformer,
-  index: number,
-  currentIndex: number,
   active: boolean,
+  sessionStatus: TimeQueueSession['status'],
 ) {
-  if (typeof performer.actual_duration_seconds === 'number' || (currentIndex >= 0 && index < currentIndex)) {
+  if (
+    active
+    && sessionStatus !== 'completed'
+    && (sessionStatus !== 'idle' || performer.actual_duration_seconds === null)
+  ) {
+    return { label: 'Sedang Tampil', className: 'bg-blue-700 text-white' };
+  }
+  if (typeof performer.actual_duration_seconds === 'number') {
     return { label: 'Sudah Tampil', className: 'bg-emerald-600 text-white' };
   }
-  if (active) return { label: 'Sedang Tampil', className: 'bg-blue-700 text-white' };
   return { label: 'Belum Tampil', className: 'bg-slate-600 text-white' };
 }
 
@@ -108,7 +125,7 @@ function FullscreenPortal({ active, children }: { active: boolean; children: Rea
   return active ? createPortal(children, document.body) : children;
 }
 
-export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
+export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string; router: Router }) {
   const { isAdmin } = useAuth();
   const [session, setSession] = useState<TimeQueueSession | null>(null);
   const [performers, setPerformers] = useState<TimeQueuePerformer[]>([]);
@@ -122,6 +139,17 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
   const [isConnected, setIsConnected] = useState(false);
   const [nowTick, setNowTick] = useState(0);
   const [displayLink, setDisplayLink] = useState('');
+  const [displayLinkModalOpen, setDisplayLinkModalOpen] = useState(false);
+  const [createSessionModalOpen, setCreateSessionModalOpen] = useState(false);
+  const [creatingSession, setCreatingSession] = useState(false);
+  const [createSessionName, setCreateSessionName] = useState('');
+  const [createSessionEventId, setCreateSessionEventId] = useState('');
+  const [createSessionOpenMicId, setCreateSessionOpenMicId] = useState('');
+  const [createSessionNextBehavior, setCreateSessionNextBehavior] = useState<TimeQueueNextBehavior>('stop');
+  const [createSessionEvents, setCreateSessionEvents] = useState<SelectableRecord[]>([]);
+  const [createSessionOpenMics, setCreateSessionOpenMics] = useState<SelectableRecord[]>([]);
+  const [createdSession, setCreatedSession] = useState<{ id: string; displayLink: string } | null>(null);
+  const [createSessionMessage, setCreateSessionMessage] = useState('');
   const [timerFullscreen, setTimerFullscreen] = useState(false);
   const [fallbackTimerFullscreen, setFallbackTimerFullscreen] = useState(false);
   const [fullscreenExiting, setFullscreenExiting] = useState(false);
@@ -130,6 +158,9 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
   const [performanceDetailOpen, setPerformanceDetailOpen] = useState(false);
   const [queueManagerOpen, setQueueManagerOpen] = useState(false);
   const [queueManagerClosing, setQueueManagerClosing] = useState(false);
+  const [draggedPerformerId, setDraggedPerformerId] = useState<string | null>(null);
+  const [performerDragVisual, setPerformerDragVisual] = useState<PerformerDragVisual | null>(null);
+  const [queueDragPreviewIds, setQueueDragPreviewIds] = useState<string[] | null>(null);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [operatorModalOpen, setOperatorModalOpen] = useState(false);
@@ -154,6 +185,36 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
   const timerPanelRef = useRef<HTMLElement>(null);
   const fullscreenExitTimer = useRef<number | null>(null);
   const queueManagerCloseTimer = useRef<number | null>(null);
+  const queueDragPointerId = useRef<number | null>(null);
+  const queueDragPerformerId = useRef<string | null>(null);
+  const queueDragStartOrder = useRef<string[] | null>(null);
+  const queueDragOrder = useRef<string[] | null>(null);
+  const queueDragList = useRef<HTMLOListElement | null>(null);
+  const queueDragPreviousTops = useRef<Map<string, number> | null>(null);
+  const queueDragPositionAnimations = useRef(new WeakMap<HTMLElement, Animation>());
+
+  useLayoutEffect(() => {
+    const list = queueDragList.current;
+    const previousTops = queueDragPreviousTops.current;
+    queueDragList.current = null;
+    queueDragPreviousTops.current = null;
+    if (!queueDragPreviewIds || !list || !previousTops || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    list.querySelectorAll<HTMLElement>('[data-time-queue-performer-id]').forEach((card) => {
+      const performerId = card.dataset.timeQueuePerformerId;
+      const previousTop = performerId ? previousTops.get(performerId) : undefined;
+      if (previousTop === undefined) return;
+      const offsetY = previousTop - card.getBoundingClientRect().top;
+      if (offsetY !== 0) {
+        queueDragPositionAnimations.current.get(card)?.cancel();
+        const animation = card.animate(
+          [{ transform: `translateY(${offsetY}px)` }, { transform: 'translateY(0)' }],
+          { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+        );
+        queueDragPositionAnimations.current.set(card, animation);
+      }
+    });
+  }, [queueDragPreviewIds]);
 
   useEffect(() => {
     const syncFullscreenState = () => {
@@ -186,6 +247,30 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     if (!fallbackTimerFullscreen) return undefined;
     return acquireBodyScrollLock();
   }, [fallbackTimerFullscreen]);
+
+  useEffect(() => {
+    if (!createSessionModalOpen || !isAdmin) return undefined;
+    let active = true;
+    void Promise.all([
+      supabase.from('events').select('id, title, poster').order('date', { ascending: false }),
+      supabase.from('open_mics').select('id, title, poster').order('date', { ascending: false }),
+    ]).then(([eventResult, openMicResult]) => {
+      if (!active) return;
+      if (eventResult.error) {
+        console.error('Gagal memuat daftar Event untuk sesi Time Queue baru.', eventResult.error);
+        setCreateSessionMessage('Daftar Event gagal dimuat.');
+        return;
+      }
+      if (openMicResult.error) {
+        console.error('Gagal memuat daftar Open Mic untuk sesi Time Queue baru.', openMicResult.error);
+        setCreateSessionMessage('Daftar Open Mic gagal dimuat.');
+        return;
+      }
+      setCreateSessionEvents((eventResult.data as SelectableRecord[]) ?? []);
+      setCreateSessionOpenMics((openMicResult.data as SelectableRecord[]) ?? []);
+    });
+    return () => { active = false; };
+  }, [createSessionModalOpen, isAdmin]);
 
   const loadSnapshot = useCallback(async () => {
     const requestStart = performance.now();
@@ -324,6 +409,14 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     : session?.status === 'completed' ? 0 : remainingMs ?? 0;
   const isOvertime = Boolean(remainingMs !== null && remainingMs < 0 && session?.status !== 'completed');
   const orderedPerformers = useMemo(() => [...performers].sort((first, second) => first.sort_order - second.sort_order), [performers]);
+  const queueDisplayPerformers = useMemo(() => {
+    if (!queueDragPreviewIds) return orderedPerformers;
+    const performersById = new Map(orderedPerformers.map((performer) => [performer.id, performer]));
+    return queueDragPreviewIds.flatMap((id) => {
+      const performer = performersById.get(id);
+      return performer ? [performer] : [];
+    });
+  }, [orderedPerformers, queueDragPreviewIds]);
   const latestPerformance = useMemo(
     () => performers
       .filter((performer): performer is TimeQueuePerformer & { actual_duration_seconds: number; completed_at: string } => (
@@ -384,9 +477,9 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     : -1;
   const performanceDetailActive = performanceDetail?.id === session?.current_performer_id;
   const performanceDetailLocked = session?.status === 'running'
-    && (currentIndex < 0 || performanceDetailIndex <= currentIndex);
+    && (performanceDetailActive || typeof performanceDetail?.actual_duration_seconds === 'number');
   const performanceDetailStatus = performanceDetail && performanceDetailIndex >= 0
-    ? getPerformerQueueStatus(performanceDetail, performanceDetailIndex, currentIndex, Boolean(performanceDetailActive))
+    ? getPerformerQueueStatus(performanceDetail, Boolean(performanceDetailActive), session?.status ?? 'completed')
     : null;
   const canEditQueue = Boolean(session && session.status !== 'completed' && !session.archived_at);
   const canEditSettings = Boolean(session && session.status !== 'running' && session.status !== 'completed' && !session.archived_at);
@@ -527,25 +620,174 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     await loadSnapshot();
   }
 
-  async function movePerformer(index: number, direction: -1 | 1) {
-    if (!session || !canEditQueue) return;
-    const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= orderedPerformers.length) return;
-    if (session.status === 'running' && (currentIndex < 0 || index <= currentIndex || targetIndex <= currentIndex)) return;
-    const reordered = [...orderedPerformers];
-    [reordered[index], reordered[targetIndex]] = [reordered[targetIndex], reordered[index]];
+  async function savePerformerOrder(performerIds: string[]) {
+    if (!session || !canEditQueue || busy) {
+      setQueueDragPreviewIds(null);
+      return;
+    }
     setBusy(true);
     const { error } = await supabase.rpc('time_queue_reorder_performers', {
       p_session_id: session.id,
       p_expected_version: session.version,
-      p_performer_ids: reordered.map((performer) => performer.id),
+      p_performer_ids: performerIds,
     });
     setBusy(false);
     if (error) {
+      setQueueDragPreviewIds(null);
       setBanner({ message: makeError(error), variant: 'error' });
       console.error('Gagal mengubah urutan antrean Time Queue.', error);
       if (error.code === '40001') await loadSnapshot();
       return;
+    }
+    await loadSnapshot();
+    setQueueDragPreviewIds(null);
+  }
+
+  async function movePerformer(index: number, direction: -1 | 1) {
+    if (!session || !canEditQueue || busy) return;
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= queueDisplayPerformers.length) return;
+    const reordered = [...queueDisplayPerformers];
+    [reordered[index], reordered[targetIndex]] = [reordered[targetIndex], reordered[index]];
+    await savePerformerOrder(reordered.map((performer) => performer.id));
+  }
+
+  function handlePerformerReorderKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.key === 'ArrowUp' && index > 0) {
+      event.preventDefault();
+      void movePerformer(index, -1);
+    } else if (event.key === 'ArrowDown' && index < queueDisplayPerformers.length - 1) {
+      event.preventDefault();
+      void movePerformer(index, 1);
+    }
+  }
+
+  function startPerformerDrag(event: React.PointerEvent<HTMLButtonElement>, performerId: string) {
+    if (event.button !== 0 || !session || !canEditQueue || busy || queueDragPointerId.current !== null) return;
+    const order = queueDisplayPerformers.map((performer) => performer.id);
+    if (!order.includes(performerId)) return;
+    const list = event.currentTarget.closest('ol');
+    const card = event.currentTarget.closest<HTMLElement>('[data-time-queue-performer-id]');
+    const performer = queueDisplayPerformers.find((item) => item.id === performerId);
+    const rect = card?.getBoundingClientRect();
+    if (!list || !card || !performer || !rect) return;
+    event.preventDefault();
+    list.setPointerCapture(event.pointerId);
+    queueDragPointerId.current = event.pointerId;
+    queueDragPerformerId.current = performerId;
+    queueDragStartOrder.current = order;
+    queueDragOrder.current = order;
+    queueDragList.current = list;
+    setPerformerDragVisual({
+      performer,
+      active: performer.id === session.current_performer_id,
+      status: getPerformerQueueStatus(performer, performer.id === session.current_performer_id, session.status),
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      width: rect.width,
+    });
+    setDraggedPerformerId(performerId);
+    setQueueDragPreviewIds(order);
+  }
+
+  function updatePerformerDrag(event: React.PointerEvent<HTMLOListElement>) {
+    if (queueDragPointerId.current !== event.pointerId) return;
+    setPerformerDragVisual((visual) => visual
+      ? { ...visual, pointerX: event.clientX, pointerY: event.clientY }
+      : visual);
+    const draggedId = queueDragPerformerId.current;
+    const order = queueDragOrder.current;
+    if (!draggedId || !order) return;
+
+    const target = document.elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-time-queue-performer-id]');
+    const targetId = target?.dataset.timeQueuePerformerId;
+    if (!targetId || targetId === draggedId) return;
+
+    const sourceIndex = order.indexOf(draggedId);
+    const targetIndex = order.indexOf(targetId);
+    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;
+
+    queueDragPreviousTops.current = new Map(
+      Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-time-queue-performer-id]'))
+        .flatMap((card) => {
+          const performerId = card.dataset.timeQueuePerformerId;
+          return performerId ? [[performerId, card.getBoundingClientRect().top] as const] : [];
+        }),
+    );
+    queueDragList.current = event.currentTarget;
+    const nextOrder = [...order];
+    nextOrder.splice(sourceIndex, 1);
+    nextOrder.splice(targetIndex, 0, draggedId);
+    queueDragOrder.current = nextOrder;
+    setQueueDragPreviewIds(nextOrder);
+  }
+
+  function clearPerformerDrag(keepPreview = false) {
+    queueDragPointerId.current = null;
+    queueDragPerformerId.current = null;
+    queueDragStartOrder.current = null;
+    queueDragOrder.current = null;
+    queueDragList.current = null;
+    queueDragPreviousTops.current = null;
+    setDraggedPerformerId(null);
+    setPerformerDragVisual(null);
+    if (!keepPreview) setQueueDragPreviewIds(null);
+  }
+
+  function finishPerformerDrag(event: React.PointerEvent<HTMLOListElement>) {
+    if (queueDragPointerId.current !== event.pointerId) return;
+    const initialOrder = queueDragStartOrder.current;
+    const finalOrder = queueDragOrder.current;
+    const changed = Boolean(initialOrder && finalOrder && initialOrder.some((id, index) => id !== finalOrder[index]));
+    clearPerformerDrag(changed);
+    if (changed && finalOrder) {
+      setQueueDragPreviewIds(finalOrder);
+      void savePerformerOrder(finalOrder);
+    }
+  }
+
+  function cancelPerformerDrag(event: React.PointerEvent<HTMLOListElement>) {
+    if (queueDragPointerId.current === event.pointerId) clearPerformerDrag();
+  }
+
+  async function playPerformer(performer: TimeQueuePerformer) {
+    if (!session || !canControl || busy || performer.id === session.current_performer_id) return;
+    setBusy(true);
+    setBanner(null);
+    const requestStart = performance.now();
+    const { data, error } = await supabase.rpc('time_queue_play_performer', {
+      p_session_id: session.id,
+      p_expected_version: session.version,
+      p_performer_id: performer.id,
+    });
+    const requestEnd = performance.now();
+    setBusy(false);
+    if (error) {
+      setBanner({ message: makeError(error), variant: 'error' });
+      console.error(`Gagal memulai penampil ${performer.display_name} dari antrean Time Queue.`, error);
+      if (error.code === '40001') await loadSnapshot();
+      return;
+    }
+
+    const result = data as { server_now?: string; performance_result?: TimeQueuePerformanceResult | null } | null;
+    if (result?.server_now) clockAnchor.current = createServerClockAnchor(result.server_now, requestStart, requestEnd);
+    if (result?.performance_result) {
+      const performanceResult = result.performance_result;
+      const difference = performanceResult.difference_seconds;
+      const differenceLabel = difference < 0
+        ? `under ${formatTimeQueueDuration(Math.abs(difference) * 1000)}`
+        : difference > 0
+          ? `over ${formatTimeQueueDuration(difference * 1000)}`
+          : 'tepat waktu';
+      setBanner({
+        message: `${performanceResult.display_name}: terpakai ${formatTimeQueueDuration(performanceResult.actual_duration_seconds * 1000)} dari ${formatTimeQueueDuration(performanceResult.planned_duration_seconds * 1000)} (${differenceLabel}). ${performer.display_name} langsung dimulai.`,
+        variant: difference > 0 ? 'error' : 'success',
+      });
+    } else {
+      setBanner({ message: `${performer.display_name} langsung dimulai.`, variant: 'success' });
     }
     await loadSnapshot();
   }
@@ -778,6 +1020,62 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
     }, duration);
   }
 
+  function openCreateSessionModal() {
+    setCreateSessionName('');
+    setCreateSessionEventId('');
+    setCreateSessionOpenMicId('');
+    setCreateSessionNextBehavior(session?.next_behavior ?? 'stop');
+    setCreatedSession(null);
+    setCreateSessionMessage('');
+    setCreateSessionModalOpen(true);
+  }
+
+  async function createSessionFromFullscreen(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!createSessionName.trim() || creatingSession) return;
+    setCreatingSession(true);
+    setCreateSessionMessage('');
+    const displayToken = generateDisplayToken();
+    try {
+      const { data, error } = await supabase.rpc('time_queue_create_session', {
+        p_name: createSessionName.trim(),
+        p_display_token: displayToken,
+        p_event_id: isAdmin ? createSessionEventId || null : null,
+        p_open_mic_id: isAdmin ? createSessionOpenMicId || null : null,
+        p_next_behavior: createSessionNextBehavior,
+      });
+      if (error || typeof data !== 'string') {
+        const message = error ? makeError(error) : 'Database tidak mengembalikan ID sesi.';
+        console.error('Gagal membuat sesi Time Queue dari tampilan operator.', error ?? message);
+        setCreateSessionMessage(message);
+        return;
+      }
+      setCreatedSession({ id: data, displayLink: `${window.location.origin}/stage/${displayToken}` });
+    } catch (error) {
+      console.error('Permintaan pembuatan sesi Time Queue gagal dijalankan.', error);
+      setCreateSessionMessage(error instanceof Error ? error.message : 'Permintaan gagal. Coba lagi.');
+    } finally {
+      setCreatingSession(false);
+    }
+  }
+
+  async function copyCreatedSessionLink() {
+    if (!createdSession) return;
+    try {
+      await navigator.clipboard.writeText(createdSession.displayLink);
+      setCreateSessionMessage('Tautan display berhasil disalin.');
+    } catch (error) {
+      console.error('Gagal menyalin tautan display sesi baru.', error);
+      setCreateSessionMessage('Tautan tidak dapat disalin. Salin tautan dari kolom di atas.');
+    }
+  }
+
+  function openCreatedSession() {
+    if (!createdSession) return;
+    setCreateSessionModalOpen(false);
+    router.navigate(`${router.path.startsWith('/member/') ? '/member' : '/admin'}/time-queue/${createdSession.id}`);
+  }
+
   if (loading && !session) {
     return <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />Memuat sesi Time Queue...</div>;
   }
@@ -900,6 +1198,25 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                     <Plus className="h-4 w-4" /><span className={controlLabelClass}>Tambah</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  aria-label="Sinkronkan sesi"
+                  title="Sinkronkan sesi"
+                  disabled={loading || busy}
+                  onClick={() => void refresh()}
+                  className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition disabled:cursor-wait disabled:opacity-50 ${timerFullscreen ? 'h-10 w-10 border border-white/10 bg-white/[0.06] p-0 text-white hover:bg-white/10' : 'border border-white/15 bg-white/5 px-3 text-white hover:bg-white/10'}`}
+                >
+                  <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /><span className={controlLabelClass}>Sinkronkan</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Tautan display"
+                  title="Tautan display"
+                  onClick={() => setDisplayLinkModalOpen(true)}
+                  className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition ${timerFullscreen ? 'h-10 w-10 border border-white/10 bg-white/[0.06] p-0 text-white hover:bg-white/10' : 'border border-white/15 bg-white/5 px-3 text-white hover:bg-white/10'}`}
+                >
+                  <Link2 className="h-4 w-4" /><span className={controlLabelClass}>Tautan display</span>
+                </button>
                 <button type="button" aria-label="Kelola antrean" title="Kelola antrean" onClick={openQueueFromPreview} className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition ${timerFullscreen ? 'h-10 w-10 border border-white/10 bg-white/[0.06] p-0 text-white hover:bg-white/10' : 'border border-white/15 bg-white/5 px-3 text-white hover:bg-white/10'}`}>
                   <Users className="h-4 w-4" /><span className={controlLabelClass}>Kelola antrean</span>
                 </button>
@@ -939,22 +1256,82 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                   <button type="button" aria-label="Tutup kelola antrean" onClick={closeQueueManager} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-slate-200"><X className="h-5 w-5" /></button>
                 </header>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
-                  {session.status === 'running' && <p className="mb-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-800">Sesi berlangsung: penampil baru masuk di akhir antrean. Penampil yang sudah tampil atau sedang aktif tidak dapat diubah.</p>}
-                  {session.status === 'completed' && !session.archived_at && <p className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">Buka kembali sesi melalui kontrol operator sebelum mengubah antrean.</p>}
-                  <button type="button" disabled={!canEditQueue || busy} onClick={addPerformerFromPreview} className="mb-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-extrabold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
-                    <Plus className="h-4 w-4" />Tambah penampil
-                  </button>
+                  {session.status === 'completed' || session.archived_at ? (
+                    <div className={`mb-3 rounded-xl border p-3 ${timerFullscreen ? 'border-blue-300/30 bg-blue-500/10 text-blue-100' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
+                      <p className="text-xs font-semibold leading-5">
+                        {session.archived_at
+                          ? 'Sesi ini sudah diarsipkan dan tidak dapat dibuka kembali.'
+                          : 'Sesi sudah selesai. Buka kembali sesi untuk mengelola antrean atau memulai timer lagi.'}
+                      </p>
+                      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                        {session.status === 'completed' && !session.archived_at && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setPendingConfirmation({ kind: 'reopen-session' })}
+                            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 text-xs font-extrabold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <RotateCcw className="h-4 w-4" />Buka kembali sesi
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={openCreateSessionModal}
+                          className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-extrabold transition ${timerFullscreen ? 'border-white/15 bg-white/10 text-white hover:bg-white/15' : 'border-blue-200 bg-white text-blue-800 hover:bg-blue-100'}`}
+                        >
+                          <Plus className="h-4 w-4" />Buat sesi baru
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mb-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-800">Tahan badge nomor untuk menggeser urutan. Tekan tombol Putar untuk langsung memulai penampil pilihan; jika timer berjalan, durasi penampil aktif akan dicatat.</p>
+                  )}
+                  {(session.status === 'idle' || session.status === 'paused') && !session.archived_at && (
+                    <button
+                      type="button"
+                      disabled={busy || !canControl || performers.length === 0}
+                      onClick={() => void runControl('start')}
+                      className="mb-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      {session.pending_start_confirmation ? 'Konfirmasi mulai' : session.status === 'paused' ? 'Lanjutkan timer' : 'Mulai sesi'}
+                    </button>
+                  )}
+                  {!session.archived_at && session.status !== 'completed' && (
+                    <button type="button" disabled={!canEditQueue || busy} onClick={addPerformerFromPreview} className="mb-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-extrabold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                      <Plus className="h-4 w-4" />Tambah penampil
+                    </button>
+                  )}
                   {orderedPerformers.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Belum ada penampil. Tambahkan Komika atau isi nama secara manual.</div>
                   ) : (
-                    <ol className="space-y-2">
-                      {orderedPerformers.map((performer, index) => {
+                    <ol
+                      className="space-y-2"
+                      onPointerMove={updatePerformerDrag}
+                      onPointerUp={finishPerformerDrag}
+                      onPointerCancel={cancelPerformerDrag}
+                    >
+                      {queueDisplayPerformers.map((performer, index) => {
                         const active = performer.id === session.current_performer_id;
-                        const lockedDuringRun = session.status === 'running' && (currentIndex < 0 || index <= currentIndex);
-                        const displayStatus = getPerformerQueueStatus(performer, index, currentIndex, active);
+                        const displayStatus = getPerformerQueueStatus(performer, active, session.status);
                         return (
-                          <li key={performer.id} className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 sm:gap-3 sm:p-3 ${active ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'}`}>
-                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${timerFullscreen ? 'time-queue-rank-number' : ''} ${active ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'}`}>{index + 1}</span>
+                          <li
+                            key={performer.id}
+                            data-time-queue-performer-id={performer.id}
+                            className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 sm:gap-3 sm:p-3 ${active ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'} ${draggedPerformerId === performer.id ? 'time-queue-performer-dragging' : ''}`}
+                          >
+                            <button
+                              type="button"
+                              aria-label={`Ubah urutan ${performer.display_name}`}
+                              aria-keyshortcuts="ArrowUp ArrowDown"
+                              title="Tahan lalu geser, atau gunakan tombol panah atas/bawah saat terfokus"
+                              onKeyDown={(event) => handlePerformerReorderKeyDown(event, index)}
+                              disabled={!canEditQueue || busy}
+                              onPointerDown={(event) => startPerformerDrag(event, performer.id)}
+                              className={`time-queue-drag-handle flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${timerFullscreen ? 'time-queue-rank-number' : ''} ${active ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'} disabled:cursor-not-allowed`}
+                            >
+                              <GripVertical className="h-3.5 w-3 shrink-0 opacity-70" />{index + 1}
+                            </button>
                             <span className="min-w-0 flex-1">
                               <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                                 <span className="break-words text-sm font-bold text-slate-900">{performer.display_name}</span>
@@ -963,9 +1340,8 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                               <span className="mt-0.5 block text-xs text-slate-500">{formatTimeQueueMinutes(performer.duration_seconds)} menit</span>
                             </span>
                             <div className="flex shrink-0 items-center gap-0.5">
+                              <button type="button" aria-label={`Mulai ${performer.display_name}`} title={active ? 'Sedang Tampil' : `Mulai ${performer.display_name}`} disabled={!canControl || busy || active} onClick={() => void playPerformer(performer)} className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"><Play className="h-4 w-4 fill-current" /></button>
                               <button type="button" aria-label={`Detail ${performer.display_name}`} title="Detail penampil" onClick={() => { setPerformanceDetail(performer); setPerformanceDetailOpen(true); }} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-blue-700"><Eye className="h-4 w-4" /></button>
-                              <button type="button" aria-label={`Naikkan ${performer.display_name}`} title="Naikkan" disabled={!canEditQueue || busy || lockedDuringRun || index === 0} onClick={() => void movePerformer(index, -1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
-                              <button type="button" aria-label={`Turunkan ${performer.display_name}`} title="Turunkan" disabled={!canEditQueue || busy || lockedDuringRun || index === orderedPerformers.length - 1} onClick={() => void movePerformer(index, 1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
                             </div>
                           </li>
                         );
@@ -993,19 +1369,38 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
         </div>
         {queueListExpanded && (
           <>
-            {session.status === 'running' && <p className="mt-2 text-xs leading-5 text-blue-800">Sesi berlangsung: penampil baru masuk di akhir antrean. Timer aktif tetap berjalan; penampil yang sudah tampil atau sedang aktif tidak dapat diubah.</p>}
+            {session.status !== 'completed' && !session.archived_at && <p className="mt-2 text-xs leading-5 text-blue-800">Tahan badge nomor untuk menggeser urutan. Tekan tombol Putar untuk langsung memulai penampil pilihan; jika timer berjalan, durasi penampil aktif akan dicatat.</p>}
             {session.status === 'completed' && !session.archived_at && <p className="mt-2 text-xs leading-5 text-slate-500">Sesi selesai. Tekan “Buka kembali sesi” untuk mengubah antrean; timer tidak akan berjalan otomatis.</p>}
             {orderedPerformers.length === 0 ? (
               <div className="mt-3 rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">Belum ada penampil. Tambahkan Komika dari database atau isi manual.</div>
             ) : (
-              <ol className="mt-3 space-y-2">
-                {orderedPerformers.map((performer, index) => {
+              <ol
+                className="mt-3 space-y-2"
+                onPointerMove={updatePerformerDrag}
+                onPointerUp={finishPerformerDrag}
+                onPointerCancel={cancelPerformerDrag}
+              >
+                {queueDisplayPerformers.map((performer, index) => {
                   const active = performer.id === session.current_performer_id;
-                  const lockedDuringRun = session.status === 'running' && (currentIndex < 0 || index <= currentIndex);
-                  const displayStatus = getPerformerQueueStatus(performer, index, currentIndex, active);
+                  const displayStatus = getPerformerQueueStatus(performer, active, session.status);
                   return (
-                    <li key={performer.id} className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 sm:gap-3 sm:p-3 ${active ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'}`}>
-                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${active ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'}`}>{index + 1}</span>
+                    <li
+                      key={performer.id}
+                      data-time-queue-performer-id={performer.id}
+                      className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 sm:gap-3 sm:p-3 ${active ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'} ${draggedPerformerId === performer.id ? 'time-queue-performer-dragging' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        aria-label={`Ubah urutan ${performer.display_name}`}
+                        aria-keyshortcuts="ArrowUp ArrowDown"
+                        title="Tahan lalu geser, atau gunakan tombol panah atas/bawah saat terfokus"
+                        onKeyDown={(event) => handlePerformerReorderKeyDown(event, index)}
+                        disabled={!canEditQueue || busy}
+                        onPointerDown={(event) => startPerformerDrag(event, performer.id)}
+                        className={`time-queue-drag-handle flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${active ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'} disabled:cursor-not-allowed`}
+                      >
+                        <GripVertical className="h-3.5 w-3 shrink-0 opacity-70" />{index + 1}
+                      </button>
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                           <span className="break-words text-sm font-bold text-slate-900">{performer.display_name}</span>
@@ -1014,9 +1409,8 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
                         <span className="mt-0.5 block text-xs text-slate-500">{formatTimeQueueMinutes(performer.duration_seconds)} menit</span>
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
+                        <button type="button" aria-label={`Mulai ${performer.display_name}`} title={active ? 'Sedang Tampil' : `Mulai ${performer.display_name}`} disabled={!canControl || busy || active} onClick={() => void playPerformer(performer)} className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"><Play className="h-4 w-4 fill-current" /></button>
                         <button type="button" aria-label={`Detail ${performer.display_name}`} title="Detail penampil" onClick={() => { setPerformanceDetail(performer); setPerformanceDetailOpen(true); }} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-blue-700"><Eye className="h-4 w-4" /></button>
-                        <button type="button" aria-label={`Naikkan ${performer.display_name}`} title={`Naikkan ${performer.display_name}`} disabled={!canEditQueue || busy || lockedDuringRun || index === 0} onClick={() => void movePerformer(index, -1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
-                        <button type="button" aria-label={`Turunkan ${performer.display_name}`} title={`Turunkan ${performer.display_name}`} disabled={!canEditQueue || busy || lockedDuringRun || index === orderedPerformers.length - 1} onClick={() => void movePerformer(index, 1)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
                       </div>
                     </li>
                   );
@@ -1255,6 +1649,50 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
       </section>
 
       <Modal
+        open={displayLinkModalOpen}
+        onClose={() => { if (!busy) setDisplayLinkModalOpen(false); }}
+        closeAnimationMs={240}
+        portalContainer={timerFullscreen ? timerPanelRef.current : null}
+        panelClassName={timerFullscreen ? 'time-queue-fullscreen-modal' : ''}
+        title="Tautan Display"
+        titleEyebrow="Layar panggung"
+        size="sm"
+      >
+        <div className="space-y-4">
+          {displayLink ? (
+            <>
+              <p className="text-xs leading-5 text-slate-500">Gunakan tautan ini untuk membuka layar timer di perangkat lain, atau salin untuk dibagikan.</p>
+              <label className="block">
+                <span className="label-field">URL layar display</span>
+                <input readOnly value={displayLink} onFocus={(event) => event.currentTarget.select()} className="input-field text-xs" />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <a href={displayLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-3 text-sm font-bold text-white transition hover:bg-blue-800">
+                  <ExternalLink className="h-4 w-4" />Buka
+                </a>
+                <button type="button" onClick={() => void copyDisplayLink()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
+                  <Copy className="h-4 w-4" />Salin
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-xs leading-5 text-slate-600">
+                {session.archived_at
+                  ? 'Sesi sudah diarsipkan, jadi tautan display baru tidak dapat dibuat.'
+                  : 'Buat tautan untuk menampilkan timer di perangkat lain. Tautan baru akan menggantikan tautan display sebelumnya.'}
+              </p>
+              {!session.archived_at && (
+                <button type="button" disabled={busy} onClick={() => void changeDisplayToken()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                  <Link2 className="h-4 w-4" />{busy ? 'Membuat tautan...' : 'Buat tautan display'}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </Modal>
+
+      <Modal
         open={settingsModalOpen}
         onClose={() => { if (!busy) setSettingsModalOpen(false); }}
         closeAnimationMs={240}
@@ -1415,6 +1853,107 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
       )}
 
       <Modal
+        open={createSessionModalOpen}
+        onClose={() => { if (!creatingSession) setCreateSessionModalOpen(false); }}
+        closeAnimationMs={240}
+        portalContainer={timerFullscreen ? timerPanelRef.current : null}
+        panelClassName={timerFullscreen ? 'time-queue-fullscreen-modal' : ''}
+        title={createdSession ? 'Sesi berhasil dibuat' : 'Buat Sesi Time Queue'}
+        titleEyebrow="Operasional Panggung"
+        size="lg"
+      >
+        {createdSession ? (
+          <div className="space-y-4">
+            <p className={`rounded-2xl border p-4 text-sm leading-6 ${timerFullscreen ? 'border-emerald-300/30 bg-emerald-500/10 text-emerald-100' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
+              Sesi baru sudah siap. Anda otomatis menjadi operatornya; tautan display bisa langsung dibuka atau disalin.
+            </p>
+            <label className="block">
+              <span className="label-field">Tautan display</span>
+              <input readOnly value={createdSession.displayLink} onFocus={(event) => event.currentTarget.select()} className="input-field" aria-label="Tautan display sesi baru" />
+            </label>
+            {createSessionMessage && <p role="status" className={`text-xs font-semibold ${timerFullscreen ? 'text-blue-100' : 'text-blue-700'}`}>{createSessionMessage}</p>}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" onClick={openCreatedSession} className="btn-primary min-h-11 w-full sm:w-auto">
+                <Play className="mr-2 inline h-4 w-4 fill-current" />Kelola sesi baru
+              </button>
+              <a href={createdSession.displayLink} target="_blank" rel="noreferrer" className="btn-secondary inline-flex min-h-11 items-center justify-center gap-2 sm:min-w-40">
+                <ExternalLink className="h-4 w-4" />Buka tautan display
+              </a>
+              <button type="button" onClick={() => void copyCreatedSessionLink()} className="btn-secondary inline-flex min-h-11 items-center justify-center gap-2 sm:min-w-32">
+                <Copy className="h-4 w-4" />Salin tautan
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={(event) => void createSessionFromFullscreen(event)} className="space-y-4">
+            <p className={`rounded-2xl p-4 text-sm leading-6 ring-1 ${timerFullscreen ? 'bg-blue-500/10 text-blue-100 ring-blue-300/20' : 'bg-blue-50 text-blue-900 ring-blue-100'}`}>
+              Sesi dibuat di sini tanpa keluar dari tampilan fullscreen. Antrean, timer, dan tautan display akan dikelola terpisah.
+              {!isAdmin && ' Akun Anda otomatis mendapat akses operator untuk sesi baru.'}
+            </p>
+            <label className="block">
+              <span className="label-field">Nama sesi</span>
+              <input
+                autoFocus
+                required
+                maxLength={160}
+                value={createSessionName}
+                onChange={(event) => setCreateSessionName(event.target.value)}
+                className="input-field"
+                placeholder="Contoh: Open Mic Jumat"
+              />
+            </label>
+            {isAdmin && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className="label-field">Hubungkan ke Event <span className="font-normal text-slate-400">(Opsional)</span></span>
+                  <AdminFormSelect
+                    id="time-queue-fullscreen-event"
+                    value={createSessionEventId}
+                    options={[['', 'Tidak dihubungkan'], ...createSessionEvents.map((item) => [item.id, item.title] as [string, string])]}
+                    onChange={(value) => { setCreateSessionEventId(value); if (value) setCreateSessionOpenMicId(''); }}
+                    ariaLabel="Hubungkan sesi baru ke Event"
+                  />
+                </label>
+                <label className="block">
+                  <span className="label-field">Hubungkan ke Open Mic <span className="font-normal text-slate-400">(Opsional)</span></span>
+                  <AdminFormSelect
+                    id="time-queue-fullscreen-open-mic"
+                    value={createSessionOpenMicId}
+                    options={[['', 'Tidak dihubungkan'], ...createSessionOpenMics.map((item) => [item.id, item.title] as [string, string])]}
+                    onChange={(value) => { setCreateSessionOpenMicId(value); if (value) setCreateSessionEventId(''); }}
+                    ariaLabel="Hubungkan sesi baru ke Open Mic"
+                  />
+                </label>
+              </div>
+            )}
+            <label className="block">
+              <span className="label-field">Setelah waktu penampil habis</span>
+              <AdminFormSelect
+                id="time-queue-fullscreen-next-behavior"
+                value={createSessionNextBehavior}
+                options={TIME_QUEUE_NEXT_BEHAVIOR_OPTIONS}
+                onChange={(value) => setCreateSessionNextBehavior(value as TimeQueueNextBehavior)}
+                ariaLabel="Perilaku sesi setelah waktu habis"
+              />
+              <span className="mt-1 block text-xs leading-5 text-slate-500">{TIME_QUEUE_NEXT_BEHAVIOR_DESCRIPTIONS[createSessionNextBehavior]}</span>
+            </label>
+            {createSessionMessage && (
+              <p role="alert" className={`rounded-xl border px-3 py-2.5 text-sm font-semibold ${timerFullscreen ? 'border-red-300/30 bg-red-500/10 text-red-100' : 'border-red-200 bg-red-50 text-red-800'}`}>
+                {createSessionMessage}
+              </p>
+            )}
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setCreateSessionModalOpen(false)} disabled={creatingSession} className="btn-secondary min-h-11 sm:min-w-28">Batal</button>
+              <button type="submit" disabled={creatingSession || !createSessionName.trim()} className="btn-primary min-h-11 sm:min-w-40">
+                {creatingSession ? <LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" /> : <Plus className="mr-2 inline h-4 w-4" />}
+                {creatingSession ? 'Membuat sesi...' : 'Buat sesi'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal
         open={Boolean(pendingConfirmation)}
         onClose={() => { if (!busy) setPendingConfirmation(null); }}
         closeAnimationMs={240}
@@ -1478,6 +2017,35 @@ export function TimeQueueOperatorPage({ sessionId }: { sessionId: string }) {
           </div>
         </div>
       </Modal>
+
+      {performerDragVisual && createPortal(
+        <div
+          aria-hidden="true"
+          className={`time-queue-drag-floater ${timerFullscreen ? 'time-queue-fullscreen-drawer' : ''}`}
+          style={{
+            width: performerDragVisual.width,
+            transform: `translate3d(${performerDragVisual.pointerX - performerDragVisual.offsetX}px, ${performerDragVisual.pointerY - performerDragVisual.offsetY}px, 0)`,
+          }}
+        >
+          <div className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 sm:gap-3 sm:p-3 ${performerDragVisual.active ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'}`}>
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${performerDragVisual.active ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
+              <GripVertical className="h-3.5 w-3 shrink-0 opacity-70" />{(queueDragPreviewIds?.indexOf(performerDragVisual.performer.id) ?? 0) + 1}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="break-words text-sm font-bold text-slate-900">{performerDragVisual.performer.display_name}</span>
+                <span className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${performerDragVisual.status.className}`}>{performerDragVisual.status.label}</span>
+              </span>
+              <span className="mt-0.5 block text-xs text-slate-500">{formatTimeQueueMinutes(performerDragVisual.performer.duration_seconds)} menit</span>
+            </span>
+            <div className="flex shrink-0 items-center gap-1">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white"><Play className="h-4 w-4 fill-current" /></span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600"><Eye className="h-4 w-4" /></span>
+            </div>
+          </div>
+        </div>,
+        timerFullscreen ? timerPanelRef.current ?? document.body : document.body,
+      )}
     </div>
   );
 }

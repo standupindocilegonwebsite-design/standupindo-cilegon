@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, CheckCircle2, LoaderCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 type PushState = 'loading' | 'unsupported' | 'not-installed' | 'permission-denied' | 'not-enabled' | 'enabled';
-type PushSubscriptionResponse = { public_key?: string; error?: string };
+type PushSubscriptionResponse = { public_key?: string; sent?: number; error?: string };
 const DEVICE_TOKEN_KEY = 'standupindo-push-device-token';
 
 type PushAppIdentity = 'public' | 'admin' | 'member';
@@ -89,7 +89,8 @@ function getDeviceToken(): string {
 export function PushNotificationSettings() {
   const [status, setStatus] = useState<PushState>('loading');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; type: 'error' | 'success' } | null>(null);
+  const busyRef = useRef(false);
 
   const refreshStatus = useCallback(async () => {
     const unsupportedReason = getUnsupportedReason();
@@ -124,7 +125,7 @@ export function PushNotificationSettings() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refreshStatus]);
 
-  async function invokePushAction(action: 'public_key' | 'upsert' | 'delete', payload: Record<string, unknown> = {}) {
+  async function invokePushAction(action: 'public_key' | 'upsert' | 'delete' | 'test', payload: Record<string, unknown> = {}) {
     const guestToken = getDeviceToken();
     const { data, error } = await supabase.functions.invoke<PushSubscriptionResponse>('manage-push-subscription', {
       body: { action, app_identity: getPushAppIdentity(), guest_token: guestToken, ...payload },
@@ -135,6 +136,8 @@ export function PushNotificationSettings() {
   }
 
   async function enableNotifications() {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setMessage(null);
     try {
@@ -182,12 +185,29 @@ export function PushNotificationSettings() {
       }
 
       setStatus('enabled');
-      setMessage(null);
+      try {
+        const testResponse = await invokePushAction('test', { endpoint: subscription.endpoint });
+        if (testResponse?.sent !== 1) {
+          setMessage({
+            type: 'error',
+            text: 'Notifikasi sudah aktif, tetapi tes belum berhasil dikirim ke perangkat ini.',
+          });
+        } else {
+          setMessage({
+            type: 'success',
+            text: 'Notifikasi aktif. Tes dikirim satu kali ke perangkat ini.',
+          });
+        }
+      } catch (testError) {
+        const text = testError instanceof Error ? testError.message : 'Pengiriman tes notifikasi gagal.';
+        setMessage({ type: 'error', text: `Notifikasi sudah aktif, tetapi tes gagal: ${text}` });
+      }
     } catch (error) {
       const text = error instanceof Error ? error.message : 'Notifikasi gagal diaktifkan.';
-      setMessage(text);
+      setMessage({ type: 'error', text });
       await refreshStatus();
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -230,8 +250,11 @@ export function PushNotificationSettings() {
       )}
 
       {message && (
-        <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3.5 py-3 text-sm leading-5 text-red-700">
-          {message}
+        <p
+          role={message.type === 'error' ? 'alert' : 'status'}
+          className={`mt-3 rounded-xl px-3.5 py-3 text-sm leading-5 ${message.type === 'error' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}
+        >
+          {message.text}
         </p>
       )}
     </section>
