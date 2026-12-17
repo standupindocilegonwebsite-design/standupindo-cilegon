@@ -24,7 +24,7 @@ export function EventPage({ router }: { router: Router }) {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [lineupSearchText, setLineupSearchText] = useState<Record<string, string>>({});
   const [lineupSearchError, setLineupSearchError] = useState(false);
-  const [ticketPrices, setTicketPrices] = useState<Record<string, number>>({});
+  const [ticketPrices, setTicketPrices] = useState<Record<string, { price: number; originalPrice: number | null }>>({});
   const [upcomingSearch, setUpcomingSearch] = useHistoryEntryState('event-upcoming-search', '');
   const [completedSearch, setCompletedSearch] = useHistoryEntryState('event-completed-search', '');
   const [upcomingSearchInfoOpen, setUpcomingSearchInfoOpen] = useState(false);
@@ -81,7 +81,7 @@ export function EventPage({ router }: { router: Router }) {
 
       const [{ data: eventData, error: eventError }, { data: ticketData }] = await Promise.all([
         loadPublishedEvents(),
-        supabase.from('event_tickets').select('event_id, price').eq('status', 'active').eq('available_public', true).order('price', { ascending: true }),
+        supabase.from('event_tickets').select('event_id, price, original_price').eq('status', 'active').eq('available_public', true).order('price', { ascending: true }),
       ]);
 
       setLoadError(Boolean(eventError));
@@ -89,12 +89,18 @@ export function EventPage({ router }: { router: Router }) {
       const searchableEventIds = eventsList
         .filter((event) => ['upcoming', 'completed'].includes(getEventStatus(event.status, event.date)))
         .map((event) => event.id);
-      const prices: Record<string, number> = {};
+      const prices: Record<string, { price: number; originalPrice: number | null }> = {};
 
       (ticketData as EventTicket[] | null)?.forEach((ticket) => {
         const current = prices[ticket.event_id];
-        if (current === undefined || ticket.price < current) {
-          prices[ticket.event_id] = ticket.price;
+        const ticketSavings = ticket.original_price !== null && ticket.original_price > ticket.price
+          ? ticket.original_price - ticket.price
+          : 0;
+        const currentSavings = current?.originalPrice != null && current.originalPrice > current.price
+          ? current.originalPrice - current.price
+          : 0;
+        if (current === undefined || ticket.price < current.price || (ticket.price === current.price && ticketSavings > currentSavings)) {
+          prices[ticket.event_id] = { price: ticket.price, originalPrice: ticket.original_price };
         }
       });
 
@@ -284,7 +290,7 @@ export function EventPage({ router }: { router: Router }) {
             <AutoSlideRow intervalMs={2400} className={`flex gap-4 overflow-x-auto overscroll-x-contain ${upcoming.length > 1 ? 'pr-[max(1rem,calc(100%_-_270px_+_1rem))] sm:pr-[max(1rem,calc(100%_-_300px_+_1rem))]' : ''} pb-2 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0 lg:pr-0`}>
               {upcoming.map((e) => (
                 <div key={e.id} className="min-w-[270px] max-w-[270px] shrink-0 snap-start grid grid-rows-1 sm:min-w-[300px] lg:min-w-0 lg:max-w-none">
-                  <EventCard event={e} router={router} price={ticketPrices[e.id] ?? (e.ticket_sales_mode === 'free' ? 0 : null)} />
+                  <EventCard event={e} router={router} price={ticketPrices[e.id]?.price ?? (e.ticket_sales_mode === 'free' ? 0 : null)} originalPrice={ticketPrices[e.id]?.originalPrice} />
                 </div>
               ))}
             </AutoSlideRow>

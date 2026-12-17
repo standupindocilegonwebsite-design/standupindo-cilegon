@@ -281,7 +281,7 @@ export function HomePage({ router }: Props) {
   const [komika, setKomika] = useState<HomeKomika[]>([]);
   const [publishedRecap, setPublishedRecap] = useState<{ year: number } | null>(null);
   const [partnersByCategory, setPartnersByCategory] = useState<Record<'sponsor' | 'support' | 'media_partner', HomePartner[]>>({ sponsor: [], support: [], media_partner: [] });
-  const [ticketPrices, setTicketPrices] = useState<Record<string, number>>({});
+  const [ticketPrices, setTicketPrices] = useState<Record<string, { price: number; originalPrice: number | null }>>({});
   const [confirmedCounts, setConfirmedCounts] = useState<Record<string, number>>({});
   const openMicNumbers = useMemo(() => getOpenMicNumbers(numberedOpenMics), [numberedOpenMics]);
   const latestCompletedMic = useMemo(() => numberedOpenMics
@@ -341,7 +341,7 @@ export function HomePage({ router }: Props) {
         supabase.from('events').select('id, title, slug, poster, date, time, venue, location, maps_url, description, status, ticket_sales_mode').eq('published', true).eq('status', 'upcoming').gte('date', today).order('date', { ascending: true }).limit(5),
         supabase.from('events').select('slug, status, date').eq('published', true).or(`status.eq.completed,and(status.eq.upcoming,date.lte.${today})`).order('date', { ascending: false }).order('time', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('komika').select('id, stage_name, slug, photo, photo_card, instagram_url, tiktok_url, youtube_url, specialties').eq('published', true).eq('status', 'active'),
-        supabase.from('event_tickets').select('event_id, price').eq('status', 'active').eq('available_public', true),
+        supabase.from('event_tickets').select('event_id, price, original_price').eq('status', 'active').eq('available_public', true),
         supabase.from('partner_page_public').select('id, name, logo_url, category, sort_order').order('sort_order', { ascending: true }).order('name', { ascending: true }),
         supabase.from('annual_recaps').select('year').eq('published', true).order('year', { ascending: false }).limit(1).maybeSingle(),
       ]);
@@ -351,12 +351,18 @@ export function HomePage({ router }: Props) {
       const komikaList = (komikaData as HomeKomika[] | null) ?? [];
       if (ticketError) console.error('Gagal memuat harga tiket Event Home.', ticketError);
 
-      const prices: Record<string, number> = {};
+      const prices: Record<string, { price: number; originalPrice: number | null }> = {};
 
       (ticketData as EventTicket[] | null)?.forEach((ticket) => {
         const current = prices[ticket.event_id];
-        if (current === undefined || ticket.price < current) {
-          prices[ticket.event_id] = ticket.price;
+        const ticketSavings = ticket.original_price !== null && ticket.original_price > ticket.price
+          ? ticket.original_price - ticket.price
+          : 0;
+        const currentSavings = current?.originalPrice != null && current.originalPrice > current.price
+          ? current.originalPrice - current.price
+          : 0;
+        if (current === undefined || ticket.price < current.price || (ticket.price === current.price && ticketSavings > currentSavings)) {
+          prices[ticket.event_id] = { price: ticket.price, originalPrice: ticket.original_price };
         }
       });
 
@@ -503,7 +509,7 @@ export function HomePage({ router }: Props) {
               <AutoSlideRow intervalMs={2400} highlightActive highlightTone="blue" lightLeakSlot="event" activeLightLeakSlot={activeLightLeakSlot} className={`home-stagger -mx-4 flex gap-4 overflow-x-auto pl-4 ${carouselEndPadding(Math.min(events.length, 5))} pt-4 pb-8 snap-x snap-mandatory scroll-px-4 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:p-0 lg:scroll-p-0`}>
                 {events.map((e) => (
                   <div key={e.id} className="min-w-[260px] max-w-[260px] shrink-0 snap-start grid grid-rows-1 sm:min-w-[300px] lg:min-w-0 lg:max-w-none">
-                    <EventCard event={e} router={router} price={ticketPrices[e.id] ?? (e.ticket_sales_mode === 'free' ? 0 : null)} />
+                    <EventCard event={e} router={router} price={ticketPrices[e.id]?.price ?? (e.ticket_sales_mode === 'free' ? 0 : null)} originalPrice={ticketPrices[e.id]?.originalPrice} />
                   </div>
                 ))}
               </AutoSlideRow>

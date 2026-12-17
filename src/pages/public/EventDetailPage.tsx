@@ -305,8 +305,23 @@ export function EventDetailPage({ router, slug }: Props) {
   const onlineTickets = tickets.filter((ticket) => ticket.available_public);
   const availableOnlineTickets = onlineTickets.filter((ticket) => !ticket.sold_out && !ticket.temporarily_unavailable);
   const availableOtsTickets = tickets.filter((ticket) => ticket.available_ots && !ticket.sold_out && !ticket.temporarily_unavailable);
-  const cheapestTicketPrice = availableOnlineTickets.length > 0
-    ? Math.min(...availableOnlineTickets.map((ticket) => ticket.price))
+  const cheapestOnlineTicket = availableOnlineTickets.reduce<PublicTicketOffering | null>((cheapest, ticket) => {
+    if (!cheapest || ticket.price < cheapest.price) return ticket;
+    if (ticket.price > cheapest.price) return cheapest;
+    const ticketSavings = ticket.original_price !== null && ticket.original_price > ticket.price
+      ? ticket.original_price - ticket.price
+      : 0;
+    const cheapestSavings = cheapest.original_price !== null && cheapest.original_price > cheapest.price
+      ? cheapest.original_price - cheapest.price
+      : 0;
+    return ticketSavings > cheapestSavings ? ticket : cheapest;
+  }, null);
+  const cheapestTicketPrice = cheapestOnlineTicket?.price ?? null;
+  const cheapestOriginalPrice = cheapestOnlineTicket
+    && cheapestOnlineTicket.price > 0
+    && cheapestOnlineTicket.original_price !== null
+    && cheapestOnlineTicket.original_price > cheapestOnlineTicket.price
+    ? cheapestOnlineTicket.original_price
     : null;
   const cheapestOtsPrice = availableOtsTickets.length > 0
     ? Math.min(...availableOtsTickets.map((ticket) => ticket.ots_price ?? ticket.price))
@@ -397,7 +412,14 @@ export function EventDetailPage({ router, slug }: Props) {
                   <button type="button" onClick={() => router.navigate(`/event/${event.slug}/tiket`)} className="btn-primary event-ticket-light-leak group hidden w-full !min-h-[4.5rem] items-center justify-between !rounded-2xl !bg-gradient-to-r !from-blue-700 !via-blue-600 !to-indigo-600 !px-5 !py-3 text-left shadow-[0_12px_26px_rgba(37,99,235,0.36)] ring-1 ring-blue-500/30 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_16px_32px_rgba(37,99,235,0.44)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:translate-y-0 active:scale-[0.99] md:flex">
                     <span className="min-w-0">
                       <span className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-blue-100">{cheapestTicketPrice === null ? 'Informasi Tiket' : 'Harga Online Mulai Dari'}</span>
-                      <span className="mt-0.5 block text-xl font-black leading-tight text-white">{cheapestTicketPrice === null ? 'Lihat status kategori' : formatPrice(cheapestTicketPrice)}</span>
+                      {cheapestTicketPrice === null ? (
+                        <span className="mt-0.5 block text-xl font-black leading-tight text-white">Lihat status kategori</span>
+                      ) : (
+                        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          {cheapestOriginalPrice !== null && <span className="text-sm font-semibold text-blue-100/80 line-through">{formatPrice(cheapestOriginalPrice)}</span>}
+                          <span className="text-xl font-black leading-tight text-white">{formatPrice(cheapestTicketPrice)}</span>
+                        </span>
+                      )}
                     </span>
                     <span className="ml-4 inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-white/40 bg-white px-4 text-sm font-extrabold text-blue-800 shadow-sm transition group-hover:bg-blue-50">{cheapestTicketPrice === null ? 'Lihat Tiket' : 'Pilih Tiket'} <ArrowRight className="h-4 w-4" /></span>
                   </button>
@@ -416,7 +438,14 @@ export function EventDetailPage({ router, slug }: Props) {
                   <button type="button" onClick={() => router.navigate(`/event/${event.slug}/tiket`)} className="group flex min-h-[4.25rem] min-w-0 items-center justify-between gap-1.5 rounded-2xl border border-blue-500 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-600 px-2.5 py-2 text-left shadow-[0_10px_24px_rgba(29,78,216,0.34)] ring-1 ring-white/30 transition hover:from-blue-800 hover:via-blue-700 hover:to-indigo-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:scale-[0.99] sm:px-3">
                     <span className="min-w-0">
                       <span className="block truncate text-[9px] font-extrabold uppercase tracking-[0.1em] text-blue-100">{cheapestTicketPrice === null ? 'Informasi Tiket' : 'Tiket Mulai Dari'}</span>
-                      <span className="block truncate text-sm font-black leading-tight text-white">{cheapestTicketPrice === null ? 'Lihat kategori' : formatPrice(cheapestTicketPrice)}</span>
+                      {cheapestTicketPrice === null ? (
+                        <span className="block truncate text-sm font-black leading-tight text-white">Lihat kategori</span>
+                      ) : (
+                        <span className="flex flex-wrap items-baseline gap-x-1">
+                          {cheapestOriginalPrice !== null && <span className="text-[9px] font-semibold text-blue-100/80 line-through">{formatPrice(cheapestOriginalPrice)}</span>}
+                          <span className="truncate text-sm font-black leading-tight text-white">{formatPrice(cheapestTicketPrice)}</span>
+                        </span>
+                      )}
                       <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-white/90">{cheapestTicketPrice === null ? 'Lihat Tiket' : 'Pilih Tiket'} <ArrowRight className="h-3 w-3" /></span>
                     </span>
                   </button>
@@ -431,7 +460,14 @@ export function EventDetailPage({ router, slug }: Props) {
                 <button type="button" onClick={() => router.navigate(`/event/${event.slug}/tiket`)} className="btn-primary event-ticket-light-leak group flex w-full !min-h-[4rem] items-center justify-between !rounded-2xl !bg-gradient-to-r !from-blue-700 !via-blue-600 !to-indigo-600 !px-4 !py-2.5 text-left shadow-[0_12px_30px_rgba(29,78,216,0.46)] ring-1 ring-white/30 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(29,78,216,0.54)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:translate-y-0 active:scale-[0.99]">
                   <span className="min-w-0">
                     <span className="block text-[9px] font-extrabold uppercase tracking-[0.14em] text-blue-100">{cheapestTicketPrice === null ? 'Informasi Tiket' : 'Harga Online Mulai Dari'}</span>
-                    <span className="block text-lg font-black leading-tight text-white">{cheapestTicketPrice === null ? 'Lihat status kategori' : formatPrice(cheapestTicketPrice)}</span>
+                    {cheapestTicketPrice === null ? (
+                      <span className="block text-lg font-black leading-tight text-white">Lihat status kategori</span>
+                    ) : (
+                      <span className="flex flex-wrap items-baseline gap-x-1.5">
+                        {cheapestOriginalPrice !== null && <span className="text-[10px] font-semibold text-blue-100/80 line-through">{formatPrice(cheapestOriginalPrice)}</span>}
+                        <span className="text-lg font-black leading-tight text-white">{formatPrice(cheapestTicketPrice)}</span>
+                      </span>
+                    )}
                   </span>
                   <span className="ml-3 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/40 bg-white px-3 text-xs font-extrabold text-blue-800 shadow-sm">{cheapestTicketPrice === null ? 'Lihat Tiket' : 'Pilih Tiket'} <ArrowRight className="h-4 w-4" /></span>
                 </button>

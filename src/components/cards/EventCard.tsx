@@ -10,11 +10,20 @@ import { NoSmokeAreaNotice } from '@/components/ui/NoSmokeAreaNotice';
 import { EventPosterFallback } from '@/components/cards/EventPosterFallback';
 import { OverflowMarqueeText } from '@/components/ui/OverflowMarqueeText';
 
-export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'maps_url' | 'description' | 'status' | 'ticket_sales_mode'>; router: Router; price?: number | null }) {
+export function EventCard({ event, router, price, originalPrice }: { event: Pick<EventItem, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'maps_url' | 'description' | 'status' | 'ticket_sales_mode'>; router: Router; price?: number | null; originalPrice?: number | null }) {
   const [lightbox, setLightbox] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
   const currentStatus = getEventStatus(event.status, event.date);
   const displayPrice = price === undefined ? (event.ticket_sales_mode === 'free' ? 0 : null) : price;
+  const displayOriginalPrice = displayPrice !== null
+    && displayPrice > 0
+    && typeof originalPrice === 'number'
+    && originalPrice > displayPrice
+    ? originalPrice
+    : null;
+  const savingsAmount = displayOriginalPrice !== null && displayPrice !== null
+    ? displayOriginalPrice - displayPrice
+    : null;
   const isCompleted = currentStatus === 'completed';
   return (
     <>
@@ -24,6 +33,7 @@ export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id
           router.navigate(`/event/${event.slug}`);
         }}
         onKeyDown={(keyEvent) => {
+          if ((keyEvent.target as HTMLElement).closest('a,button')) return;
           if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
             keyEvent.preventDefault();
             router.navigate(`/event/${event.slug}`);
@@ -95,9 +105,13 @@ export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id
           {!isCompleted ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               {displayPrice !== null && (
-                <div className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1.5">
+                <div className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2">
                   <Ticket className="h-4 w-4 shrink-0 text-blue-700" />
-                  <span className="text-sm font-extrabold leading-none text-slate-950">{formatPrice(displayPrice)}</span>
+                  <span className="flex flex-col leading-none">
+                    {displayOriginalPrice !== null && <span className="text-[11px] font-semibold text-slate-500 line-through">{formatPrice(displayOriginalPrice)}</span>}
+                    <span className="text-lg font-black text-slate-950 sm:text-xl">{formatPrice(displayPrice)}</span>
+                  </span>
+                  {savingsAmount !== null && <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-1.5 text-[10px] font-extrabold text-emerald-800">Hemat {formatPrice(savingsAmount)}</span>}
                 </div>
               )}
               {displayPrice === null && event.ticket_sales_mode === 'paid' && <div className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5"><Ticket className="h-4 w-4 shrink-0 text-amber-800" /><span className="text-xs font-bold leading-none text-amber-900">PENJUALAN TIKET BELUM DIBUKA</span></div>}
@@ -108,8 +122,6 @@ export function EventCard({ event, router, price }: { event: Pick<EventItem, 'id
               <NoSmokeAreaNotice compact />
             </div>
           )}
-
-          {!isCompleted && event.description && <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-slate-500">{event.description}</p>}
 
           <div className={`${isCompleted ? 'mt-auto pt-3' : 'mt-auto border-t border-slate-100 pt-2'}`}>
             <button onClick={() => router.navigate(`/event/${event.slug}`)} className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold text-white shadow-[0_7px_16px_rgba(29,78,216,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_20px_rgba(29,78,216,0.36)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:text-sm ${isCompleted ? '!rounded-lg bg-slate-800 hover:bg-slate-700' : 'bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700'}`}>

@@ -145,6 +145,7 @@ export interface EventTicket {
   event_id: string;
   name: string;
   price: number;
+  original_price: number | null;
   qr_per_purchase: number;
   available_public: boolean;
   available_ots: boolean;

@@ -140,6 +140,16 @@ export function TicketSelectionPage({ router, slug }: Props) {
                     : null;
                   const soldOut = ticket.sold_out;
                   const temporarilyUnavailable = ticket.temporarily_unavailable;
+                  const displayPrice = ticket.available_public ? ticket.price : ticket.ots_price ?? ticket.price;
+                  const displayOriginalPrice = ticket.available_public
+                    && ticket.price > 0
+                    && ticket.original_price !== null
+                    && ticket.original_price > ticket.price
+                    ? ticket.original_price
+                    : null;
+                  const savingsAmount = displayOriginalPrice !== null
+                    ? displayOriginalPrice - ticket.price
+                    : null;
                   return (
                     <article key={ticket.id} className="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-[0_6px_18px_rgba(15,23,42,0.045)] transition hover:border-blue-200 hover:shadow-[0_10px_24px_rgba(37,99,235,0.1)]">
                       <div className="flex items-start gap-3 bg-gradient-to-r from-blue-50/80 via-white to-white p-4 sm:items-center sm:gap-4 sm:p-5">
@@ -156,7 +166,13 @@ export function TicketSelectionPage({ router, slug }: Props) {
                       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3.5 sm:px-5">
                         <div>
                           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{ticket.available_public ? 'Harga tiket online' : 'Harga OTS di lokasi'}</p>
-                          <p className="mt-0.5 text-xl font-black tracking-tight text-slate-900">{formatPrice(ticket.available_public ? ticket.price : ticket.ots_price ?? ticket.price)}</p>
+                          {displayOriginalPrice !== null && (
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="text-sm font-semibold text-slate-500 line-through">{formatPrice(displayOriginalPrice)}</span>
+                              {savingsAmount !== null && <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-800">Hemat {formatPrice(savingsAmount)}</span>}
+                            </div>
+                          )}
+                          <p className="mt-0.5 text-2xl font-black tracking-tight text-slate-900">{formatPrice(displayPrice)}</p>
                         </div>
                         {soldOut ? (
                           <button type="button" disabled className="btn-primary !min-h-11 !rounded-xl !px-4 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-60">

@@ -5,6 +5,7 @@ export interface PublicTicketOffering {
   name: string;
   description: string | null;
   price: number;
+  original_price: number | null;
   quota: number | null;
   ticket_url: string | null;
   available_public: boolean;

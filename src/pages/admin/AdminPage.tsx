@@ -6461,7 +6461,15 @@ function TicketManagementModal({ event, onClose, onNotice }: { event: EventItem 
                       <h3 className="font-bold text-slate-900">{t.name}</h3>
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${t.status === 'active' ? 'bg-green-50 text-green-700 ring-1 ring-green-200' : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'}`}>{t.status === 'active' ? 'Aktif' : 'Nonaktif'}</span>
                     </button>
-                    <p className="mt-1 text-lg font-extrabold text-blue-700">{formatPrice(t.price)}</p>
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      {t.original_price != null && t.price > 0 && t.original_price > t.price && (
+                        <span className="text-sm font-semibold text-slate-500 line-through">{formatPrice(t.original_price)}</span>
+                      )}
+                      <span className="text-lg font-extrabold text-blue-700">{formatPrice(t.price)}</span>
+                      {t.original_price != null && t.price > 0 && t.original_price > t.price && (
+                        <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-800">Hemat {formatPrice(t.original_price - t.price)}</span>
+                      )}
+                    </div>
                     {expandedTickets[t.id] && <>
                       {t.description && <p className="mt-1 text-sm text-slate-500">{t.description}</p>}
                       <p className="mt-1 text-xs font-semibold text-slate-600">{t.qr_per_purchase} QR per pembelian</p>
@@ -6525,6 +6533,7 @@ function parseTicketPriceInput(value: string): number {
 function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem; ticket: EventTicket | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(ticket?.name ?? '');
   const [price, setPrice] = useState(ticket ? formatTicketPriceInput(String(ticket.price)) : '0');
+  const [originalPrice, setOriginalPrice] = useState(ticket?.original_price == null ? '' : formatTicketPriceInput(String(ticket.original_price)));
   const [qrPerPurchase, setQrPerPurchase] = useState(ticket?.qr_per_purchase ?? 1);
   const [availablePublic, setAvailablePublic] = useState(ticket?.available_public ?? true);
   const [availableOts, setAvailableOts] = useState(ticket?.available_ots ?? false);
@@ -6555,6 +6564,7 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
     if (!name.trim()) { setError('Nama tiket wajib diisi.'); return; }
     if (!validateUrl(ticketUrl)) { setError('Link Beli Tiket harus diawali dengan http:// atau https://'); return; }
     const numericPrice = price.trim() ? parseTicketPriceInput(price) : 0;
+    const numericOriginalPrice = originalPrice.trim() ? parseTicketPriceInput(originalPrice) : null;
     const numericOtsPrice = parseTicketPriceInput(otsPrice);
     const numericCommunityPrice = parseTicketPriceInput(communityPrice);
     if (!Number.isInteger(qrPerPurchase) || qrPerPurchase < 1 || qrPerPurchase > 10) {
@@ -6564,6 +6574,20 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
     if (!Number.isSafeInteger(numericPrice) || numericPrice > 2147483647) {
       setError('Harga Tiket harus berupa angka Rupiah yang valid.');
       return;
+    }
+    if (availablePublic && numericOriginalPrice !== null) {
+      if (!Number.isSafeInteger(numericOriginalPrice) || numericOriginalPrice > 2147483647) {
+        setError('Harga normal harus berupa angka Rupiah yang valid.');
+        return;
+      }
+      if (numericPrice <= 0) {
+        setError('Harga normal hanya dapat digunakan untuk tiket berbayar.');
+        return;
+      }
+      if (numericOriginalPrice <= numericPrice) {
+        setError('Harga normal harus lebih tinggi dari harga tiket.');
+        return;
+      }
     }
     if (availableOts && (!otsPrice.trim() || !Number.isSafeInteger(numericOtsPrice) || numericOtsPrice > 2147483647)) {
       setError('Harga OTS wajib diisi dengan nominal nol atau lebih.');
@@ -6578,6 +6602,7 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
       event_id: event.id,
       name: name.trim(),
       price: numericPrice,
+      original_price: availablePublic ? numericOriginalPrice : null,
       qr_per_purchase: qrPerPurchase,
       available_public: availablePublic,
       available_ots: availableOts,
@@ -6611,6 +6636,13 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
           <input id="ticket-price" type="text" inputMode="numeric" value={price} onChange={(e) => setPrice(formatTicketPriceInput(e.target.value))} className="input-field" placeholder="50.000" />
           <p className="mt-1 text-xs text-slate-400">Masukkan 0 untuk GRATIS.</p>
         </div>
+        {availablePublic && (
+          <div>
+            <label className="label-field" htmlFor="ticket-original-price">Harga Normal (Rp) <span className="font-normal text-slate-400">(Opsional)</span></label>
+            <input id="ticket-original-price" type="text" inputMode="numeric" value={originalPrice} onChange={(e) => setOriginalPrice(formatTicketPriceInput(e.target.value))} className="input-field" placeholder="75.000" />
+            <p className="mt-1 text-xs text-slate-500">Ditampilkan sebagai harga coret dan menghitung hemat. Tidak mengubah harga checkout. Hanya untuk tiket Publik/Online.</p>
+          </div>
+        )}
         <div>
           <label className="label-field" htmlFor="ticket-qr-per-purchase">Jumlah QR Per Pembelian</label>
           <div className="mt-1 inline-flex h-11 items-center overflow-hidden rounded-xl border border-slate-300 bg-white">

@@ -39,6 +39,7 @@ type PublicTicketAvailability = {
   name: string;
   description: string | null;
   price: number;
+  original_price: number | null;
   quota: number | null;
   qr_per_purchase: number;
   ticket_url: string | null;
@@ -99,7 +100,7 @@ serve(async (request) => {
       if (!event) return json({ error: 'Event tidak menerima pemesanan tiket.' }, 404);
 
       const { data: tickets, error: ticketError } = await serviceClient.from('event_tickets')
-        .select('id, name, description, price, quota, qr_per_purchase, ticket_url, available_public, available_ots, ots_price, sort_order')
+        .select('id, name, description, price, original_price, quota, qr_per_purchase, ticket_url, available_public, available_ots, ots_price, sort_order')
         .eq('event_id', event.id)
         .eq('status', 'active')
         .or('available_public.eq.true,available_ots.eq.true');
