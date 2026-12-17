@@ -332,6 +332,15 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
   const compactControls = isFullscreen || isMobileLayout;
   const isDesktopFullscreen = isFullscreen && !isCoarsePointer;
   const clockTime = formatTimeQueueClock(wallClockNow);
+  const timerText = `${isOvertime ? '+' : ''}${formatTimeQueueDuration(timerMs)}`;
+  const timerFontScale = 8 / timerText.length;
+  const timerFontSize = isMobileLayout
+    ? `clamp(${2.6 * timerFontScale}rem, min(${17 * timerFontScale}vw, ${20 * timerFontScale}vh), ${12 * timerFontScale}rem)`
+    : isDesktopFullscreen
+      ? `clamp(${7 * timerFontScale}rem, min(${20 * timerFontScale}vw, ${32 * timerFontScale}vh), ${25 * timerFontScale}rem)`
+      : isFullscreen
+        ? `clamp(${3 * timerFontScale}rem, min(${14 * timerFontScale}vw, ${22 * timerFontScale}vh), ${15 * timerFontScale}rem)`
+        : `clamp(${3 * timerFontScale}rem, ${16 * timerFontScale}vw, ${11 * timerFontScale}rem)`;
   const timerProgressPercent = currentPerformer
     ? Math.max(0, Math.min(100, (timerMs / Math.max(1, currentPerformer.duration_seconds * 1000)) * 100))
     : 0;
@@ -406,8 +415,8 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
               {sessionStatus}
             </span>
             <h2 className={`break-words font-black leading-tight text-white ${isMobileLayout ? 'mt-1 text-2xl sm:text-3xl' : isFullscreen ? 'mt-4 text-4xl sm:text-6xl landscape:mt-3' : 'mt-4 text-3xl sm:text-5xl landscape:mt-3'}`}>{currentPerformer?.display_name ?? 'Penampil belum dipilih'}</h2>
-            <p aria-live="polite" style={{ fontSize: isMobileLayout ? 'clamp(2.6rem, min(17vw, 26vh), 12rem)' : isDesktopFullscreen ? 'clamp(7rem, min(20vw, 32vh), 25rem)' : isFullscreen ? 'clamp(3rem, min(14vw, 22vh), 15rem)' : 'clamp(3rem, 16vw, 11rem)' }} className={`font-mono font-black leading-[0.95] tracking-[-0.06em] tabular-nums ${isMobileLayout ? 'mt-1' : 'mt-2 sm:mt-3'} ${timeColor}`}>
-              {isOvertime ? '+' : ''}{formatTimeQueueDuration(timerMs)}
+            <p aria-live="polite" style={{ fontSize: timerFontSize }} className={`font-mono font-black leading-[0.95] tracking-[-0.06em] tabular-nums ${isMobileLayout ? 'mt-1' : 'mt-2 sm:mt-3'} ${timeColor}`}>
+              {timerText}
             </p>
             <p className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 sm:text-sm">{isOvertime ? 'Waktu lebih' : 'Sisa waktu tampil'}</p>
           </div>
