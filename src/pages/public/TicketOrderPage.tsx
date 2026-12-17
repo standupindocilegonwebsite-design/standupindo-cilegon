@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, CircleAlert, Clock3, Copy, CreditCard, Eye, Landmark, LoaderCircle, QrCode, Ticket, Upload, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BadgePercent, Check, CheckCircle2, CircleAlert, Clock3, Copy, CreditCard, Eye, Landmark, LoaderCircle, QrCode, Ticket, Upload, UserRound } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import type { EventItem, EventTicket } from '@/lib/types';
 import { useSiteSettings } from '@/lib/useSiteSettings';
@@ -1152,14 +1152,17 @@ export function TicketOrderPage({ router, slug, ticketId }: Props) {
                 <p className="mb-1 line-clamp-2 text-xs font-semibold leading-4 text-slate-500">{event.title}</p>
                 <h2 className="font-extrabold text-slate-900">{ticket.name}</h2>
                 <p className="mt-1 text-sm text-slate-500">{formatDate(event.date)} · {event.venue}</p>
-                <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <div className="mt-1 flex flex-col items-start gap-0.5">
                   {ticket.price > 0 && ticket.original_price !== null && ticket.original_price > ticket.price && (
-                    <>
-                      <span className="text-xs font-semibold text-slate-500 line-through">{formatPrice(ticket.original_price)}</span>
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-800">Hemat {formatPrice(ticket.original_price - ticket.price)}</span>
-                    </>
+                    <span className="text-xs font-semibold text-slate-500 line-through decoration-red-500 decoration-2">{formatPrice(ticket.original_price)}</span>
                   )}
                   <span className="text-sm font-bold text-slate-900">{formatPrice(ticket.price)}</span>
+                  {ticket.price > 0 && ticket.original_price !== null && ticket.original_price > ticket.price && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-800">
+                      <BadgePercent aria-hidden="true" className="h-3 w-3 shrink-0" />
+                      Hemat {formatPrice(ticket.original_price - ticket.price)}
+                    </span>
+                  )}
                 </div>
               </div>
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Ticket className="h-5 w-5" /></span>

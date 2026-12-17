@@ -24,13 +24,13 @@
     linear-gradient(180deg, #0A1F43 0%, #071A38 48%, #091D40 100%);
 }
 
-.open-mic-completed-poster[data-color-toggled="true"],
-.open-mic-completed-poster[data-color-active="true"] {
+.open-mic-completed-poster[data-color-active="true"],
+.open-mic-completed-poster-button:active .open-mic-completed-poster {
   filter: grayscale(0);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .open-mic-completed-poster:not([data-color-toggled="true"]):hover {
+  .open-mic-completed-poster:hover {
     filter: grayscale(0);
   }
 }

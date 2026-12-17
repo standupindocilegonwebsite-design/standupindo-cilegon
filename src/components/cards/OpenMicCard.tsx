@@ -22,7 +22,6 @@ interface Props {
 
 export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], router, compact = false }: Props) {
   const [lightbox, setLightbox] = useState(false);
-  const [completedPosterColored, setCompletedPosterColored] = useState(false);
   const { isAuthenticated, loading: authLoading } = useAuth();
   const filled = confirmedCount;
   const total = mic.capacity;
@@ -87,6 +86,19 @@ export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], r
     );
   }
 
+  const posterImage = mic.poster ? (
+    <img
+      src={mic.poster}
+      alt={`${mic.title} poster`}
+      width={800}
+      height={1000}
+      loading="lazy"
+      className={`h-full w-full transition-[filter,transform] duration-500 ${isCompleted
+        ? 'open-mic-completed-poster object-cover grayscale group-hover:scale-105'
+        : 'object-cover hover:scale-105'}`}
+    />
+  ) : null;
+
   return (
     <>
       <article
@@ -107,24 +119,15 @@ export function OpenMicCard({ mic, openMicNumber, confirmedCount, lineup = [], r
         <div className={isCompleted ? 'flex min-h-0 flex-1 items-stretch' : 'flex min-h-0 flex-1 flex-col'}>
         <div className={`relative overflow-hidden bg-slate-100 ${isCompleted ? 'aspect-[16/10] w-[112px] shrink-0 border-r-2 border-slate-300 sm:w-[150px]' : 'aspect-[4/5] shrink-0 bg-slate-900'}`}>
           {mic.poster ? (
-            <button
-              onClick={() => isCompleted ? setCompletedPosterColored((colored) => !colored) : setLightbox(true)}
-              aria-label={isCompleted ? `Tampilkan poster ${completedPosterColored ? 'hitam putih' : 'berwarna'} ${mic.title}` : `Lihat poster ${mic.title}`}
-              aria-pressed={isCompleted ? completedPosterColored : undefined}
-              className={`block h-full w-full ${isCompleted ? '' : 'absolute inset-0 z-0'}`}
-            >
-              <img
-                src={mic.poster}
-                alt={`${mic.title} poster`}
-                width={800}
-                height={1000}
-                loading="lazy"
-                data-color-toggled={isCompleted && completedPosterColored ? 'true' : undefined}
-                className={`h-full w-full transition-[filter,transform] duration-500 ${isCompleted
-                  ? 'open-mic-completed-poster object-cover grayscale group-hover:scale-105'
-                  : 'object-cover hover:scale-105'}`}
-              />
-            </button>
+            isCompleted ? (
+              <button type="button" aria-hidden="true" tabIndex={-1} className="open-mic-completed-poster-button block h-full w-full border-0 bg-transparent p-0">
+                {posterImage}
+              </button>
+            ) : (
+              <button type="button" onClick={() => setLightbox(true)} aria-label={`Lihat poster ${mic.title}`} className="absolute inset-0 z-0 block h-full w-full">
+                {posterImage}
+              </button>
+            )
           ) : (
             <button onClick={() => router.navigate(`/open-mic/${mic.slug}`)} className="h-full w-full" aria-label={`Buka detail ${mic.title}`}>
               <OpenMicPosterPlaceholder />

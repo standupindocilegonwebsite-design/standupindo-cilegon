@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, Link2, LogOut, MapPin, MessageCircle, Mic, Minus, MoreHorizontal, Pencil, Phone, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgePercent, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, Link2, LogOut, MapPin, MessageCircle, Mic, Minus, MoreHorizontal, Pencil, Phone, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import type { ApplicationStatus, AttendanceStatus, CommunityApplication, EventItem, EventPartnership, EventParticipant, EventTicket, EvaluatorAssignment, Komika, MemberOpenMicHistoryStatus, MemberOpenMicHistorySubmission, OpenMic, OpenMicHost, OpenMicRegistration, Partner, SiteSettings, TicketOrder, TicketOrderStatus } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
@@ -6463,7 +6463,7 @@ function TicketManagementModal({ event, onClose, onNotice }: { event: EventItem 
                     </button>
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       {t.original_price != null && t.price > 0 && t.original_price > t.price && (
-                        <span className="text-sm font-semibold text-slate-500 line-through">{formatPrice(t.original_price)}</span>
+                        <span className="text-sm font-semibold text-slate-500 line-through decoration-red-500 decoration-2">{formatPrice(t.original_price)}</span>
                       )}
                       <span className="text-lg font-extrabold text-blue-700">{formatPrice(t.price)}</span>
                       {t.original_price != null && t.price > 0 && t.original_price > t.price && (
@@ -6534,6 +6534,7 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
   const [name, setName] = useState(ticket?.name ?? '');
   const [price, setPrice] = useState(ticket ? formatTicketPriceInput(String(ticket.price)) : '0');
   const [originalPrice, setOriginalPrice] = useState(ticket?.original_price == null ? '' : formatTicketPriceInput(String(ticket.original_price)));
+  const [originalPriceSettingsOpen, setOriginalPriceSettingsOpen] = useState(false);
   const [qrPerPurchase, setQrPerPurchase] = useState(ticket?.qr_per_purchase ?? 1);
   const [availablePublic, setAvailablePublic] = useState(ticket?.available_public ?? true);
   const [availableOts, setAvailableOts] = useState(ticket?.available_ots ?? false);
@@ -6547,6 +6548,11 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
   const [sortOrder, setSortOrder] = useState(ticket ? String(ticket.sort_order) : '0');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const previewPrice = parseTicketPriceInput(price);
+  const previewOriginalPrice = originalPrice.trim() ? parseTicketPriceInput(originalPrice) : null;
+  const previewSavingsAmount = previewOriginalPrice !== null && previewPrice > 0 && previewOriginalPrice > previewPrice
+    ? previewOriginalPrice - previewPrice
+    : null;
 
   function validateUrl(url: string): boolean {
     if (!url.trim()) return true;
@@ -6637,10 +6643,51 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
           <p className="mt-1 text-xs text-slate-400">Masukkan 0 untuk GRATIS.</p>
         </div>
         {availablePublic && (
-          <div>
-            <label className="label-field" htmlFor="ticket-original-price">Harga Normal (Rp) <span className="font-normal text-slate-400">(Opsional)</span></label>
-            <input id="ticket-original-price" type="text" inputMode="numeric" value={originalPrice} onChange={(e) => setOriginalPrice(formatTicketPriceInput(e.target.value))} className="input-field" placeholder="75.000" />
-            <p className="mt-1 text-xs text-slate-500">Ditampilkan sebagai harga coret dan menghitung hemat. Tidak mengubah harga checkout. Hanya untuk tiket Publik/Online.</p>
+          <div className="overflow-hidden rounded-xl border border-blue-200 bg-white">
+            <button
+              type="button"
+              aria-expanded={originalPriceSettingsOpen}
+              aria-controls="ticket-original-price-settings"
+              onClick={() => setOriginalPriceSettingsOpen((open) => !open)}
+              className="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50"
+            >
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-sm font-extrabold text-slate-900">Harga Coret</span>
+                  <span className="rounded-full border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">Opsional</span>
+                  <span className="rounded-full border border-blue-200 px-2 py-0.5 text-[10px] font-extrabold text-blue-700">*BUKAN HARGA JUAL</span>
+                </span>
+                <span className="mt-1 block text-xs text-slate-500">
+                  {originalPrice.trim() ? `Terisi: Rp ${originalPrice}` : 'Harga Tiket di atas tetap nominal pembayaran.'}
+                </span>
+              </span>
+              <ChevronDown className={`h-5 w-5 shrink-0 text-slate-500 transition-transform ${originalPriceSettingsOpen ? 'rotate-180' : ''}`} />
+            </button>
+            <div id="ticket-original-price-settings" hidden={!originalPriceSettingsOpen} className="space-y-2 border-t border-slate-200 p-3">
+              <div>
+                <label className="label-field" htmlFor="ticket-original-price">Harga Coret (Rp)</label>
+                <input id="ticket-original-price" type="text" inputMode="numeric" value={originalPrice} onChange={(e) => setOriginalPrice(formatTicketPriceInput(e.target.value))} className="input-field" placeholder="75.000" />
+                <p className="mt-1 text-xs text-slate-500">Untuk tampilan promo dan hitung hemat. Harga Tiket di atas yang dibayar.</p>
+                {previewOriginalPrice !== null && previewSavingsAmount !== null ? (
+                  <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
+                    <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-blue-700">Pratinjau Pembeli</p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div>
+                        <p className="text-[10px] font-bold text-slate-500">Harga Normal</p>
+                        <p className="text-xs font-semibold text-slate-500 line-through decoration-red-500 decoration-2">{formatPrice(previewOriginalPrice)}</p>
+                        <p className="text-xl font-black leading-tight text-slate-950">{formatPrice(previewPrice)}</p>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-100 px-2.5 py-1.5 text-emerald-800">
+                        <BadgePercent aria-hidden="true" className="h-4 w-4 shrink-0" />
+                        <span className="flex flex-col text-[10px] font-extrabold leading-tight"><span>Hemat</span><span>{formatPrice(previewSavingsAmount)}</span></span>
+                      </span>
+                    </div>
+                  </div>
+                ) : originalPrice.trim() ? (
+                  <p className="mt-2 text-xs text-amber-700">Harga Coret harus lebih tinggi dari Harga Tiket untuk menampilkan pratinjau.</p>
+                ) : null}
+              </div>
+            </div>
           </div>
         )}
         <div>

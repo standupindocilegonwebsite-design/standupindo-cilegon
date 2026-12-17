@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Calendar, Clock, Ticket } from 'lucide-react';
+import { ArrowRight, BadgePercent, Calendar, Clock, Ticket } from 'lucide-react';
 import type { EventItem } from '@/lib/types';
 import type { Router } from '@/lib/router';
 import { formatDate, formatPrice, getEventStatus } from '@/lib/format';
@@ -107,11 +107,19 @@ export function EventCard({ event, router, price, originalPrice }: { event: Pick
               {displayPrice !== null && (
                 <div className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2">
                   <Ticket className="h-4 w-4 shrink-0 text-blue-700" />
-                  <span className="flex flex-col leading-none">
-                    {displayOriginalPrice !== null && <span className="text-[11px] font-semibold text-slate-500 line-through">{formatPrice(displayOriginalPrice)}</span>}
+                  <span className="flex flex-col leading-tight">
+                    {displayOriginalPrice !== null && <>
+                      <span className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Harga Normal</span>
+                      <span className="text-xs font-semibold text-slate-500 line-through decoration-red-500 decoration-2">{formatPrice(displayOriginalPrice)}</span>
+                    </>}
                     <span className="text-lg font-black text-slate-950 sm:text-xl">{formatPrice(displayPrice)}</span>
                   </span>
-                  {savingsAmount !== null && <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-1.5 text-[10px] font-extrabold text-emerald-800">Hemat {formatPrice(savingsAmount)}</span>}
+                  {savingsAmount !== null && (
+                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-100 px-2.5 py-1.5 text-emerald-800">
+                      <BadgePercent aria-hidden="true" className="h-4 w-4 shrink-0" />
+                      <span className="flex flex-col text-[10px] font-extrabold leading-tight"><span>Hemat</span><span>{formatPrice(savingsAmount)}</span></span>
+                    </span>
+                  )}
                 </div>
               )}
               {displayPrice === null && event.ticket_sales_mode === 'paid' && <div className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5"><Ticket className="h-4 w-4 shrink-0 text-amber-800" /><span className="text-xs font-bold leading-none text-amber-900">PENJUALAN TIKET BELUM DIBUKA</span></div>}

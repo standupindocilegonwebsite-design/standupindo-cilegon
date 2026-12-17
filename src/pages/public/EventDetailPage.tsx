@@ -416,7 +416,7 @@ export function EventDetailPage({ router, slug }: Props) {
                         <span className="mt-0.5 block text-xl font-black leading-tight text-white">Lihat status kategori</span>
                       ) : (
                         <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                          {cheapestOriginalPrice !== null && <span className="text-sm font-semibold text-blue-100/80 line-through">{formatPrice(cheapestOriginalPrice)}</span>}
+                          {cheapestOriginalPrice !== null && <span className="text-sm font-semibold text-blue-100/80 line-through decoration-red-300 decoration-2">{formatPrice(cheapestOriginalPrice)}</span>}
                           <span className="text-xl font-black leading-tight text-white">{formatPrice(cheapestTicketPrice)}</span>
                         </span>
                       )}
@@ -442,7 +442,7 @@ export function EventDetailPage({ router, slug }: Props) {
                         <span className="block truncate text-sm font-black leading-tight text-white">Lihat kategori</span>
                       ) : (
                         <span className="flex flex-wrap items-baseline gap-x-1">
-                          {cheapestOriginalPrice !== null && <span className="text-[9px] font-semibold text-blue-100/80 line-through">{formatPrice(cheapestOriginalPrice)}</span>}
+                          {cheapestOriginalPrice !== null && <span className="text-[9px] font-semibold text-blue-100/80 line-through decoration-red-300 decoration-2">{formatPrice(cheapestOriginalPrice)}</span>}
                           <span className="truncate text-sm font-black leading-tight text-white">{formatPrice(cheapestTicketPrice)}</span>
                         </span>
                       )}
@@ -464,7 +464,7 @@ export function EventDetailPage({ router, slug }: Props) {
                       <span className="block text-lg font-black leading-tight text-white">Lihat status kategori</span>
                     ) : (
                       <span className="flex flex-wrap items-baseline gap-x-1.5">
-                        {cheapestOriginalPrice !== null && <span className="text-[10px] font-semibold text-blue-100/80 line-through">{formatPrice(cheapestOriginalPrice)}</span>}
+                        {cheapestOriginalPrice !== null && <span className="text-[10px] font-semibold text-blue-100/80 line-through decoration-red-300 decoration-2">{formatPrice(cheapestOriginalPrice)}</span>}
                         <span className="text-lg font-black leading-tight text-white">{formatPrice(cheapestTicketPrice)}</span>
                       </span>
                     )}

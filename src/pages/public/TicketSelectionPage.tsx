@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, CalendarDays, Clock3, ExternalLink, MapPin, Ticket } from 'lucide-react';
+import { ArrowRight, BadgePercent, CalendarDays, Clock3, ExternalLink, MapPin, Ticket } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import type { EventItem } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
@@ -167,9 +167,14 @@ export function TicketSelectionPage({ router, slug }: Props) {
                         <div>
                           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{ticket.available_public ? 'Harga tiket online' : 'Harga OTS di lokasi'}</p>
                           {displayOriginalPrice !== null && (
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                              <span className="text-sm font-semibold text-slate-500 line-through">{formatPrice(displayOriginalPrice)}</span>
-                              {savingsAmount !== null && <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-800">Hemat {formatPrice(savingsAmount)}</span>}
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                              <span className="text-sm font-semibold text-slate-500 line-through decoration-red-500 decoration-2">{formatPrice(displayOriginalPrice)}</span>
+                              {savingsAmount !== null && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-800">
+                                  <BadgePercent aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                                  Hemat {formatPrice(savingsAmount)}
+                                </span>
+                              )}
                             </div>
                           )}
                           <p className="mt-0.5 text-2xl font-black tracking-tight text-slate-900">{formatPrice(displayPrice)}</p>
