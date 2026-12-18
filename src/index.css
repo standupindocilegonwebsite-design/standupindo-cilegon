@@ -774,6 +774,13 @@
     overflow-x: hidden;
   }
 
+  @media (any-pointer: coarse) {
+    html,
+    body {
+      touch-action: pan-x pan-y;
+    }
+  }
+
   #root {
     min-height: 100%;
   }

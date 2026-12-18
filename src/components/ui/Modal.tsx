@@ -126,7 +126,7 @@ export function Modal({ open, onClose, title, titleEyebrow, titleLayout = 'inlin
           )}
           {headerContent && <div className="mt-2">{headerContent}</div>}
         </div>
-        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-5 [touch-action:pan-y_pinch-zoom] sm:px-6 sm:pb-6 ${bodyClassName}`}>
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-5 [touch-action:pan-y] sm:px-6 sm:pb-6 ${bodyClassName}`}>
           {children}
         </div>
       </div>

@@ -163,8 +163,8 @@ export function TicketSelectionPage({ router, slug }: Props) {
                           )}
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3.5 sm:px-5">
-                        <div>
+                      <div className="flex flex-nowrap items-center justify-between gap-2 border-t border-slate-100 px-3 py-3.5 sm:gap-3 sm:px-5">
+                        <div className="min-w-0 flex-1">
                           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{ticket.available_public ? 'Harga tiket online' : 'Harga OTS di lokasi'}</p>
                           {displayOriginalPrice !== null && (
                             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -177,7 +177,7 @@ export function TicketSelectionPage({ router, slug }: Props) {
                               )}
                             </div>
                           )}
-                          <p className="mt-0.5 text-2xl font-black tracking-tight text-slate-900">{formatPrice(displayPrice)}</p>
+                          <p className="mt-0.5 whitespace-nowrap text-2xl font-black tracking-tight text-slate-900">{formatPrice(displayPrice)}</p>
                         </div>
                         {soldOut ? (
                           <button type="button" disabled className="btn-primary !min-h-11 !rounded-xl !px-4 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-60">
@@ -202,7 +202,7 @@ export function TicketSelectionPage({ router, slug }: Props) {
                             <ExternalLink className="h-4 w-4" /> Beli
                           </a>
                         ) : (
-                          <button type="button" onClick={() => router.navigate(`/event/${event.slug}/tiket/${ticket.id}`)} className="btn-primary !min-h-11 !rounded-xl !px-4 !py-2.5 text-sm">
+                          <button type="button" onClick={() => router.navigate(`/event/${event.slug}/tiket/${ticket.id}`)} className="btn-primary !min-h-11 !rounded-xl !px-3 !py-2.5 text-sm sm:!px-4">
                             Pilih <ArrowRight className="h-4 w-4" />
                           </button>
                         )}

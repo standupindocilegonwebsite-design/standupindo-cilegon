@@ -10,7 +10,7 @@ import { claimPublicPromoPopup, hasPublicPromoPopupShown } from '@/lib/public-pr
 import { Modal } from '@/components/ui/Modal';
 
 type UpcomingPromo =
-  | { kind: 'event'; event: Pick<EventItem, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'status'>; cheapestTicketPrice: number }
+  | { kind: 'event'; event: Pick<EventItem, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'status'>; cheapestTicketPrice: number; cheapestTicketOriginalPrice: number | null }
   | { kind: 'open-mic'; mic: Pick<OpenMic, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'capacity' | 'status' | 'registration_status'>; confirmedCount: number | null };
 
 type EventCandidate = Pick<EventItem, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'status'>;
@@ -81,8 +81,26 @@ async function findUpcomingPaidEvent(): Promise<UpcomingPromo | null> {
           ticket.available_public && ticket.price > 0 && !ticket.sold_out && !ticket.temporarily_unavailable,
         );
         if (!availablePaidTickets.length) return null;
-        const cheapestTicketPrice = Math.min(...availablePaidTickets.map((ticket) => ticket.price));
-        return { event, cheapestTicketPrice };
+        const cheapestTicket = availablePaidTickets.reduce((cheapest, ticket) => {
+          if (!cheapest || ticket.price < cheapest.price) return ticket;
+          if (ticket.price > cheapest.price) return cheapest;
+          const ticketSavings = ticket.original_price !== null && ticket.original_price > ticket.price
+            ? ticket.original_price - ticket.price
+            : 0;
+          const cheapestSavings = cheapest.original_price !== null && cheapest.original_price > cheapest.price
+            ? cheapest.original_price - cheapest.price
+            : 0;
+          return ticketSavings > cheapestSavings ? ticket : cheapest;
+        }, availablePaidTickets[0]);
+        const cheapestTicketOriginalPrice = cheapestTicket.original_price !== null
+          && cheapestTicket.original_price > cheapestTicket.price
+          ? cheapestTicket.original_price
+          : null;
+        return {
+          event,
+          cheapestTicketPrice: cheapestTicket.price,
+          cheapestTicketOriginalPrice,
+        };
       } catch (error) {
         console.error(`Ketersediaan tiket untuk event "${event.title}" gagal diperiksa.`, error);
         return null;
@@ -264,9 +282,16 @@ export function UpcomingEventPopup({ router }: { router: Router }) {
             {isEvent ? <Ticket className="h-4 w-4 shrink-0" /> : <Mic className="h-4 w-4 shrink-0" />}
             <span>{isEvent ? 'Beli Sekarang' : registrationOpen ? 'Daftar Open Mic' : 'Lihat Open Mic'}</span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-blue-100">
-            {isEvent ? `Mulai ${formatPrice(upcomingPromo.cheapestTicketPrice)}` : registrationOpen ? 'DAFTAR SEKARANG' : 'Info lengkap'}
-            <ArrowRight className="ml-1 h-4 w-4" />
+          <span className="flex shrink-0 flex-col items-end text-right text-blue-100">
+            {isEvent && upcomingPromo.cheapestTicketOriginalPrice !== null && (
+              <span className="mb-0.5 text-xs font-semibold leading-tight text-blue-100/80 line-through decoration-red-400 decoration-2 sm:text-sm">
+                {formatPrice(upcomingPromo.cheapestTicketOriginalPrice)}
+              </span>
+            )}
+            <span className={`inline-flex items-center gap-1 ${isEvent ? 'text-base font-black sm:text-lg' : 'text-[11px] sm:text-xs'}`}>
+              {isEvent ? formatPrice(upcomingPromo.cheapestTicketPrice) : registrationOpen ? 'DAFTAR SEKARANG' : 'Info lengkap'}
+              <ArrowRight className="ml-1 h-4 w-4" />
+            </span>
           </span>
         </button>
       </div>

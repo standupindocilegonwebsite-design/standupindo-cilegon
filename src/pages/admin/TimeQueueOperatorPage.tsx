@@ -1166,7 +1166,7 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
         <FullscreenPortal active={fallbackTimerFullscreen}>
           <section
             ref={timerPanelRef}
-            className={`relative flex flex-col bg-[#080E1B] text-white shadow-lg ${timerFullscreen ? `${fullscreenExiting ? 'time-queue-fullscreen-exit' : 'time-queue-fullscreen-enter'} time-queue-operator-fullscreen h-[100dvh] min-h-0 justify-center overflow-y-auto overscroll-contain rounded-none p-3 sm:p-5 landscape:justify-start landscape:p-3` : 'min-h-[340px] overflow-hidden rounded-2xl p-4 sm:min-h-[420px] sm:rounded-3xl sm:p-6'} ${fallbackTimerFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] w-screen max-w-none' : ''}`}
+            className={`relative flex flex-col bg-[#080E1B] text-white shadow-lg ${timerFullscreen ? `${fullscreenExiting ? 'time-queue-fullscreen-exit' : 'time-queue-fullscreen-enter'} time-queue-operator-fullscreen h-[100dvh] min-h-0 justify-start overflow-y-auto overscroll-contain rounded-none p-3 sm:justify-center sm:p-5 landscape:justify-start landscape:p-3` : 'min-h-[340px] overflow-hidden rounded-2xl p-4 sm:min-h-[420px] sm:rounded-3xl sm:p-6'} ${fallbackTimerFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] w-screen max-w-none' : ''}`}
             style={timerPanelStyle}
           >
           <header className="flex items-start justify-between gap-3">
