@@ -774,11 +774,36 @@
     overflow-x: hidden;
   }
 
-  @media (any-pointer: coarse) {
-    html,
-    body {
-      touch-action: pan-x pan-y;
-    }
+  html.mobile-touch-device,
+  html.mobile-touch-device body {
+    touch-action: pan-x pan-y;
+  }
+
+  .material-note-editor {
+    min-height: 25rem;
+  }
+
+  html.ios-touch-device input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="image"]):not([type="hidden"]),
+  html.ios-touch-device textarea,
+  html.ios-touch-device select,
+  html.ios-touch-device [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+
+  html.mobile-touch-device .material-note-editor {
+    min-height: max(16rem, min(52dvh, 25rem));
+  }
+
+  html.mobile-touch-device .member-material-create-form .input-field {
+    font-size: 1rem;
+  }
+
+  html.mobile-touch-device .material-content-editor__toolbar-scroll {
+    scrollbar-width: none;
+  }
+
+  html.mobile-touch-device .material-content-editor__toolbar-scroll::-webkit-scrollbar {
+    display: none;
   }
 
   #root {
@@ -809,6 +834,10 @@
 @layer components {
   @media (max-width: 767px) {
     body.material-editor-keyboard-open .mobile-bottom-nav {
+      display: none;
+    }
+
+    body.mobile-keyboard-open .mobile-bottom-nav {
       display: none;
     }
   }

@@ -3,6 +3,13 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
+const userAgent = navigator.userAgent;
+const isIOSDevice = /iPad|iPhone|iPod/.test(userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroidDevice = /Android/i.test(userAgent);
+document.documentElement.classList.toggle('ios-touch-device', isIOSDevice);
+document.documentElement.classList.toggle('mobile-touch-device', isIOSDevice || isAndroidDevice);
+
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     const path = window.location.pathname;

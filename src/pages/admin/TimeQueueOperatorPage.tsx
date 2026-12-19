@@ -155,6 +155,7 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
   const [fullscreenViewport, setFullscreenViewport] = useState(() => ({
     width: window.visualViewport?.width ?? window.innerWidth,
     height: window.visualViewport?.height ?? window.innerHeight,
+    offsetLeft: window.visualViewport?.offsetLeft ?? 0,
     offsetTop: window.visualViewport?.offsetTop ?? 0,
   }));
   const [fullscreenExiting, setFullscreenExiting] = useState(false);
@@ -250,6 +251,7 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
       setFullscreenViewport({
         width: visualViewport?.width ?? window.innerWidth,
         height: visualViewport?.height ?? window.innerHeight,
+        offsetLeft: visualViewport?.offsetLeft ?? 0,
         offsetTop: visualViewport?.offsetTop ?? 0,
       });
     };
@@ -1004,7 +1006,8 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
     }
 
     setFullscreenExiting(false);
-    if (timerPanelRef.current?.requestFullscreen) {
+    const isIOSDevice = document.documentElement.classList.contains('ios-touch-device');
+    if (!isIOSDevice && timerPanelRef.current?.requestFullscreen) {
       try {
         await timerPanelRef.current.requestFullscreen();
         const nativeFullscreen = document.fullscreenElement === timerPanelRef.current;
@@ -1125,7 +1128,13 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
     : 'clamp(3rem, 16vw, 11rem)';
   const timerPanelStyle = timerFullscreen ? {
     height: `${fullscreenViewport.height}px`,
-    ...(fallbackTimerFullscreen ? { top: `${fullscreenViewport.offsetTop}px`, bottom: 'auto' } : {}),
+    ...(fallbackTimerFullscreen ? {
+      top: `${fullscreenViewport.offsetTop}px`,
+      left: `${fullscreenViewport.offsetLeft}px`,
+      bottom: 'auto',
+      right: 'auto',
+      width: `${fullscreenViewport.width}px`,
+    } : {}),
   } : undefined;
   const stageStatusLabel = session.status === 'completed'
     ? 'SELESAI'

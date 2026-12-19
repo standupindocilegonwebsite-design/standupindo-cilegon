@@ -82,9 +82,8 @@ const MaterialContentSurface = memo(function MaterialContentSurface({ value, edi
       aria-label="Tulis materi kamu"
       spellCheck
       onInput={onInput}
-      style={{ minHeight: 400 }}
       data-theme={theme}
-      className={`material-note-editor min-h-[400px] w-full max-w-full overflow-hidden rounded-b-2xl border-x border-b px-4 py-4 text-base leading-7 outline-none focus:ring-2 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_blockquote]:mx-0 [&_blockquote]:my-3 [&_blockquote]:rounded-r-lg [&_blockquote]:border-l-4 [&_blockquote]:py-1 [&_blockquote]:pl-4 [&_blockquote]:italic [&_table]:w-full [&_table]:min-w-0 [&_table]:table-fixed [&_td]:min-w-0 [&_td]:whitespace-normal [&_td]:break-words [&_td]:min-h-14 [&_td]:border-b [&_td]:border-r [&_td]:px-3.5 [&_td]:py-3 [&_td]:align-top [&_td]:[overflow-wrap:anywhere] [&_td:last-child]:border-r-0 ${dark ? 'border-slate-700 bg-slate-900 text-slate-100 focus:border-blue-400 focus:ring-blue-950 [&_blockquote]:border-blue-400 [&_blockquote]:text-slate-300' : 'border-slate-300 bg-white text-slate-900 focus:border-blue-400 focus:ring-blue-100 [&_blockquote]:border-blue-600 [&_blockquote]:text-slate-700'}`}
+      className={`material-note-editor w-full max-w-full overflow-hidden rounded-b-2xl border-x border-b px-4 py-4 text-base leading-7 outline-none focus:ring-2 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_blockquote]:mx-0 [&_blockquote]:my-3 [&_blockquote]:rounded-r-lg [&_blockquote]:border-l-4 [&_blockquote]:py-1 [&_blockquote]:pl-4 [&_blockquote]:italic [&_table]:w-full [&_table]:min-w-0 [&_table]:table-fixed [&_td]:min-w-0 [&_td]:whitespace-normal [&_td]:break-words [&_td]:min-h-14 [&_td]:border-b [&_td]:border-r [&_td]:px-3.5 [&_td]:py-3 [&_td]:align-top [&_td]:[overflow-wrap:anywhere] [&_td:last-child]:border-r-0 ${dark ? 'border-slate-700 bg-slate-900 text-slate-100 focus:border-blue-400 focus:ring-blue-950 [&_blockquote]:border-blue-400 [&_blockquote]:text-slate-300' : 'border-slate-300 bg-white text-slate-900 focus:border-blue-400 focus:ring-blue-100 [&_blockquote]:border-blue-600 [&_blockquote]:text-slate-700'}`}
       dangerouslySetInnerHTML={{ __html: editorHtml(value) }}
     />
   );
@@ -456,14 +455,14 @@ function MaterialContentEditorView({ value, onChange, toolbarScrollContext = 'pa
   const toolbarStickyPositionClass = toolbarScrollContext === 'modal' ? 'top-0' : 'top-14 md:top-16';
 
   return (
-    <div ref={wrapperRef} className="relative space-y-2" onClick={handleClick} onMouseDown={handleMouseDown}>
+    <div ref={wrapperRef} className="material-content-editor relative space-y-2" onClick={handleClick} onMouseDown={handleMouseDown}>
       <div>
         <label className={`block text-xs font-extrabold uppercase tracking-[0.12em] ${dark ? 'text-slate-200' : 'text-slate-700'}`}>Tulis materi kamu</label>
       </div>
       <div className="rounded-2xl">
         <div data-editor-toolbar="true" className={`sticky ${toolbarStickyPositionClass} z-30 -mx-1 rounded-t-2xl shadow-[0_6px_18px_rgba(15,23,42,0.12)] backdrop-blur-md ${dark ? 'bg-slate-900/95' : 'bg-white/95'}`}>
           <div className="relative">
-          <div className="overflow-x-auto overscroll-x-contain">
+          <div className="material-content-editor__toolbar-scroll overflow-x-auto overscroll-x-contain">
           <div role="toolbar" aria-label="Format materi" className={`flex min-h-[3.5rem] w-max min-w-full flex-nowrap items-center gap-1 rounded-t-2xl border p-1.5 ${dark ? 'border-slate-700 bg-slate-900' : 'border-blue-200 bg-white'}`}>
             <button type="button" className={`${toolbarButtonClass(toolbarMenu === 'block' || (toolbarState.hasEditorSelection && toolbarState.block !== 'p'))} w-11`} aria-label="Format paragraf" title="Format paragraf" aria-expanded={toolbarMenu === 'block'} onClick={() => setToolbarMenu((current) => current === 'block' ? null : 'block')}><Pilcrow className="h-4 w-4" /><ChevronDown className="h-3 w-3" /></button>
             <span aria-hidden="true" className={`mx-1 hidden h-6 w-px shrink-0 sm:block ${toolbarSeparatorClass}`} />

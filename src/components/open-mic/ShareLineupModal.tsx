@@ -128,48 +128,92 @@ function instagramHandle(value: string | null) {
     .trim()
     .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
     .replace(/^@/, '')
-    .replace(/\/.*$/, '')
+    .split(/[/?#]/, 1)[0]
     .toLowerCase();
 }
 
 function drawHeader(context: CanvasRenderingContext2D, communityLogo: HTMLImageElement | null, affiliationLogo: HTMLImageElement | null) {
   const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  background.addColorStop(0, '#eaf6ff');
-  background.addColorStop(0.5, '#f8fcff');
-  background.addColorStop(1, '#e6f4ff');
+  background.addColorStop(0, '#061b49');
+  background.addColorStop(0.48, '#07163a');
+  background.addColorStop(1, '#020b27');
   context.fillStyle = background;
   context.fillRect(0, 0, WIDTH, HEIGHT);
-  context.fillStyle = '#d9ebff';
+
+  const topGlow = context.createRadialGradient(840, 220, 20, 840, 220, 650);
+  topGlow.addColorStop(0, 'rgba(42, 119, 255, 0.42)');
+  topGlow.addColorStop(1, 'rgba(14, 53, 142, 0)');
+  context.fillStyle = topGlow;
+  context.fillRect(0, 0, WIDTH, 900);
+
+  const lowerGlow = context.createRadialGradient(150, 1510, 30, 150, 1510, 570);
+  lowerGlow.addColorStop(0, 'rgba(57, 133, 255, 0.32)');
+  lowerGlow.addColorStop(1, 'rgba(14, 53, 142, 0)');
+  context.fillStyle = lowerGlow;
+  context.fillRect(0, 900, WIDTH, HEIGHT - 900);
+
+  const ribbon = context.createLinearGradient(0, 0, 700, 500);
+  ribbon.addColorStop(0, 'rgba(4, 33, 91, 0.1)');
+  ribbon.addColorStop(0.5, 'rgba(34, 112, 255, 0.52)');
+  ribbon.addColorStop(1, 'rgba(70, 165, 255, 0.08)');
+  context.fillStyle = ribbon;
   context.beginPath();
-  context.arc(0, 0, 260, 0, Math.PI * 2);
+  context.moveTo(420, 0);
+  context.bezierCurveTo(570, 110, 640, 205, 780, 260);
+  context.bezierCurveTo(870, 296, 1010, 235, WIDTH, 150);
+  context.lineTo(WIDTH, 0);
+  context.closePath();
   context.fill();
-  context.fillStyle = 'rgba(255, 255, 255, 0.48)';
+
+  context.strokeStyle = 'rgba(79, 156, 255, 0.48)';
+  context.lineWidth = 5;
   context.beginPath();
-  context.arc(WIDTH + 80, 420, 300, 0, Math.PI * 2);
+  context.moveTo(450, 0);
+  context.bezierCurveTo(610, 118, 650, 204, 790, 250);
+  context.bezierCurveTo(900, 285, 1010, 210, WIDTH, 120);
+  context.stroke();
+
+  context.fillStyle = 'rgba(77, 157, 255, 0.22)';
+  context.beginPath();
+  context.arc(WIDTH + 120, 330, 330, 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = 'rgba(191, 224, 255, 0.34)';
+
+  context.fillStyle = 'rgba(255, 255, 255, 0.07)';
   context.beginPath();
-  context.arc(70, 1420, 290, 0, Math.PI * 2);
+  context.arc(-120, 1650, 370, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = 'rgba(130, 190, 255, 0.68)';
+  for (let row = 0; row < 5; row += 1) {
+    for (let column = 0; column < 7; column += 1) {
+      context.beginPath();
+      context.arc(24 + column * 20, 1660 + row * 20, 2.2, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  context.fillStyle = 'rgba(130, 190, 255, 0.5)';
+  context.beginPath();
+  context.arc(1010, 180, 90, 0, Math.PI * 2);
   context.fill();
 
   const leftAccent = context.createLinearGradient(0, 1770, 190, HEIGHT);
-  leftAccent.addColorStop(0, '#60b5ff');
-  leftAccent.addColorStop(1, '#1474e8');
+  leftAccent.addColorStop(0, 'rgba(40, 139, 255, 0.88)');
+  leftAccent.addColorStop(1, 'rgba(8, 63, 180, 0.6)');
   context.fillStyle = leftAccent;
   context.beginPath();
-  context.moveTo(0, 1792);
-  context.bezierCurveTo(42, 1822, 78, 1880, 172, HEIGHT);
+  context.moveTo(0, 1760);
+  context.bezierCurveTo(92, 1815, 120, 1890, 230, HEIGHT);
   context.lineTo(0, HEIGHT);
   context.closePath();
   context.fill();
 
   const rightAccent = context.createLinearGradient(WIDTH, 1780, WIDTH - 180, HEIGHT);
-  rightAccent.addColorStop(0, '#74c7ff');
-  rightAccent.addColorStop(1, '#2084ed');
+  rightAccent.addColorStop(0, 'rgba(62, 165, 255, 0.9)');
+  rightAccent.addColorStop(1, 'rgba(8, 63, 180, 0.55)');
   context.fillStyle = rightAccent;
   context.beginPath();
-  context.moveTo(WIDTH, 1782);
-  context.bezierCurveTo(WIDTH - 52, 1826, WIDTH - 105, 1885, WIDTH - 184, HEIGHT);
+  context.moveTo(WIDTH, 1760);
+  context.bezierCurveTo(WIDTH - 92, 1815, WIDTH - 120, 1890, WIDTH - 230, HEIGHT);
   context.lineTo(WIDTH, HEIGHT);
   context.closePath();
   context.fill();
@@ -182,20 +226,20 @@ function drawHeader(context: CanvasRenderingContext2D, communityLogo: HTMLImageE
     if (!watermarkContext) throw new Error('Watermark logo tidak dapat dibuat di perangkat ini.');
     drawContainedImage(watermarkContext, communityLogo, 0, 0, watermark.width, watermark.height);
     watermarkContext.globalCompositeOperation = 'source-in';
-    watermarkContext.fillStyle = '#2563eb';
+    watermarkContext.fillStyle = '#93c5fd';
     watermarkContext.fillRect(0, 0, watermark.width, watermark.height);
 
     context.save();
-    context.globalAlpha = 0.035;
+    context.globalAlpha = 0.065;
     context.drawImage(watermark, 70, 210);
     context.restore();
   }
 
-  context.fillStyle = '#0b2b6b';
+  context.fillStyle = 'rgba(93, 159, 255, 0.55)';
   context.fillRect(0, 145, WIDTH, 5);
 
   if (communityLogo) drawContainedImage(context, communityLogo, 52, 24, 110, 110);
-  context.fillStyle = '#08245c';
+  context.fillStyle = '#f8fbff';
   context.textAlign = 'left';
   context.font = '800 28px Arial, sans-serif';
   context.fillText('STANDUPINDO', 176, 68);
@@ -243,8 +287,8 @@ function drawEvent(context: CanvasRenderingContext2D, mic: OpenMic, poster: HTML
   const y = 180;
   const posterWidth = 340;
   const posterHeight = 270;
-  context.shadowColor = 'rgba(37, 99, 235, 0.12)';
-  context.shadowBlur = 22;
+  context.shadowColor = 'rgba(71, 145, 255, 0.32)';
+  context.shadowBlur = 28;
   context.shadowOffsetY = 8;
   const cardGradient = context.createLinearGradient(x, y, x + 972, y + 310);
   cardGradient.addColorStop(0, '#ffffff');
@@ -294,17 +338,20 @@ function drawEvent(context: CanvasRenderingContext2D, mic: OpenMic, poster: HTML
 }
 
 function drawPerformerCard(context: CanvasRenderingContext2D, performer: CanvasLineup, number: number, x: number, y: number, width: number, height: number) {
-  context.shadowColor = 'rgba(37, 99, 235, 0.1)';
-  context.shadowBlur = 12;
-  context.shadowOffsetY = 4;
-  context.fillStyle = '#ffffff';
+  context.shadowColor = 'rgba(74, 139, 255, 0.34)';
+  context.shadowBlur = 20;
+  context.shadowOffsetY = 7;
+  const cardGradient = context.createLinearGradient(x, y, x + width, y + height);
+  cardGradient.addColorStop(0, '#ffffff');
+  cardGradient.addColorStop(1, '#dceaff');
+  context.fillStyle = cardGradient;
   roundedRect(context, x, y, width, height, 18);
   context.fill();
   context.shadowColor = 'transparent';
   context.shadowBlur = 0;
   context.shadowOffsetY = 0;
-  context.strokeStyle = '#dbeafe';
-  context.lineWidth = 2;
+  context.strokeStyle = 'rgba(203, 224, 255, 0.95)';
+  context.lineWidth = 2.5;
   context.stroke();
 
   const avatarSize = Math.min(width > 700 ? 240 : 104, Math.max(62, Math.min(height - 36, height * 0.42)));
@@ -375,11 +422,9 @@ async function createLineupImages(
   branding: { siteLogo: string | null; affiliationLogo: string | null | undefined },
 ): Promise<Blob[]> {
   if (performers.length === 0 && hosts.length === 0) throw new Error('Belum ada MC atau komika yang ditandai untuk Open Mic ini.');
-  const hostKomikaIds = new Set(hosts.map((host) => host.komika_id));
-  const uniquePerformers = performers.filter((performer) => !performer.komika_id || !hostKomikaIds.has(performer.komika_id));
   let lineupRows: LineupPerformer[] = [
     ...hosts.map((host) => ({ ...host, photo: null, isHost: true, number: 0 })),
-    ...uniquePerformers.map((performer, index) => ({ ...performer, photo: null, isHost: false, number: index + 1 })),
+    ...performers.map((performer, index) => ({ ...performer, photo: null, isHost: false, number: index + 1 })),
   ];
   const memberIds = [...new Set(lineupRows.map((performer) => performer.komika_id).filter((id): id is string => Boolean(id)))];
   let memberPhotos = new Map<string, string>();
@@ -434,7 +479,7 @@ async function createLineupImages(
     drawEvent(context, mic, poster);
 
     drawMicrophone(context, 54, 500, 64);
-    context.fillStyle = '#08245c';
+    context.fillStyle = '#f8fbff';
     context.font = '800 30px Arial, sans-serif';
     context.textAlign = 'left';
     const lineupTitle = hosts.length > 0 ? 'LINEUP OPEN MIC' : 'LIST LINEUP KOMIKA OPEN MIC';
@@ -444,17 +489,20 @@ async function createLineupImages(
       : `TOTAL ${performers.length} KOMIKA`;
     context.font = '800 18px Arial, sans-serif';
     const badgeWidth = Math.max(168, context.measureText(countLabel).width + 38);
-    context.fillStyle = 'rgba(219, 237, 255, 0.9)';
+    context.fillStyle = 'rgba(9, 40, 100, 0.84)';
     roundedRect(context, WIDTH - 54 - badgeWidth, 500, badgeWidth, 48, 24);
     context.fill();
-    context.fillStyle = '#1d4ed8';
+    context.strokeStyle = 'rgba(93, 159, 255, 0.72)';
+    context.lineWidth = 2;
+    context.stroke();
+    context.fillStyle = '#eaf3ff';
     context.textAlign = 'center';
     context.font = '800 17px Arial, sans-serif';
     context.fillText(countLabel, WIDTH - 54 - badgeWidth / 2, 530);
     context.textAlign = 'left';
     const underlineGradient = context.createLinearGradient(132, 0, 300, 0);
-    underlineGradient.addColorStop(0, '#1474e8');
-    underlineGradient.addColorStop(1, '#6bbcff');
+    underlineGradient.addColorStop(0, '#1684ff');
+    underlineGradient.addColorStop(1, '#81d4ff');
     context.fillStyle = underlineGradient;
     roundedRect(context, 132, 552, 142, 5, 2);
     context.fill();
@@ -509,13 +557,13 @@ async function createLineupImages(
       currentY += rowHeight + spaceBetweenRows;
     }
 
-    context.fillStyle = '#1d4ed8';
+    context.fillStyle = '#dbeafe';
     context.font = '700 20px Arial, sans-serif';
     const domain = window.location.hostname;
     const domainWidth = context.measureText(domain).width;
     const footerWidth = domainWidth;
     const footerStart = (WIDTH - footerWidth) / 2;
-    context.strokeStyle = '#bfdbfe';
+    context.strokeStyle = 'rgba(147, 197, 253, 0.72)';
     context.lineWidth = 2;
     context.beginPath();
     context.moveTo(56, 1890);
@@ -523,7 +571,7 @@ async function createLineupImages(
     context.moveTo(footerStart + footerWidth + 20, 1890);
     context.lineTo(1024, 1890);
     context.stroke();
-    context.fillStyle = '#334155';
+    context.fillStyle = '#e2eaff';
     context.textAlign = 'left';
     context.fillText(domain, footerStart, 1897);
     context.textAlign = 'left';

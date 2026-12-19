@@ -1,6 +1,14 @@
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
+function isKeyboardInput(element: Element | null): boolean {
+  if (!(element instanceof HTMLElement)) return false;
+  if (element.isContentEditable || element.closest('[contenteditable="true"]')) return true;
+  if (element instanceof HTMLTextAreaElement) return true;
+  if (!(element instanceof HTMLInputElement)) return false;
+  return !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden', 'date', 'time', 'datetime-local', 'month', 'week'].includes(element.type);
+}
+
 interface MobileBottomNavPortalProps {
   children: React.ReactNode;
   className: string;
@@ -12,7 +20,11 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
 
   useLayoutEffect(() => {
     const visualViewport = window.visualViewport;
+    const mobileTouchDevice = document.documentElement.classList.contains('mobile-touch-device');
     let animationFrame = 0;
+    let baselineViewportHeight = Math.max(visualViewport?.height ?? 0, window.innerHeight);
+    let keyboardOpen = false;
+
     const updateNavClearance = () => {
       const nav = navRef.current;
       if (!nav) return;
@@ -29,14 +41,42 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
       document.documentElement.style.setProperty('--mobile-nav-clearance', `${Math.ceil(clearance)}px`);
     };
 
+    const handleFocusIn = () => {
+      updateViewportInset();
+    };
+
+    const handleFocusOut = () => {
+      updateViewportInset();
+    };
+
     const updateViewportInset = () => {
       cancelAnimationFrame(animationFrame);
       animationFrame = requestAnimationFrame(() => {
+        const nav = navRef.current;
+        if (!nav) return;
+
+        const currentViewportHeight = visualViewport?.height ?? window.innerHeight;
+        const heightLoss = baselineViewportHeight - currentViewportHeight;
+        const activeInput = isKeyboardInput(document.activeElement);
+        const keyboardOpeningThreshold = Math.max(120, baselineViewportHeight * 0.18);
+        const keyboardClosingThreshold = Math.max(80, baselineViewportHeight * 0.1);
+        if (!keyboardOpen && activeInput && heightLoss >= keyboardOpeningThreshold) {
+          keyboardOpen = true;
+        } else if (keyboardOpen && heightLoss <= keyboardClosingThreshold) {
+          keyboardOpen = false;
+          baselineViewportHeight = currentViewportHeight;
+        }
+
+        const isMobileNavViewport = mobileTouchDevice && window.matchMedia('(max-width: 767px)').matches;
+        const hideNavigation = isMobileNavViewport && keyboardOpen;
+        document.body.classList.toggle('mobile-keyboard-open', hideNavigation);
+
         const visualBottom = visualViewport
           ? visualViewport.offsetTop + visualViewport.height
           : window.innerHeight;
         const bottomInset = Math.max(0, window.innerHeight - visualBottom);
-        navRef.current?.style.setProperty('--mobile-nav-viewport-inset', `${bottomInset}px`);
+        nav.style.setProperty('--mobile-nav-viewport-inset', `${hideNavigation ? 0 : bottomInset}px`);
+        if (hideNavigation) return;
         updateNavClearance();
       });
     };
@@ -53,17 +93,22 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
     window.addEventListener('orientationchange', updateViewportInset);
     window.addEventListener('pageshow', updateViewportInset);
     document.addEventListener('visibilitychange', updateViewportInset);
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('focusout', handleFocusOut);
     visualViewport?.addEventListener('resize', updateViewportInset);
     visualViewport?.addEventListener('scroll', updateViewportInset);
 
     return () => {
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
+      document.body.classList.remove('mobile-keyboard-open');
       document.documentElement.style.removeProperty('--mobile-nav-clearance');
       window.removeEventListener('resize', updateViewportInset);
       window.removeEventListener('orientationchange', updateViewportInset);
       window.removeEventListener('pageshow', updateViewportInset);
       document.removeEventListener('visibilitychange', updateViewportInset);
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('focusout', handleFocusOut);
       visualViewport?.removeEventListener('resize', updateViewportInset);
       visualViewport?.removeEventListener('scroll', updateViewportInset);
     };
