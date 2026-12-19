@@ -127,6 +127,7 @@ function FullscreenPortal({ active, children }: { active: boolean; children: Rea
 
 export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string; router: Router }) {
   const { isAdmin } = useAuth();
+  const isIOSDevice = document.documentElement.classList.contains('ios-touch-device');
   const [session, setSession] = useState<TimeQueueSession | null>(null);
   const [performers, setPerformers] = useState<TimeQueuePerformer[]>([]);
   const [komika, setKomika] = useState<KomikaOption[]>([]);
@@ -1002,7 +1003,6 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
     }
 
     setFullscreenExiting(false);
-    const isIOSDevice = document.documentElement.classList.contains('ios-touch-device');
     if (!isIOSDevice && timerPanelRef.current?.requestFullscreen) {
       try {
         await timerPanelRef.current.requestFullscreen();
@@ -1118,11 +1118,12 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
   const statusLabel = getStatusLabel(session, remainingMs);
   const timerColor = isOvertime ? 'text-rose-300' : isCritical ? 'text-red-300' : isWarning ? 'text-amber-300' : 'text-white';
   const timerDisplayText = `${isOvertime ? '+' : ''}${formatTimeQueueDuration(timerMs)}`;
+  const iosFullscreenFallback = fallbackTimerFullscreen && isIOSDevice;
   const timerCharacterWidth = timerDisplayText.length * 0.54 + 0.06;
   const timerDisplayFontSize = timerFullscreen
     ? `${Math.max(48, Math.min((fullscreenViewport.width - 32) / timerCharacterWidth, fullscreenViewport.height * 0.22, 240))}px`
     : 'clamp(3rem, 16vw, 11rem)';
-  const timerPanelStyle = timerFullscreen ? {
+  const timerPanelStyle = timerFullscreen && !iosFullscreenFallback ? {
     height: `${fullscreenViewport.height}px`,
     ...(fallbackTimerFullscreen ? {
       top: 0,
@@ -1171,7 +1172,7 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
         <FullscreenPortal active={fallbackTimerFullscreen}>
           <section
             ref={timerPanelRef}
-            className={`relative flex flex-col bg-[#080E1B] text-white shadow-lg ${timerFullscreen ? `${fullscreenExiting ? 'time-queue-fullscreen-exit' : 'time-queue-fullscreen-enter'} time-queue-operator-fullscreen h-[100dvh] min-h-0 justify-start overflow-y-auto overscroll-contain rounded-none p-3 sm:justify-center sm:p-5 landscape:justify-start landscape:p-3` : 'min-h-[340px] overflow-hidden rounded-2xl p-4 sm:min-h-[420px] sm:rounded-3xl sm:p-6'} ${fallbackTimerFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] w-screen max-w-none' : ''}`}
+            className={`relative flex flex-col bg-[#080E1B] text-white shadow-lg ${timerFullscreen ? `${fullscreenExiting ? 'time-queue-fullscreen-exit' : 'time-queue-fullscreen-enter'} time-queue-operator-fullscreen h-[100dvh] min-h-0 justify-start overflow-y-auto overscroll-contain rounded-none p-3 sm:justify-center sm:p-5 landscape:justify-start landscape:p-3` : 'min-h-[340px] overflow-hidden rounded-2xl p-4 sm:min-h-[420px] sm:rounded-3xl sm:p-6'} ${fallbackTimerFullscreen ? 'fixed inset-0 z-[9999] h-[100dvh] w-screen max-w-none' : ''} ${iosFullscreenFallback ? 'time-queue-ios-fullscreen-fallback' : ''}`}
             style={timerPanelStyle}
           >
           <header className="flex items-start justify-between gap-3">
