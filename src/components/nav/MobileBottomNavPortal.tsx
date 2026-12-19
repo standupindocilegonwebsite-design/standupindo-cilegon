@@ -21,6 +21,7 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
   useLayoutEffect(() => {
     const visualViewport = window.visualViewport;
     const mobileTouchDevice = document.documentElement.classList.contains('mobile-touch-device');
+    const iosTouchDevice = document.documentElement.classList.contains('ios-touch-device');
     let animationFrame = 0;
     let baselineViewportHeight = Math.max(visualViewport?.height ?? 0, window.innerHeight);
     let keyboardOpen = false;
@@ -74,7 +75,8 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
         const visualBottom = visualViewport
           ? visualViewport.offsetTop + visualViewport.height
           : window.innerHeight;
-        const bottomInset = Math.max(0, window.innerHeight - visualBottom);
+        // iOS fixed elements already track the visual viewport; applying this inset twice lifts the nav.
+        const bottomInset = iosTouchDevice ? 0 : Math.max(0, window.innerHeight - visualBottom);
         nav.style.setProperty('--mobile-nav-viewport-inset', `${hideNavigation ? 0 : bottomInset}px`);
         if (hideNavigation) return;
         updateNavClearance();
