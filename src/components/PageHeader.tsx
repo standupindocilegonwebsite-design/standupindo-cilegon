@@ -13,10 +13,11 @@ interface Props {
 
 export function PageHeader({ router, title, subtitle, showBack = true, backTo, headerAction }: Props) {
   const isMember = router.path.startsWith('/member');
-  const isEvaluator = router.path.startsWith('/evaluator');
+  const isEvaluator = router.path.startsWith('/evaluator') || router.path.startsWith('/member/evaluator');
   const isTicketBuyer = router.path === '/tiket';
   const isRoleArea = isMember || isEvaluator || isTicketBuyer;
-  const fallbackPath = isEvaluator ? '/evaluator' : isMember ? '/member' : '/';
+  const evaluatorFallbackPath = router.path.startsWith('/member/evaluator') ? '/member/evaluator' : '/evaluator';
+  const fallbackPath = isEvaluator ? evaluatorFallbackPath : isMember ? '/member' : '/';
 
   function handleBack() {
     if (backTo) {

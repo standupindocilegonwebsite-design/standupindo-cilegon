@@ -14,11 +14,13 @@ const ITEMS = [
 
 export function MemberBottomNav({ router }: { router: Router }) {
   const { openMic: openMicNotifications, evaluations: evaluationNotifications } = useMemberNotificationCounts();
-  const isEvaluatorRoute = router.path === '/evaluator' || router.path.startsWith('/evaluator/');
-  const morePaths = ['/member/more', '/member/help', '/member/roles', '/member/settings', '/member/time-queue'];
+  const isEvaluatorRoute = router.path === '/member/evaluator'
+    || router.path.startsWith('/member/evaluator/')
+    || router.path === '/evaluator'
+    || router.path.startsWith('/evaluator/');
+  const morePaths = ['/member/more', '/member/help', '/member/roles', '/member/settings', '/member/time-queue', '/member/evaluator'];
   const isActive = (to: string) => {
     if (to === '/member') return router.path === '/member' || router.path === '/member/komika-recap';
-    if (to === '/evaluator') return isEvaluatorRoute;
     if (to === '/member/open-mic') {
       return router.path === to
         || router.path.startsWith(`${to}/`)

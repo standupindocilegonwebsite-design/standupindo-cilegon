@@ -18,7 +18,7 @@ export function MemberDesktopNav({ router, settings, sticky = true, compact = fa
   const [navCollapsed, setNavCollapsed] = useState(false);
   const { isEvaluator } = useAuth();
   const { openMic: openMicNotifications, evaluations: evaluationNotifications } = useMemberNotificationCounts();
-  const links = isEvaluator ? [...LINKS.slice(0, 2), { to: '/evaluator', label: 'Evaluator', icon: ClipboardCheck }, ...LINKS.slice(2)] : LINKS;
+  const links = isEvaluator ? [...LINKS.slice(0, 2), { to: '/member/evaluator', label: 'Evaluator', icon: ClipboardCheck }, ...LINKS.slice(2)] : LINKS;
   const isActive = (to: string) => {
     if (to === '/member') return router.path === '/member';
     if (to === '/member/more') return ['/member/more', '/member/help', '/member/roles', '/member/settings', '/member/time-queue'].some((path) => router.path === path || router.path.startsWith(`${path}/`));

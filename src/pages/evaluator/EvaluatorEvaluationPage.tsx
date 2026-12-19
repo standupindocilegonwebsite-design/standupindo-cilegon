@@ -84,7 +84,7 @@ export function EvaluatorEvaluationPage({ router, openMicId }: { router: Router;
 
       const hasAccess = Boolean(assignmentData);
       if (!hasAccess) {
-        router.navigate('/evaluator');
+        router.navigate('/member/evaluator');
         return;
       }
 

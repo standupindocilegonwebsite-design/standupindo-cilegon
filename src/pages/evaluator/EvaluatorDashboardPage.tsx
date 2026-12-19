@@ -212,7 +212,7 @@ export function EvaluatorDashboardPage({ router }: { router: Router }) {
             return (
               <button
                 key={assignment.open_mic_id}
-                onClick={() => router.navigate(`/evaluator/${mic.id}`)}
+                onClick={() => router.navigate(`/member/evaluator/${mic.id}`)}
                 className="block w-full rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-[0_8px_22px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_14px_30px_rgba(59,130,246,0.1)] sm:rounded-[24px] sm:p-4"
               >
                 <div className="flex items-start justify-between gap-3">

@@ -240,7 +240,8 @@ function ProtectedEvaluator({ router }: { router: Router }) {
     return <MemberLoginPage router={router} />;
   }
 
-  const evaluatorMatch = matchRoute(router.path, '/evaluator/[id]');
+  const evaluatorMatch = matchRoute(router.path, '/member/evaluator/[id]')
+    ?? matchRoute(router.path, '/evaluator/[id]');
   if (evaluatorMatch) return <EvaluatorEvaluationPage router={router} openMicId={evaluatorMatch.id} />;
   return <EvaluatorDashboardPage router={router} />;
 }
@@ -257,6 +258,25 @@ function RoutedApp() {
   const stageDisplay = matchRoute(router.path, '/stage/[token]');
   if (stageDisplay) {
     return <Suspense fallback={<RouteLoading />}><TimeQueueDisplayPage token={stageDisplay.token} /></Suspense>;
+  }
+  if (
+    router.path === '/member/evaluator'
+    || router.path.startsWith('/member/evaluator/')
+    || router.path === '/evaluator'
+    || router.path.startsWith('/evaluator/')
+  ) {
+    return (
+      <MemberNotificationCountsProvider>
+        <div className="flex min-h-screen flex-col bg-slate-50">
+          <MemberDesktopNav router={router} settings={settings} />
+          <main className="flex-1"><Suspense fallback={<RouteLoading />}><ProtectedEvaluator router={router} /></Suspense></main>
+          <footer className="border-t border-slate-200 bg-white px-4 pt-2 pb-safe-nav md:py-4 md:pb-4">
+            <AppCredit />
+          </footer>
+          <MemberBottomNav router={router} />
+        </div>
+      </MemberNotificationCountsProvider>
+    );
   }
   if (router.path === '/member/login' || router.path.startsWith('/member')) {
     const memberContent = router.path === '/member/login'
@@ -282,21 +302,6 @@ function RoutedApp() {
       </MemberNotificationCountsProvider>
     );
   }
-  if (router.path === '/evaluator' || router.path.startsWith('/evaluator/')) {
-    return (
-      <MemberNotificationCountsProvider>
-        <div className="flex min-h-screen flex-col bg-slate-50">
-          <MemberDesktopNav router={router} settings={settings} />
-          <main className="flex-1"><Suspense fallback={<RouteLoading />}><ProtectedEvaluator router={router} /></Suspense></main>
-          <footer className="border-t border-slate-200 bg-white px-4 pt-2 pb-safe-nav md:py-4 md:pb-4">
-            <AppCredit />
-          </footer>
-          <MemberBottomNav router={router} />
-        </div>
-      </MemberNotificationCountsProvider>
-    );
-  }
-
   const openMicRegister = matchRoute(router.path, '/open-mic/[slug]/daftar');
   const openMicDetail = matchRoute(router.path, '/open-mic/[slug]');
   const eventDocumentation = matchRoute(router.path, '/event/[slug]/dokumentasi');

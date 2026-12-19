@@ -49,7 +49,7 @@ export function MemberMorePage({ router }: { router: Router }) {
   };
 
   const items: Array<{ label: string; description?: string; icon: LucideIcon; onClick: () => void }> = [
-    ...(isEvaluator ? [{ label: 'Evaluator', icon: ClipboardCheck, onClick: () => router.navigate('/evaluator') }] : []),
+    ...(isEvaluator ? [{ label: 'Evaluator', icon: ClipboardCheck, onClick: () => router.navigate('/member/evaluator') }] : []),
     ...(hasTimeQueueAccess ? [{ label: 'Operator Sesi', icon: Clock3, description: 'Kelola antrean dan timer panggung.', onClick: () => router.navigate('/member/time-queue') }] : []),
     { label: 'Akun', icon: KeyRound, onClick: () => router.navigate('/member/settings') },
     { label: 'Peran', icon: ShieldCheck, onClick: () => router.navigate('/member/roles') },
