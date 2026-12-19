@@ -96,7 +96,7 @@ function DocxPreview({ url }: { url: string }) {
   }, [url]);
 
   return (
-    <div className="relative h-[min(58dvh,52rem)] min-h-[16rem] w-full min-w-0 overflow-auto rounded-xl border border-slate-200 bg-slate-100 p-2 sm:h-[min(68dvh,52rem)] sm:p-4">
+    <div className="relative min-h-0 w-full min-w-0 flex-1 overflow-auto rounded-xl border border-slate-200 bg-slate-100 p-2 sm:min-h-[16rem] sm:p-4">
       {loading && <p className="mb-3 text-sm font-semibold text-slate-600">Memuat Preview Dokumen Word...</p>}
       {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
       <div ref={containerRef} className="proposal-docx-render mx-auto w-full min-w-0 max-w-full" />
@@ -589,14 +589,14 @@ export function EventProposalsAdminPage({ events, onNotice }: Props) {
         title={preview?.proposal.title ?? 'Preview Proposal'}
         titleEyebrow={isDocxPreview ? 'Preview Word' : 'Preview PDF'}
         size="xl"
-        panelClassName="sm:!max-w-6xl"
-        bodyClassName="!min-h-0 !p-2 sm:!p-4"
+        panelClassName="proposal-preview-modal sm:!max-w-6xl"
+        bodyClassName="!flex !min-h-0 !flex-1 !flex-col !overflow-hidden !p-2 sm:!p-4"
       >
-        {preview && <div className="flex w-full min-w-0 flex-col gap-3">
+        {preview && <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col gap-3">
           {isDocxPreview
             ? <DocxPreview key={preview.proposal.id} url={preview.url} />
-            : <iframe title={`Preview ${preview.proposal.title}`} src={`${preview.url}#view=FitH&toolbar=1&navpanes=0`} className="h-[min(54dvh,42rem)] min-h-[16rem] w-full min-w-0 rounded-xl border border-slate-200 bg-white sm:h-[min(66dvh,50rem)]" referrerPolicy="no-referrer" />}
-          <div className="flex flex-col gap-2 rounded-xl bg-blue-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            : <iframe title={`Preview ${preview.proposal.title}`} src={`${preview.url}#view=FitH&toolbar=1&navpanes=0`} className="min-h-0 w-full min-w-0 flex-1 rounded-xl border border-slate-200 bg-white" referrerPolicy="no-referrer" />}
+          <div className="flex shrink-0 flex-col gap-2 rounded-xl bg-blue-50 p-3 sm:flex-row sm:items-center sm:justify-between">
             {isDocxPreview
               ? <p className="text-xs leading-5 text-blue-900">Untuk Mengedit Isi, Download Dan Buka File Ini Di Microsoft Word Atau LibreOffice, Lalu Unggah Versi Terbaru.</p>
               : <p className="text-xs leading-5 text-blue-900">Untuk Mengganti Isi Proposal PDF, Unggah Versi Terbaru Lewat Menu Edit / Ganti File.</p>}

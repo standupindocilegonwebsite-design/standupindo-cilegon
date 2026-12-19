@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgePercent, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, Link2, LogOut, MapPin, MessageCircle, Mic, Minus, MoreHorizontal, Pencil, Phone, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgePercent, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, Link2, LogOut, MapPin, MessageCircle, Mic, Minus, MoreHorizontal, Pencil, Phone, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, Undo2, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import type { ApplicationStatus, AttendanceStatus, CommunityApplication, EventItem, EventPartnership, EventParticipant, EventTicket, EvaluatorAssignment, Komika, MemberOpenMicHistoryStatus, MemberOpenMicHistorySubmission, OpenMic, OpenMicHost, OpenMicRegistration, Partner, SiteSettings, TicketOrder, TicketOrderStatus } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
@@ -2510,7 +2510,7 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
   const [komikaSearchFocused, setKomikaSearchFocused] = useState(false);
   const [notice, setNotice] = useState<{ message: string; variant: StatusBannerVariant } | null>(null);
   const notify = (message: string, variant: StatusBannerVariant) => setNotice({ message, variant });
-  const [pendingAction, setPendingAction] = useState<{ row: OpenMicRegistration; type: 'confirm' | 'reject' | 'attend' | 'delete' } | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ row: OpenMicRegistration; type: 'confirm' | 'reject' | 'attend' | 'return-to-confirmation' | 'delete' } | null>(null);
   const isPerformerView = mode === 'performers';
   const today = new Date().toISOString().slice(0, 10);
   const openMicNumbers = useMemo(() => getOpenMicNumbers(openMics.filter((m) => m.published)), [openMics]);
@@ -2546,14 +2546,17 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
     return () => { void supabase.removeChannel(channel); };
   }, [openMics]);
   const latestCompletedPerformerOpenMicId = useMemo(() => openMics
-    .filter((openMic) => openMic.date < today && registrations.some((registration) =>
-      registration.open_mic_id === openMic.id
-      && registration.status === 'confirmed'
-      && registration.attendance_status === 'attended'))
+    .filter((openMic) => openMic.date < today && (
+      registrations.some((registration) =>
+        registration.open_mic_id === openMic.id
+        && registration.status === 'confirmed'
+        && registration.attendance_status === 'attended')
+      || (isPerformerView && hosts.some((host) => host.open_mic_id === openMic.id))
+    ))
     .sort((first, second) => second.date.localeCompare(first.date)
       || second.time.localeCompare(first.time)
       || second.id.localeCompare(first.id))[0]?.id ?? null,
-  [openMics, registrations, today]);
+  [hosts, isPerformerView, openMics, registrations, today]);
   const filterOpenMics = openMics.filter((openMic) => isPerformerView ? (folder === 'upcoming' ? openMic.date >= today : openMic.date < today) : openMic.date >= today);
   const nextOpenMic = openMics
     .filter((openMic) => openMic.published && openMic.status === 'upcoming' && openMic.date >= today)
@@ -2571,6 +2574,7 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
     const allRows = registrations.filter((row) => row.open_mic_id === openMic.id);
     const hostRows = hosts
       .filter((host) => host.open_mic_id === openMic.id)
+      .filter((host) => selectedOpenMicId === 'all' || host.open_mic_id === selectedOpenMicId)
       .filter((host) => {
         const query = search.trim().toLowerCase();
         if (!query) return true;
@@ -2581,8 +2585,9 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
       .filter((row) => selectedOpenMicId === 'all' || row.open_mic_id === selectedOpenMicId)
       .filter((row) => { const query = search.trim().toLowerCase(); return !query || `${row.full_name} ${row.stage_name} ${row.whatsapp ?? ''} ${row.community ?? ''} ${row.registration_id}`.toLowerCase().includes(query); });
     return { openMic, allRows, hostRows, rows: visibleRows };
-  }).filter((group) => (isPerformerView ? (folder === 'upcoming' ? group.openMic.date >= today : group.openMic.date < today) : group.openMic.date >= today) && (isPerformerView ? group.rows.length > 0 : selectedOpenMicId === 'all' ? group.rows.length > 0 || group.hostRows.length > 0 || group.allRows.length === 0 : group.openMic.id === selectedOpenMicId));
+  }).filter((group) => (isPerformerView ? (folder === 'upcoming' ? group.openMic.date >= today : group.openMic.date < today) : group.openMic.date >= today) && (isPerformerView ? group.rows.length > 0 || group.hostRows.length > 0 : selectedOpenMicId === 'all' ? group.rows.length > 0 || group.hostRows.length > 0 || group.allRows.length === 0 : group.openMic.id === selectedOpenMicId));
   const pendingOpenMic = pendingAction ? openMics.find((openMic) => openMic.id === pendingAction.row.open_mic_id) : null;
+  const isReturningPerformer = pendingAction?.type === 'return-to-confirmation';
 
   useEffect(() => {
     if (!initialRegistrationId || isPerformerView || loading || handledInitialRegistrationId.current === initialRegistrationId) return;
@@ -2612,16 +2617,33 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
     const action = pendingAction;
     setPendingAction(null);
     const actionOpenMic = openMics.find((openMic) => openMic.id === action.row.open_mic_id);
-    if (action.type !== 'delete' && actionOpenMic && actionOpenMic.date < today) {
-      await showAlert('Open Mic sudah selesai. Hanya penghapusan data yang masih tersedia.', { title: 'Open Mic Selesai', variant: 'warning' });
+    if (action.type !== 'delete' && actionOpenMic && (actionOpenMic.status !== 'upcoming' || actionOpenMic.date < today)) {
+      await showAlert('Open Mic sudah tidak aktif. Status performer tidak dapat diubah.', { title: 'Open Mic Tidak Aktif', variant: 'warning' });
       return;
     }
-    if (action.type === 'delete') await supabase.from('open_mic_registrations').delete().eq('id', action.row.id);
-    else await supabase.from('open_mic_registrations').update({ ...(action.type === 'attend' ? { attendance_status: 'attended' } : { status: action.type === 'confirm' ? 'confirmed' : 'rejected' }), updated_at: new Date().toISOString() }).eq('id', action.row.id);
+    let error: { message: string } | null = null;
+    if (action.type === 'delete') {
+      ({ error } = await supabase.from('open_mic_registrations').delete().eq('id', action.row.id));
+    } else {
+      const update = action.type === 'attend'
+        ? { attendance_status: 'attended' as const }
+        : action.type === 'return-to-confirmation'
+          ? { attendance_status: 'unmarked' as const }
+          : { status: action.type === 'confirm' ? 'confirmed' as const : 'rejected' as const };
+      ({ error } = await supabase.from('open_mic_registrations').update({ ...update, updated_at: new Date().toISOString() }).eq('id', action.row.id));
+    }
+    if (error) {
+      await showAlert('Perubahan performer gagal disimpan. Coba muat ulang lalu ulangi.', { title: 'Gagal Memperbarui Performer', variant: 'error' });
+      return;
+    }
     await onReload();
   }
 
   async function removeHost(openMic: OpenMic, host: OpenMicHost) {
+    if (openMic.status !== 'upcoming' || openMic.date < today) {
+      await showAlert('MC hanya dapat dikelola sebelum Open Mic selesai.', { title: 'Open Mic Selesai', variant: 'warning' });
+      return;
+    }
     const member = komika.find((item) => item.id === host.komika_id);
     const name = member?.stage_name ?? host.stage_name;
     if (!await confirm(`Hapus ${name} dari daftar MC ${openMic.title}?`, {
@@ -2699,7 +2721,9 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
         <div className="space-y-3">
           {groups.map(({ openMic, allRows, hostRows, rows }) => {
             const isCollapsed = collapsed.has(openMic.id);
-            const canAdd = !isPerformerView && openMic.date >= today;
+            const canManage = !isPerformerView && openMic.status === 'upcoming' && openMic.date >= today;
+            const canManageHosts = openMic.status === 'upcoming' && openMic.date >= today;
+            const canAdd = canManage;
             const pendingCount = allRows.filter((row) => row.status === 'pending').length;
             const confirmedCount = allRows.filter((row) => row.status === 'confirmed' && row.attendance_status !== 'attended').length;
             const attendedCount = allRows.filter((row) => row.attendance_status === 'attended').length;
@@ -2728,6 +2752,7 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
                         {pendingCount > 0 && <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">{pendingCount} menunggu</span>}
                         {confirmedCount > 0 && <span className="rounded-full bg-blue-50 px-2 py-1 text-blue-700">{confirmedCount} terkonfirmasi</span>}
                         {attendedCount > 0 && <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">{attendedCount} performer</span>}
+                        {isPerformerView && hostRows.length > 0 && <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-800">{hostRows.length} MC</span>}
                       </span>
                     </span>
                     <ChevronRight className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} />
@@ -2736,7 +2761,7 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
                 </div>
                 {!isCollapsed && (
                   <div className="divide-y divide-slate-100">
-                    {!isPerformerView && hostRows.map((host) => {
+                    {hostRows.map((host) => {
                       const member = komika.find((item) => item.id === host.komika_id);
                       return (
                         <div key={`host-${host.id}`} className="flex items-center gap-2.5 bg-amber-50/40 p-3 sm:gap-3 sm:p-4">
@@ -2748,14 +2773,14 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
                             </p>
                             {member?.full_name && <p className="truncate text-xs text-slate-500">{member.full_name}</p>}
                           </div>
-                          <div className="flex shrink-0 items-center gap-1">
+                          {canManageHosts && <div className="flex shrink-0 items-center gap-1">
                             <button type="button" onClick={() => { setCreateTarget(openMic); setCreateMode('host'); }} disabled={saving} className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700 disabled:opacity-40" title="Ubah MC" aria-label={`Ubah MC ${member?.stage_name ?? host.stage_name}`}><Pencil className="h-4 w-4" /></button>
                             <button type="button" onClick={() => void removeHost(openMic, host)} disabled={saving} className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-700 disabled:opacity-40" title="Hapus MC" aria-label={`Hapus MC ${member?.stage_name ?? host.stage_name}`}><Trash2 className="h-4 w-4" /></button>
-                          </div>
+                          </div>}
                         </div>
                       );
                     })}
-                    {!isPerformerView && hostRows.length > 0 && rows.length > 0 && (
+                    {hostRows.length > 0 && rows.length > 0 && (
                       <div className="border-t-2 border-dashed border-slate-200" aria-hidden="true" />
                     )}
                     {rows.length === 0 && hostRows.length === 0 ? <div className="p-5 text-center text-sm text-slate-500">Belum ada pendaftar aktif.</div> : rows.map((row) => {
@@ -2771,7 +2796,8 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
                           </div>
                           {isPerformerView && folder === 'completed' && <span className="flex h-10 min-w-[3.25rem] shrink-0 flex-col items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 px-2 text-emerald-800" title={`Penampilan ke-${appearanceNumber} di Standupindo Cilegon`}><span className="text-sm font-extrabold leading-none">{appearanceNumber}</span><span className="mt-0.5 text-[9px] font-bold uppercase tracking-wide">Kali</span></span>}
                           {isPerformerView && folder === 'completed' && row.whatsapp && <a href={waLink(row.whatsapp, buildPerformerThankYouMessage(row, openMic, nextOpenMic, appearanceNumber ?? getPerformerAppearanceNumber(row, openMic, registrations, openMics)))} target="_blank" rel="noopener noreferrer" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#25D366] text-white shadow-sm transition hover:bg-[#20bd5a] active:scale-95" aria-label={`Kirim ucapan terima kasih kepada ${row.stage_name || row.full_name} via WhatsApp`} title="Kirim ucapan terima kasih via WhatsApp"><MessageCircle className="h-5 w-5" /></a>}
-                          {!isPerformerView && <div className="flex shrink-0 items-center gap-1">
+                          {isPerformerView && folder === 'upcoming' && openMic.status === 'upcoming' && openMic.date >= today && <button type="button" onClick={() => setPendingAction({ row, type: 'return-to-confirmation' })} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 transition hover:bg-blue-100" aria-label={`Kembalikan ${row.stage_name || row.full_name} ke Daftar Konfirmasi`} title="Kembalikan ke Daftar Konfirmasi"><Undo2 className="h-4 w-4" /></button>}
+                          {canManage && <div className="flex shrink-0 items-center gap-1">
                             <button type="button" onClick={() => setPendingAction({ row, type: isConfirmed ? 'reject' : 'confirm' })} className={`flex h-9 w-9 items-center justify-center rounded-lg ${isConfirmed ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`} title={isConfirmed ? 'Tolak pendaftar' : 'Konfirmasi pendaftar'} aria-label={isConfirmed ? 'Tolak pendaftar' : 'Konfirmasi pendaftar'}>{isConfirmed ? <X className="h-4 w-4" /> : <Check className="h-4 w-4" />}</button>
                             {isConfirmed && <button type="button" onClick={() => setPendingAction({ row, type: 'attend' })} className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700" title="Tandai hadir" aria-label="Tandai hadir"><UserCheck className="h-4 w-4" /></button>}
                             <button type="button" onClick={() => setPendingAction({ row, type: 'delete' })} className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-700" title="Hapus pendaftar" aria-label="Hapus pendaftar"><Trash2 className="h-4 w-4" /></button>
@@ -2897,7 +2923,48 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
         </Modal>
       )}
       {notice && <Modal open={Boolean(notice)} onClose={() => setNotice(null)} title="Pendaftar" size="sm"><div className="space-y-4"><div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-800">{notice.message}</div><button type="button" onClick={() => setNotice(null)} className="btn-primary w-full">Mengerti</button></div></Modal>}
-      {pendingAction && <Modal open={Boolean(pendingAction)} onClose={() => setPendingAction(null)} title={pendingAction.type === 'delete' ? 'Hapus Pendaftar?' : 'Konfirmasi Aksi'} size="sm"><div className="space-y-4"><div className={`rounded-2xl border p-4 ${pendingAction.type === 'delete' ? 'border-red-200 bg-red-50' : pendingAction.type === 'reject' ? 'border-red-200 bg-red-50' : pendingAction.type === 'attend' ? 'border-emerald-200 bg-emerald-50' : 'border-blue-200 bg-blue-50'}`}><p className={`font-extrabold ${pendingAction.type === 'delete' || pendingAction.type === 'reject' ? 'text-red-800' : pendingAction.type === 'attend' ? 'text-emerald-800' : 'text-blue-800'}`}>{pendingAction.type === 'delete' ? 'Hapus Pendaftar' : pendingAction.type === 'reject' ? 'Pendaftar Tidak Hadir' : pendingAction.type === 'attend' ? 'Tandai Hadir' : 'Konfirmasi Pendaftar'}</p><p className={`mt-1 text-xs ${pendingAction.type === 'delete' || pendingAction.type === 'reject' ? 'text-red-700' : pendingAction.type === 'attend' ? 'text-emerald-700' : 'text-blue-700'}`}>Periksa kembali data sebelum melanjutkan aksi.</p></div><div className="rounded-2xl border border-slate-200 bg-slate-50 p-4"><div className="grid gap-3 text-sm"><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Nama Lengkap</p><p className="mt-1 font-bold text-slate-900">{pendingAction.row.full_name || '—'}</p></div><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Nama Panggung</p><p className="mt-1 font-semibold text-slate-800">{pendingAction.row.stage_name || '—'}</p></div><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Komunitas</p><p className={`mt-1 ${pendingAction.row.community ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{pendingAction.row.community || 'Belum diisi'}</p></div><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Catatan</p><p className={`mt-1 whitespace-pre-line leading-6 ${pendingAction.row.notes ? 'text-slate-800' : 'text-slate-400'}`}>{pendingAction.row.notes || 'Tidak ada catatan.'}</p></div></div><div className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-slate-200 pt-3 text-xs"><span className="text-slate-500">Registration ID</span><strong className="text-right font-mono text-slate-800">{pendingAction.row.registration_id}</strong><span className="text-slate-500">Status</span><strong className="text-right text-slate-800">{pendingAction.row.status === 'pending' ? 'Menunggu' : pendingAction.row.status === 'confirmed' ? 'Terkonfirmasi' : 'Ditolak'}</strong><span className="text-slate-500">Kehadiran</span><strong className="text-right text-slate-800">{pendingAction.row.attendance_status === 'attended' ? 'Hadir' : 'Belum hadir'}</strong></div></div>{pendingAction.type !== 'delete' && pendingAction.row.whatsapp && <a href={buildWhatsAppLink(pendingAction.row.whatsapp, pendingAction.row.full_name, pendingOpenMic?.title ?? '', pendingOpenMic?.venue ?? '')} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-green-50 px-4 py-3 text-sm font-bold text-green-700 ring-1 ring-green-200"><MessageCircle className="h-4 w-4" /> Hubungi via WhatsApp</a>}<p className={`text-sm ${pendingAction.type === 'delete' || pendingAction.type === 'reject' ? 'font-semibold text-red-700' : pendingAction.type === 'attend' ? 'font-semibold text-emerald-700' : 'text-slate-600'}`}>{pendingAction.type === 'delete' ? 'Data pendaftar akan dihapus dan tidak dapat dikembalikan.' : `Yakin ingin ${pendingAction.type === 'confirm' ? 'mengonfirmasi' : pendingAction.type === 'reject' ? 'menolak' : 'menandai hadir'} pendaftar ini?`}</p><div className="flex gap-2"><button type="button" onClick={() => setPendingAction(null)} className="btn-secondary flex-1">Batal</button><button type="button" onClick={() => void performAction()} className={`flex-1 rounded-xl px-4 py-3 text-sm font-extrabold text-white ${pendingAction.type === 'delete' || pendingAction.type === 'reject' ? 'bg-red-600 hover:bg-red-700' : pendingAction.type === 'attend' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'}`}>{pendingAction.type === 'delete' ? 'Ya, Hapus Pendaftar' : 'Ya, lanjutkan'}</button></div></div></Modal>}
+      {pendingAction && (
+        <Modal
+          open
+          onClose={() => setPendingAction(null)}
+          title={pendingAction.type === 'delete' ? 'Hapus Pendaftar?' : isReturningPerformer ? 'Kembalikan ke Daftar Konfirmasi?' : 'Konfirmasi Aksi'}
+          size="sm"
+        >
+          <div className="space-y-4">
+            <div className={`rounded-2xl border p-4 ${pendingAction.type === 'delete' || pendingAction.type === 'reject' ? 'border-red-200 bg-red-50' : pendingAction.type === 'attend' ? 'border-emerald-200 bg-emerald-50' : 'border-blue-200 bg-blue-50'}`}>
+              <p className={`font-extrabold ${pendingAction.type === 'delete' || pendingAction.type === 'reject' ? 'text-red-800' : pendingAction.type === 'attend' ? 'text-emerald-800' : 'text-blue-800'}`}>
+                {pendingAction.type === 'delete' ? 'Hapus Pendaftar' : pendingAction.type === 'reject' ? 'Pendaftar Tidak Hadir' : pendingAction.type === 'attend' ? 'Tandai Hadir' : isReturningPerformer ? 'Batalkan Tanda Hadir' : 'Konfirmasi Pendaftar'}
+              </p>
+              <p className={`mt-1 text-xs ${pendingAction.type === 'delete' || pendingAction.type === 'reject' ? 'text-red-700' : pendingAction.type === 'attend' ? 'text-emerald-700' : 'text-blue-700'}`}>
+                {isReturningPerformer ? 'Status konfirmasi tetap aktif; data Komika tidak diubah.' : 'Periksa kembali data sebelum melanjutkan aksi.'}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <div className="grid gap-3 text-sm">
+                <div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Nama Lengkap</p><p className="mt-1 font-bold text-slate-900">{pendingAction.row.full_name || '—'}</p></div>
+                <div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Nama Panggung</p><p className="mt-1 font-semibold text-slate-800">{pendingAction.row.stage_name || '—'}</p></div>
+                <div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Komunitas</p><p className={`mt-1 ${pendingAction.row.community ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{pendingAction.row.community || 'Belum diisi'}</p></div>
+                <div><p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Catatan</p><p className={`mt-1 whitespace-pre-line leading-6 ${pendingAction.row.notes ? 'text-slate-800' : 'text-slate-400'}`}>{pendingAction.row.notes || 'Tidak ada catatan.'}</p></div>
+              </div>
+              <div className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-slate-200 pt-3 text-xs">
+                <span className="text-slate-500">Registration ID</span><strong className="text-right font-mono text-slate-800">{pendingAction.row.registration_id}</strong>
+                <span className="text-slate-500">Status</span><strong className="text-right text-slate-800">{pendingAction.row.status === 'pending' ? 'Menunggu' : pendingAction.row.status === 'confirmed' ? 'Terkonfirmasi' : 'Ditolak'}</strong>
+                <span className="text-slate-500">Kehadiran</span><strong className="text-right text-slate-800">{pendingAction.row.attendance_status === 'attended' ? 'Hadir' : 'Belum hadir'}</strong>
+              </div>
+            </div>
+            {pendingAction.type !== 'delete' && pendingAction.row.whatsapp && <a href={buildWhatsAppLink(pendingAction.row.whatsapp, pendingAction.row.full_name, pendingOpenMic?.title ?? '', pendingOpenMic?.venue ?? '')} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-green-50 px-4 py-3 text-sm font-bold text-green-700 ring-1 ring-green-200"><MessageCircle className="h-4 w-4" /> Hubungi via WhatsApp</a>}
+            <p className={`text-sm ${pendingAction.type === 'delete' || pendingAction.type === 'reject' ? 'font-semibold text-red-700' : pendingAction.type === 'attend' ? 'font-semibold text-emerald-700' : isReturningPerformer ? 'font-semibold text-blue-700' : 'text-slate-600'}`}>
+              {pendingAction.type === 'delete' ? 'Data pendaftar akan dihapus dan tidak dapat dikembalikan.' : isReturningPerformer ? 'Performer akan keluar dari tab Saat Ini dan kembali ke Daftar Konfirmasi.' : `Yakin ingin ${pendingAction.type === 'confirm' ? 'mengonfirmasi' : pendingAction.type === 'reject' ? 'menolak' : 'menandai hadir'} pendaftar ini?`}
+            </p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setPendingAction(null)} className="btn-secondary flex-1">Batal</button>
+              <button type="button" onClick={() => void performAction()} className={`flex-1 rounded-xl px-4 py-3 text-sm font-extrabold text-white ${pendingAction.type === 'delete' || pendingAction.type === 'reject' ? 'bg-red-600 hover:bg-red-700' : pendingAction.type === 'attend' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                {pendingAction.type === 'delete' ? 'Ya, Hapus Pendaftar' : isReturningPerformer ? 'Ya, Kembalikan' : 'Ya, lanjutkan'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -2944,7 +3011,7 @@ function CompactOpenMicRosterView({ mode, openMics, registrations, loading, onRe
     <div className="space-y-4">
       <div><p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-700">Open Mic Workspace</p><h1 className="mt-1 text-2xl font-extrabold text-slate-950">{isPerformerView ? 'Performer Open Mic' : 'Pendaftar Open Mic'}</h1><p className="mt-1 text-sm text-slate-500">{isPerformerView ? 'Daftar peserta yang sudah hadir.' : 'Kelola pendaftar langsung per Open Mic.'}</p></div>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"><select value={selectedOpenMicId} onChange={(event) => setSelectedOpenMicId(event.target.value)} className="input-field"><option value="all">Semua Open Mic</option>{openMics.map((openMic) => <option key={openMic.id} value={openMic.id}>{openMic.title} · {formatDate(openMic.date)} · {openMic.venue}</option>)}</select><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} className="input-field pl-10" placeholder="Cari pendaftar..." /></div>{!isPerformerView && selectedOpenMicId !== 'all' && <button type="button" onClick={() => setCreateTarget(openMics.find((openMic) => openMic.id === selectedOpenMicId) ?? null)} className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm" title="Tambah pendaftar" aria-label="Tambah pendaftar"><Plus className="h-5 w-5" /></button>}</div>
-      {loading ? <div className="space-y-2">{[1, 2].map((item) => <div key={item} className="h-24 animate-pulse rounded-2xl bg-slate-100" />)}</div> : groups.length === 0 ? <AdminEmptyState title={isPerformerView ? 'Belum ada performer.' : 'Belum ada pendaftar.'} /> : <div className="space-y-3">{groups.map(({ openMic, rows: groupRows, allRows }) => { const isCollapsed = collapsed.has(openMic.id); const pendingCount = allRows.filter((row) => row.status === 'pending').length; const confirmedCount = allRows.filter((row) => row.status === 'confirmed' && row.attendance_status !== 'attended').length; const attendedCount = allRows.filter((row) => row.attendance_status === 'attended').length; return <section key={openMic.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><button type="button" onClick={() => setCollapsed((current) => { const next = new Set(current); if (next.has(openMic.id)) next.delete(openMic.id); else next.add(openMic.id); return next; })} className="flex w-full items-center justify-between gap-3 bg-slate-50/80 p-4 text-left"><div className="min-w-0"><h2 className="truncate text-base font-extrabold text-slate-900">{openMic.title}</h2><p className="mt-0.5 truncate text-xs text-slate-500">{formatDate(openMic.date)} · {openMic.venue}</p><div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold"><span className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">{groupRows.length} aktif</span>{pendingCount > 0 && <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">{pendingCount} menunggu</span>}{confirmedCount > 0 && <span className="rounded-full bg-blue-50 px-2 py-1 text-blue-700">{confirmedCount} terkonfirmasi</span>}{attendedCount > 0 && <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">{attendedCount} performer</span>}</div></div><ChevronRight className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} /></button>{!isCollapsed && <div className="divide-y divide-slate-100">{groupRows.length === 0 ? <div className="p-5 text-center text-sm text-slate-500">Belum ada pendaftar. Gunakan tombol tambah pada menu Pendaftar sebelumnya.</div> : groupRows.map((row) => { const isPending = row.status === 'pending'; const isConfirmed = row.status === 'confirmed'; return <div key={row.id} className="flex items-center gap-2.5 p-3 sm:gap-3 sm:p-4"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${row.attendance_status === 'attended' ? 'bg-emerald-50 text-emerald-700' : isPending ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}><UserCheck className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-slate-900">{row.stage_name || row.full_name}</p><p className="truncate text-xs text-slate-500">{row.full_name} · {row.registration_id}</p></div><span className={`hidden shrink-0 rounded-full px-2 py-1 text-[10px] font-bold sm:inline-flex ${row.attendance_status === 'attended' ? 'bg-emerald-50 text-emerald-700' : isPending ? 'bg-amber-50 text-amber-700' : row.status === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'}`}>{row.attendance_status === 'attended' ? 'Hadir' : isPending ? 'Menunggu' : row.status === 'rejected' ? 'Ditolak' : 'Terkonfirmasi'}</span>{!isPerformerView && <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={() => setPendingAction({ row, type: isConfirmed ? 'reject' : 'confirm' })} className={`flex h-9 w-9 items-center justify-center rounded-lg ${isConfirmed ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`} title={isConfirmed ? 'Tolak pendaftar' : 'Konfirmasi pendaftar'} aria-label={isConfirmed ? 'Tolak pendaftar' : 'Konfirmasi pendaftar'}>{isConfirmed ? <X className="h-4 w-4" /> : <Check className="h-4 w-4" />}</button>{isConfirmed && <button type="button" onClick={() => setPendingAction({ row, type: 'attend' })} className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700" title="Tandai hadir" aria-label="Tandai hadir"><UserCheck className="h-4 w-4" /></button>}<button type="button" onClick={() => setPendingAction({ row, type: 'delete' })} className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-700" title="Hapus pendaftar" aria-label="Hapus pendaftar"><Trash2 className="h-4 w-4" /></button></div>}</div>; })}</div>}</section>; })}</div>}
+      {loading ? <div className="space-y-2">{[1, 2].map((item) => <div key={item} className="h-24 animate-pulse rounded-2xl bg-slate-100" />)}</div> : groups.length === 0 ? <AdminEmptyState title={isPerformerView ? 'Belum ada performer.' : 'Belum ada pendaftar.'} /> : <div className="space-y-3">{groups.map(({ openMic, rows: groupRows, allRows }) => { const isCollapsed = collapsed.has(openMic.id); const pendingCount = allRows.filter((row) => row.status === 'pending').length; const confirmedCount = allRows.filter((row) => row.status === 'confirmed' && row.attendance_status !== 'attended').length; const attendedCount = allRows.filter((row) => row.attendance_status === 'attended').length; return <section key={openMic.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><button type="button" onClick={() => setCollapsed((current) => { const next = new Set(current); if (next.has(openMic.id)) next.delete(openMic.id); else next.add(openMic.id); return next; })} className="flex w-full items-center justify-between gap-3 bg-slate-50/80 p-4 text-left"><div className="min-w-0"><h2 className="truncate text-base font-extrabold text-slate-900">{openMic.title}</h2><p className="mt-0.5 truncate text-xs text-slate-500">{formatDate(openMic.date)} · {openMic.venue}</p><div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold"><span className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">{groupRows.length} aktif</span>{pendingCount > 0 && <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">{pendingCount} menunggu</span>}{confirmedCount > 0 && <span className="rounded-full bg-blue-50 px-2 py-1 text-blue-700">{confirmedCount} terkonfirmasi</span>}{attendedCount > 0 && <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">{attendedCount} performer</span>}</div></div><ChevronRight className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} /></button>{!isCollapsed && <div className="divide-y divide-slate-100">{groupRows.length === 0 ? <div className="p-5 text-center text-sm text-slate-500">Belum ada pendaftar. Gunakan tombol tambah pada menu Pendaftar sebelumnya.</div> : groupRows.map((row) => { const isPending = row.status === 'pending'; const isConfirmed = row.status === 'confirmed'; return <div key={row.id} className="flex items-center gap-2.5 p-3 sm:gap-3 sm:p-4"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${row.attendance_status === 'attended' ? 'bg-emerald-50 text-emerald-700' : isPending ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}><UserCheck className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-slate-900">{row.stage_name || row.full_name}</p><p className="truncate text-xs text-slate-500">{row.full_name} · {row.registration_id}</p></div><span className={`hidden shrink-0 rounded-full px-2 py-1 text-[10px] font-bold sm:inline-flex ${row.attendance_status === 'attended' ? 'bg-emerald-50 text-emerald-700' : isPending ? 'bg-amber-50 text-amber-700' : row.status === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'}`}>{row.attendance_status === 'attended' ? 'Hadir' : isPending ? 'Menunggu' : row.status === 'rejected' ? 'Ditolak' : 'Terkonfirmasi'}</span>      {!isPerformerView && <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={() => setPendingAction({ row, type: isConfirmed ? 'reject' : 'confirm' })} className={`flex h-9 w-9 items-center justify-center rounded-lg ${isConfirmed ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`} title={isConfirmed ? 'Tolak pendaftar' : 'Konfirmasi pendaftar'} aria-label={isConfirmed ? 'Tolak pendaftar' : 'Konfirmasi pendaftar'}>{isConfirmed ? <X className="h-4 w-4" /> : <Check className="h-4 w-4" />}</button>{isConfirmed && <button type="button" onClick={() => setPendingAction({ row, type: 'attend' })} className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700" title="Tandai hadir" aria-label="Tandai hadir"><UserCheck className="h-4 w-4" /></button>}<button type="button" onClick={() => setPendingAction({ row, type: 'delete' })} className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-700" title="Hapus pendaftar" aria-label="Hapus pendaftar"><Trash2 className="h-4 w-4" /></button></div>}</div>; })}</div>}</section>; })}</div>}
       {createTarget && <Modal open={Boolean(createTarget)} onClose={() => setCreateTarget(null)} title={`Tambah Pendaftar · ${createTarget.title}`} size="sm"><form onSubmit={createManualRegistration} className="space-y-4"><div><label className="label-field" htmlFor="compact-full-name">Nama lengkap</label><input id="compact-full-name" required value={createForm.full_name} onChange={(event) => setCreateForm({ ...createForm, full_name: event.target.value })} className="input-field" /></div><div><label className="label-field" htmlFor="compact-stage-name">Nama panggung</label><input id="compact-stage-name" required value={createForm.stage_name} onChange={(event) => setCreateForm({ ...createForm, stage_name: event.target.value })} className="input-field" /></div><div><label className="label-field" htmlFor="compact-whatsapp">WhatsApp</label><input id="compact-whatsapp" value={createForm.whatsapp} onChange={(event) => setCreateForm({ ...createForm, whatsapp: event.target.value })} className="input-field" /></div><div className="flex gap-2"><button type="button" onClick={() => setCreateTarget(null)} className="btn-secondary flex-1">Batal</button><button type="submit" className="btn-primary flex-1">Tambah</button></div></form></Modal>}
       {pendingAction && <Modal open={Boolean(pendingAction)} onClose={() => setPendingAction(null)} title="Konfirmasi Aksi" size="sm"><div className="space-y-4"><div className="rounded-2xl border border-slate-200 bg-slate-50 p-4"><p className="font-extrabold text-slate-900">{pendingAction.row.full_name}</p><p className="mt-1 text-sm text-slate-600">{pendingAction.row.stage_name} · {pendingAction.row.registration_id}</p><p className="mt-1 text-xs text-slate-500">{pendingAction.row.community || 'Komunitas belum diisi'}</p></div>{pendingAction.row.whatsapp && <a href={waLink(pendingAction.row.whatsapp)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-green-50 px-4 py-3 text-sm font-bold text-green-700 ring-1 ring-green-200"><MessageCircle className="h-4 w-4" /> Hubungi via WhatsApp</a>}<p className="text-sm text-slate-600">Yakin ingin {pendingAction.type === 'confirm' ? 'mengonfirmasi' : pendingAction.type === 'reject' ? 'menolak' : pendingAction.type === 'attend' ? 'menandai hadir' : 'menghapus'} pendaftar ini?</p><div className="flex gap-2"><button type="button" onClick={() => setPendingAction(null)} className="btn-secondary flex-1">Batal</button><button type="button" onClick={() => void performAction()} className="btn-primary flex-1">Ya, lanjutkan</button></div></div></Modal>}
     </div>

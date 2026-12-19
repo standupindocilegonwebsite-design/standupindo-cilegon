@@ -3086,6 +3086,18 @@
   border: 1px solid transparent;
 }
 
+.proposal-preview-modal {
+  height: calc(var(--modal-viewport-height, 100dvh) - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  max-height: calc(var(--modal-viewport-height, 100dvh) - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+}
+
+@media (min-width: 640px) {
+  .proposal-preview-modal {
+    height: min(90dvh, 680px) !important;
+    max-height: min(90dvh, 680px) !important;
+  }
+}
+
 .proposal-docx-render .proposal-docx-page-wrapper {
   align-items: stretch;
   width: 100%;
