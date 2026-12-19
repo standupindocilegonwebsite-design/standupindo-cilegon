@@ -155,8 +155,6 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
   const [fullscreenViewport, setFullscreenViewport] = useState(() => ({
     width: window.visualViewport?.width ?? window.innerWidth,
     height: window.visualViewport?.height ?? window.innerHeight,
-    offsetLeft: window.visualViewport?.offsetLeft ?? 0,
-    offsetTop: window.visualViewport?.offsetTop ?? 0,
   }));
   const [fullscreenExiting, setFullscreenExiting] = useState(false);
   const [queueListExpanded, setQueueListExpanded] = useState(false);
@@ -251,8 +249,6 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
       setFullscreenViewport({
         width: visualViewport?.width ?? window.innerWidth,
         height: visualViewport?.height ?? window.innerHeight,
-        offsetLeft: visualViewport?.offsetLeft ?? 0,
-        offsetTop: visualViewport?.offsetTop ?? 0,
       });
     };
     updateViewport();
@@ -1129,8 +1125,8 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
   const timerPanelStyle = timerFullscreen ? {
     height: `${fullscreenViewport.height}px`,
     ...(fallbackTimerFullscreen ? {
-      top: `${fullscreenViewport.offsetTop}px`,
-      left: `${fullscreenViewport.offsetLeft}px`,
+      top: 0,
+      left: 0,
       bottom: 'auto',
       right: 'auto',
       width: `${fullscreenViewport.width}px`,
