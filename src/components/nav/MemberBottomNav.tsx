@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardCheck, ClipboardList, House, Menu, Mic, UserRound } from 'lucide-react';
+import { BookOpen, ClipboardList, House, Menu, Mic, UserRound } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import { AnimatedBottomNav } from '@/components/nav/AnimatedBottomNav';
 import { useMemberNotificationCounts } from '@/components/nav/member-notification-counts';
@@ -15,9 +15,6 @@ const ITEMS = [
 export function MemberBottomNav({ router }: { router: Router }) {
   const { openMic: openMicNotifications, evaluations: evaluationNotifications } = useMemberNotificationCounts();
   const isEvaluatorRoute = router.path === '/evaluator' || router.path.startsWith('/evaluator/');
-  const items = isEvaluatorRoute
-    ? [...ITEMS.slice(0, 2), { to: '/evaluator', label: 'Evaluator', icon: ClipboardCheck }, ...ITEMS.slice(3)]
-    : ITEMS;
   const morePaths = ['/member/more', '/member/help', '/member/roles', '/member/settings', '/member/time-queue'];
   const isActive = (to: string) => {
     if (to === '/member') return router.path === '/member' || router.path === '/member/komika-recap';
@@ -32,7 +29,8 @@ export function MemberBottomNav({ router }: { router: Router }) {
       return router.path === to || (router.path.startsWith(`${to}/`) && router.path !== '/member/evaluations/history');
     }
     if (to === '/member/more') {
-      return morePaths.some((path) => router.path === path || router.path.startsWith(`${path}/`));
+      return morePaths.some((path) => router.path === path || router.path.startsWith(`${path}/`))
+        || isEvaluatorRoute;
     }
     return router.path === to || router.path.startsWith(`${to}/`);
   };
@@ -40,7 +38,7 @@ export function MemberBottomNav({ router }: { router: Router }) {
   return (
     <AnimatedBottomNav
       ariaLabel="Navigasi member"
-      items={items.map((item) => ({
+      items={ITEMS.map((item) => ({
         id: item.to,
         label: item.label,
         icon: item.icon,

@@ -17,7 +17,6 @@ const LINKS = [
 export function MemberDesktopNav({ router, settings, sticky = true, compact = false }: { router: Router; settings: SiteSettings; sticky?: boolean; compact?: boolean }) {
   const [navCollapsed, setNavCollapsed] = useState(false);
   const { isEvaluator } = useAuth();
-  const isEvaluatorRoute = router.path === '/evaluator' || router.path.startsWith('/evaluator/');
   const { openMic: openMicNotifications, evaluations: evaluationNotifications } = useMemberNotificationCounts();
   const links = isEvaluator ? [...LINKS.slice(0, 2), { to: '/evaluator', label: 'Evaluator', icon: ClipboardCheck }, ...LINKS.slice(2)] : LINKS;
   const isActive = (to: string) => {
@@ -29,14 +28,14 @@ export function MemberDesktopNav({ router, settings, sticky = true, compact = fa
   return (
     <header className={`${sticky ? 'sticky top-0' : 'relative'} z-40 overflow-visible border-b border-blue-800/60 bg-blue-700 shadow-[0_6px_24px_rgba(29,78,216,0.22)] before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-blue-300`}>
       <div className={`container-app flex items-center justify-between ${compact ? 'h-14 md:h-16' : 'h-16 md:h-[4.5rem]'}`}>
-        <button onClick={() => router.navigate(isEvaluatorRoute ? '/evaluator' : '/member')} className="group flex min-w-0 items-center gap-2.5 sm:gap-3" aria-label={isEvaluatorRoute ? 'Evaluator Area' : 'Member Area'}>
+        <button onClick={() => router.navigate('/member')} className="group flex min-w-0 items-center gap-2.5 sm:gap-3" aria-label="Member Area">
           <span className="relative flex shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-50 to-white p-0.5 shadow-[0_5px_14px_rgba(29,94,219,0.1)] transition-transform duration-200 group-hover:scale-[1.03]">
             <span className="site-brand-logo-light-leak relative isolate block h-12 w-auto overflow-hidden rounded-md sm:h-14">
               <img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt={settings.site_name} className="block h-full w-auto rounded-md object-contain" />
             </span>
           </span>
           <span className="flex min-w-0 flex-col text-left leading-tight">
-            <span className={`${compact ? 'text-[12px] sm:text-[14px]' : 'text-[13px] sm:text-[15px]'} font-black tracking-[0.02em] text-white`}>{isEvaluatorRoute ? 'EVALUATOR' : 'MEMBER'} <span className="text-blue-100">AREA</span></span>
+            <span className={`${compact ? 'text-[12px] sm:text-[14px]' : 'text-[13px] sm:text-[15px]'} font-black tracking-[0.02em] text-white`}>MEMBER <span className="text-blue-100">AREA</span></span>
             <span className={`${compact ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-[10px]'} mt-0.5 max-w-[12rem] truncate font-bold tracking-[0.12em] text-blue-100`}>{settings.site_short_name}</span>
           </span>
         </button>
