@@ -204,6 +204,13 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
   const currentIndex = orderedPerformers.findIndex((performer) => performer.id === snapshot?.session.current_performer_id);
   const nextPerformer = currentIndex >= 0 ? orderedPerformers[currentIndex + 1] ?? null : orderedPerformers[0] ?? null;
   const serverNow = estimateServerNow(clockAnchor.current);
+  const activeDisplayCue = (snapshot?.session.display_message_title || snapshot?.session.display_message_body)
+    && (!snapshot.session.display_message_expires_at || Date.parse(snapshot.session.display_message_expires_at) > serverNow)
+    ? {
+      title: snapshot.session.display_message_title,
+      body: snapshot.session.display_message_body,
+    }
+    : null;
   const remainingMs = snapshot ? getTimeQueueRemainingMs(snapshot.session, serverNow) : null;
   const timerMs = snapshot?.session.status === 'idle'
     ? (currentPerformer?.duration_seconds ?? 0) * 1000
@@ -532,6 +539,38 @@ export function TimeQueueDisplayPage({ token }: { token: string }) {
           <Radio className="h-3.5 w-3.5" />Sinkronisasi real-time · {orderedPerformers.length} penampil dalam antrean
         </footer>
       </div>
+      {activeDisplayCue && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/55 px-4 py-8 sm:px-8"
+          style={{
+            paddingTop: 'max(2rem, env(safe-area-inset-top, 0px))',
+            paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
+            paddingBottom: 'max(2rem, env(safe-area-inset-bottom, 0px))',
+            paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
+          }}
+        >
+          <div className="time-queue-display-cue-card w-full max-w-5xl rounded-3xl border bg-[#07152f]/95 px-5 py-8 text-center backdrop-blur-md sm:px-12 sm:py-12">
+            {activeDisplayCue.title ? (
+              <>
+                <h2 className="break-words font-black leading-tight tracking-tight text-white" style={{ fontSize: 'clamp(2rem, 8vw, 5.5rem)' }}>
+                  {activeDisplayCue.title}
+                </h2>
+                {activeDisplayCue.body && (
+                  <p className="mt-4 break-words font-medium leading-snug text-slate-100 sm:mt-6" style={{ fontSize: 'clamp(1.05rem, 3.8vw, 2.4rem)' }}>
+                    {activeDisplayCue.body}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="break-words font-black leading-tight tracking-tight text-white" style={{ fontSize: 'clamp(2rem, 8vw, 5.5rem)' }}>
+                {activeDisplayCue.body}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

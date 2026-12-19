@@ -27,6 +27,9 @@ export interface TimeQueueSession {
   warning_intervals_seconds: number[];
   critical_threshold_seconds: number;
   version: number;
+  display_message_title: string | null;
+  display_message_body: string | null;
+  display_message_expires_at: string | null;
   created_by: string | null;
   archived_at: string | null;
   created_at: string;
@@ -69,6 +72,9 @@ export interface TimeQueueDisplaySnapshot {
     | 'warning_intervals_seconds'
     | 'critical_threshold_seconds'
     | 'version'
+    | 'display_message_title'
+    | 'display_message_body'
+    | 'display_message_expires_at'
   >;
   performers: Pick<TimeQueuePerformer, 'id' | 'display_name' | 'sort_order' | 'duration_seconds'>[];
 }

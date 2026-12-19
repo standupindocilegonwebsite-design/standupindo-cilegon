@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Copy, Eye, ExternalLink, GripVertical, Link2, LoaderCircle, Maximize, Minimize, Pause, Pencil, Play, Plus, Radio, RefreshCw, RotateCcw, Save, Search, SkipBack, SkipForward, Square, Trash2, Users, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Eye, ExternalLink, GripVertical, Link2, LoaderCircle, Maximize, MessageSquare, Minimize, Pause, Pencil, Play, Plus, Radio, RefreshCw, RotateCcw, Save, Search, Send, SkipBack, SkipForward, Square, Trash2, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
 import { AdminModal } from '@/components/admin/AdminModal';
@@ -62,6 +62,7 @@ type PendingConfirmation =
   | { kind: 'delete-performer'; performer: TimeQueuePerformer }
   | { kind: 'reopen-session' }
   | { kind: 'archive-session' };
+type DisplayCueDuration = 5 | 10 | 30 | null;
 type TimeQueuePerformanceResult = {
   performer_id: string;
   display_name: string;
@@ -69,6 +70,20 @@ type TimeQueuePerformanceResult = {
   planned_duration_seconds: number;
   difference_seconds: number;
 };
+
+const DISPLAY_CUE_PRESETS = [
+  { title: 'Sisa 1 menit!', body: 'Tolong segera masuk ke materi penutup.' },
+  { title: 'Sisa 30 detik!', body: 'Mohon segera akhiri penampilan.' },
+  { title: 'Waktu habis', body: 'Terima kasih, silakan akhiri penampilan.' },
+  { title: 'Penampil berikutnya', body: 'Silakan bersiap menuju panggung.' },
+] as const;
+
+const DISPLAY_CUE_DURATIONS: { value: DisplayCueDuration; label: string }[] = [
+  { value: 5, label: '5 detik' },
+  { value: 10, label: '10 detik' },
+  { value: 30, label: '30 detik' },
+  { value: null, label: 'Sampai dihapus' },
+];
 
 function getStatusLabel(session: TimeQueueSession, remainingMs: number | null) {
   if (session.status === 'completed') return 'Selesai';
@@ -141,6 +156,12 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
   const [nowTick, setNowTick] = useState(0);
   const [displayLink, setDisplayLink] = useState('');
   const [displayLinkModalOpen, setDisplayLinkModalOpen] = useState(false);
+  const [displayCueModalOpen, setDisplayCueModalOpen] = useState(false);
+  const [displayCueTitleDraft, setDisplayCueTitleDraft] = useState('');
+  const [displayCueBodyDraft, setDisplayCueBodyDraft] = useState('');
+  const [displayCueDuration, setDisplayCueDuration] = useState<DisplayCueDuration>(null);
+  const [displayCueError, setDisplayCueError] = useState('');
+  const [savingDisplayCue, setSavingDisplayCue] = useState(false);
   const [createSessionModalOpen, setCreateSessionModalOpen] = useState(false);
   const [creatingSession, setCreatingSession] = useState(false);
   const [createSessionName, setCreateSessionName] = useState('');
@@ -514,7 +535,72 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
   const warningSeconds = session?.warning_intervals_seconds ?? [];
   const isCritical = Boolean(timerMs <= (session?.critical_threshold_seconds ?? 10) * 1000 && timerMs >= 0);
   const isWarning = Boolean(!isCritical && timerMs <= Math.max(0, ...warningSeconds) * 1000 && timerMs >= 0);
+  const operatorServerNow = estimateServerNow(clockAnchor.current);
+  const activeDisplayCue = (session?.display_message_title || session?.display_message_body)
+    && (!session.display_message_expires_at || Date.parse(session.display_message_expires_at) > operatorServerNow)
+    ? {
+      title: session.display_message_title,
+      body: session.display_message_body,
+      expiresAt: session.display_message_expires_at,
+    }
+    : null;
   void nowTick;
+
+  function openDisplayCueModal() {
+    setDisplayCueTitleDraft(activeDisplayCue?.title ?? '');
+    setDisplayCueBodyDraft(activeDisplayCue?.body ?? '');
+    setDisplayCueDuration(null);
+    setDisplayCueError('');
+    setDisplayCueModalOpen(true);
+  }
+
+  async function saveDisplayCue(title: string | null, body: string | null, durationSeconds: DisplayCueDuration) {
+    if (!session || savingDisplayCue) return;
+    setSavingDisplayCue(true);
+    setDisplayCueError('');
+    try {
+      const requestStart = performance.now();
+      const { data, error } = await supabase.rpc('time_queue_set_display_message', {
+        p_session_id: session.id,
+        p_expected_version: session.version,
+        p_title: title,
+        p_body: body,
+        p_duration_seconds: durationSeconds,
+      });
+      const requestEnd = performance.now();
+      if (error) {
+        setDisplayCueError(makeError(error));
+        console.error('Gagal mengatur pesan cue display Time Queue.', error);
+        if (error.code === '40001') await loadSnapshot();
+        return;
+      }
+
+      const result = data as { server_now?: string } | null;
+      if (result?.server_now) clockAnchor.current = createServerClockAnchor(result.server_now, requestStart, requestEnd);
+      setDisplayCueModalOpen(false);
+      setBanner({
+        message: title !== null ? 'Cue dikirim ke layar display.' : 'Cue dihapus dari layar display.',
+        variant: 'success',
+      });
+      await loadSnapshot();
+    } catch (error) {
+      console.error('Gagal mengatur pesan cue display Time Queue.', error);
+      setDisplayCueError('Koneksi bermasalah. Pesan cue belum berhasil diperbarui.');
+    } finally {
+      setSavingDisplayCue(false);
+    }
+  }
+
+  function submitDisplayCue(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = displayCueTitleDraft.trim();
+    const body = displayCueBodyDraft.trim();
+    if (!title && !body) {
+      setDisplayCueError('Isi Judul Cue atau Pesan Pendukung sebelum mengirim.');
+      return;
+    }
+    void saveDisplayCue(title, body || null, displayCueDuration);
+  }
 
   async function refresh() {
     setLoading(true);
@@ -1242,6 +1328,11 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
                     <Plus className="h-4 w-4" /><span className={controlLabelClass}>Tambah</span>
                   </button>
                 )}
+                {canControl && (
+                  <button type="button" aria-label="Kirim cue pesan" title="Kirim cue pesan" disabled={savingDisplayCue} onClick={openDisplayCueModal} className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition disabled:opacity-50 ${timerFullscreen ? 'h-10 w-10 border border-violet-300/30 bg-violet-500/20 p-0 text-violet-100 hover:bg-violet-500/30' : 'border border-violet-200 bg-violet-50 px-3 text-violet-800 hover:bg-violet-100'}`}>
+                    <MessageSquare className="h-4 w-4" /><span className={controlLabelClass}>Cue pesan</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-label="Sinkronkan sesi"
@@ -1266,6 +1357,19 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
                 </button>
               </div>
             </div>
+            {activeDisplayCue && (
+              <div className={`mb-3 flex items-start gap-3 rounded-xl border p-3 ${timerFullscreen ? 'border-violet-300/25 bg-violet-400/10' : 'border-violet-200 bg-violet-50'}`}>
+                <MessageSquare className={`mt-0.5 h-4 w-4 shrink-0 ${timerFullscreen ? 'text-violet-200' : 'text-violet-700'}`} />
+                <div className="min-w-0 flex-1">
+                  <p className={`text-[10px] font-black uppercase tracking-wide ${timerFullscreen ? 'text-violet-200' : 'text-violet-700'}`}>Cue tampil di layar</p>
+                  <p className={`mt-0.5 break-words text-sm font-extrabold ${timerFullscreen ? 'text-white' : 'text-slate-900'}`}>{activeDisplayCue.title ?? activeDisplayCue.body}</p>
+                  {activeDisplayCue.title && activeDisplayCue.body && <p className={`mt-0.5 break-words text-xs ${timerFullscreen ? 'text-slate-200' : 'text-slate-600'}`}>{activeDisplayCue.body}</p>}
+                </div>
+                <button type="button" onClick={() => void saveDisplayCue(null, null, null)} disabled={savingDisplayCue} className={`min-h-9 shrink-0 rounded-lg px-3 text-xs font-extrabold disabled:opacity-50 ${timerFullscreen ? 'bg-white/10 text-white hover:bg-white/15' : 'bg-white text-violet-800 shadow-sm hover:bg-violet-100'}`}>
+                  Hapus
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2 landscape:grid-cols-6 lg:grid-cols-6">
               {session.status === 'completed' ? (
                 <button type="button" aria-label="Buka kembali sesi" title="Buka kembali sesi" disabled={busy || Boolean(session.archived_at)} onClick={() => void openConfirmationFromPreview({ kind: 'reopen-session' })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-500 px-3 text-sm font-extrabold text-white transition hover:bg-blue-400 disabled:opacity-50"><Play className="h-4 w-4" /><span className={controlLabelClass}>Buka kembali</span></button>
@@ -2060,6 +2164,93 @@ export function TimeQueueOperatorPage({ sessionId, router }: { sessionId: string
             </button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={displayCueModalOpen}
+        onClose={() => { if (!savingDisplayCue) setDisplayCueModalOpen(false); }}
+        closeAnimationMs={240}
+        portalContainer={timerFullscreen ? timerPanelRef.current : null}
+        panelClassName={timerFullscreen ? 'time-queue-fullscreen-modal' : ''}
+        title="Kirim Cue ke Layar"
+        titleEyebrow="Pesan Panggung"
+        size="md"
+      >
+        <form onSubmit={submitDisplayCue} className="space-y-4">
+          <div>
+            <p className="mb-2 text-xs font-bold text-slate-600">Pesan Cepat</p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {DISPLAY_CUE_PRESETS.map((preset) => (
+                <button
+                  key={preset.title}
+                  type="button"
+                  onClick={() => {
+                    setDisplayCueTitleDraft(preset.title);
+                    setDisplayCueBodyDraft(preset.body);
+                    setDisplayCueError('');
+                  }}
+                  className={`min-h-12 rounded-xl border px-3 py-2 text-left transition ${displayCueTitleDraft === preset.title && displayCueBodyDraft === preset.body
+                    ? 'time-queue-cue-preset-selected border-blue-500 bg-blue-50 text-blue-900 ring-2 ring-blue-100'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'}`}
+                >
+                  <span className="block text-sm font-extrabold">{preset.title}</span>
+                  <span className="mt-0.5 block text-xs font-medium opacity-75">{preset.body}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="block">
+            <span className="label-field">Judul Cue <span className="font-normal text-slate-400">(Opsional)</span></span>
+            <input
+              maxLength={80}
+              value={displayCueTitleDraft}
+              onChange={(event) => setDisplayCueTitleDraft(event.target.value)}
+              className="input-field"
+              placeholder="Boleh dikosongkan jika memakai pesan pendukung"
+            />
+          </label>
+
+          <label className="block">
+            <span className="label-field">Pesan Pendukung <span className="font-normal text-slate-400">(Opsional)</span></span>
+            <textarea
+              maxLength={280}
+              rows={3}
+              value={displayCueBodyDraft}
+              onChange={(event) => setDisplayCueBodyDraft(event.target.value)}
+              className="input-field min-h-24 resize-y"
+              placeholder="Contoh: Tolong segera masuk ke materi penutup."
+            />
+          </label>
+
+          <fieldset>
+            <legend className="label-field">Lama Tampil</legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {DISPLAY_CUE_DURATIONS.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  aria-pressed={displayCueDuration === option.value}
+                  onClick={() => setDisplayCueDuration(option.value)}
+                  className={`min-h-11 rounded-xl border px-2 text-xs font-extrabold transition ${displayCueDuration === option.value
+                    ? 'border-blue-600 bg-blue-700 text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'}`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          {displayCueError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-800">{displayCueError}</p>}
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setDisplayCueModalOpen(false)} disabled={savingDisplayCue} className="btn-secondary min-h-11 sm:min-w-28">Batal</button>
+            <button type="submit" disabled={savingDisplayCue || (!displayCueTitleDraft.trim() && !displayCueBodyDraft.trim())} className="btn-primary min-h-11 sm:min-w-36">
+              {savingDisplayCue ? <LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" /> : <Send className="mr-2 inline h-4 w-4" />}
+              {savingDisplayCue ? 'Mengirim...' : 'Kirim Cue'}
+            </button>
+          </div>
+        </form>
       </Modal>
 
       {performerDragVisual && createPortal(
