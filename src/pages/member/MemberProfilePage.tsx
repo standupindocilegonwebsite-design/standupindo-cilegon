@@ -311,7 +311,7 @@ export function MemberProfilePage({ router }: { router: Router }) {
                 </div>
                 <div>
                 <label className="label-field" htmlFor="stage_name">Nama panggung</label>
-                <input id="stage_name" value={form.stage_name} onChange={(e) => setForm({ ...form, stage_name: e.target.value })} className="input-field" placeholder="Contoh: Joko Ngakak" />
+                <input id="stage_name" value={form.stage_name} onChange={(e) => setForm({ ...form, stage_name: e.target.value })} className="input-field" placeholder="Nama Panggung Kamu" />
                 </div>
               </div>
 
@@ -322,13 +322,13 @@ export function MemberProfilePage({ router }: { router: Router }) {
 
               <div>
                 <label className="label-field flex items-center justify-between gap-2" htmlFor="bio">Bio <span className="font-medium text-slate-400">{form.bio.length}/{BIO_MAX_LENGTH}</span></label>
-                <textarea id="bio" value={form.bio} maxLength={BIO_MAX_LENGTH} onChange={(e) => setForm({ ...form, bio: e.target.value.slice(0, BIO_MAX_LENGTH) })} rows={5} className="input-field !min-h-[120px]" placeholder="Ceritakan singkat tentang kamu..." />
+                <textarea id="bio" value={form.bio} maxLength={BIO_MAX_LENGTH} onChange={(e) => setForm({ ...form, bio: e.target.value.slice(0, BIO_MAX_LENGTH) })} rows={5} className="input-field !min-h-[120px]" placeholder="Ceritakan Singkat Tentang Kamu..." />
               </div>
 
               <div>
                 <label className="label-field" htmlFor="new-specialty">Spesialisasi</label>
                 <div className="flex gap-2">
-                  <input id="new-specialty" value={newSpecialty} onChange={(event) => setNewSpecialty(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSpecialty(); } }} className="input-field" placeholder="Contoh: Komika" />
+                  <input id="new-specialty" value={newSpecialty} onChange={(event) => setNewSpecialty(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSpecialty(); } }} className="input-field" placeholder="Keahlian Kamu" />
                   <button type="button" onClick={addSpecialty} className="btn-secondary shrink-0" aria-label="Tambah spesialisasi" title="Tambah spesialisasi"><Plus className="h-4 w-4" /></button>
                 </div>
                 {form.specialties.length > 0 && <ul className="mt-3 space-y-2">
@@ -348,17 +348,17 @@ export function MemberProfilePage({ router }: { router: Router }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="label-field" htmlFor="instagram_url"><span className="inline-flex items-center gap-2"><Instagram className="h-4 w-4 text-pink-500" /> Instagram</span></label>
-                  <input id="instagram_url" value={handleValue(form.instagram_url, 'instagram')} onChange={(e) => setForm({ ...form, instagram_url: e.target.value.replace(/^@/, '') })} className="input-field" placeholder="username" />
+                  <input id="instagram_url" value={handleValue(form.instagram_url, 'instagram')} onChange={(e) => setForm({ ...form, instagram_url: e.target.value.replace(/^@/, '') })} className="input-field" placeholder="Username" />
                 </div>
                 <div>
                   <label className="label-field" htmlFor="tiktok_url"><span className="inline-flex items-center gap-2"><Music2 className="h-4 w-4 text-slate-700" /> TikTok</span></label>
-                  <input id="tiktok_url" value={handleValue(form.tiktok_url, 'tiktok')} onChange={(e) => setForm({ ...form, tiktok_url: e.target.value.replace(/^@/, '') })} className="input-field" placeholder="username" />
+                  <input id="tiktok_url" value={handleValue(form.tiktok_url, 'tiktok')} onChange={(e) => setForm({ ...form, tiktok_url: e.target.value.replace(/^@/, '') })} className="input-field" placeholder="Username" />
                 </div>
               </div>
 
               <div>
                 <label className="label-field" htmlFor="youtube_url"><span className="inline-flex items-center gap-2"><Youtube className="h-4 w-4 text-red-500" /> YouTube</span></label>
-                <input id="youtube_url" value={handleValue(form.youtube_url, 'youtube')} onChange={(e) => setForm({ ...form, youtube_url: e.target.value.replace(/^@/, '') })} className="input-field" placeholder="username atau channel" />
+                <input id="youtube_url" value={handleValue(form.youtube_url, 'youtube')} onChange={(e) => setForm({ ...form, youtube_url: e.target.value.replace(/^@/, '') })} className="input-field" placeholder="Username Atau Channel" />
               </div>
 
               <button type="button" onClick={handleSave} disabled={saving} className="btn-primary w-full !py-3.5">

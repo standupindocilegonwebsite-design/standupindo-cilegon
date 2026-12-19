@@ -277,19 +277,19 @@ export function OpenMicRegisterPage({ router, slug }: Props) {
               </div>
             ) : <div>
               <label className="label-field" htmlFor="full_name">Nama Lengkap <span className="text-red-500">*</span></label>
-              <input id="full_name" type="text" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: formatFullName(e.target.value) })} className="input-field" placeholder="Contoh: Budi Santoso" />
+              <input id="full_name" type="text" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: formatFullName(e.target.value) })} className="input-field" placeholder="Nama Lengkap Kamu" />
               {errors.full_name && <p className="mt-1 text-xs text-red-600">{errors.full_name}</p>}
             </div>}
 
             {!memberProfile && <div>
               <label className="label-field" htmlFor="stage_name">Nama Panggung <span className="text-red-500">*</span></label>
-              <input id="stage_name" type="text" value={form.stage_name} onChange={(e) => setForm({ ...form, stage_name: e.target.value })} className="input-field" placeholder="Contoh: Budi Ngakak" />
+              <input id="stage_name" type="text" value={form.stage_name} onChange={(e) => setForm({ ...form, stage_name: e.target.value })} className="input-field" placeholder="Nama Panggung Kamu" />
               {errors.stage_name && <p className="mt-1 text-xs text-red-600">{errors.stage_name}</p>}
             </div>}
 
             {!memberProfile && <div>
               <label className="label-field" htmlFor="community">Komunitas</label>
-              <CommunityCombobox id="community" value={form.community} onChange={(e) => setForm({ ...form, community: e.target.value })} placeholder="Pilih atau ketik komunitas" />
+              <CommunityCombobox id="community" value={form.community} onChange={(e) => setForm({ ...form, community: e.target.value })} placeholder="Pilih Atau Ketik Komunitas" />
             </div>}
 
             {!memberProfile && <div>
@@ -300,7 +300,7 @@ export function OpenMicRegisterPage({ router, slug }: Props) {
                 value={form.instagram}
                 onChange={(e) => setForm({ ...form, instagram: formatInstagramInput(e.target.value) })}
                 className="input-field"
-                placeholder="Contoh: @budisantoso"
+                placeholder="Username Instagram Kamu"
               />
             </div>}
 
@@ -316,7 +316,7 @@ export function OpenMicRegisterPage({ router, slug }: Props) {
 
             {!memberProfile && <div>
               <label className="label-field" htmlFor="notes">Catatan</label>
-              <textarea id="notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input-field min-h-[88px] resize-y" placeholder="Contoh: Materi 5 menit, coba materi baru, pertama kali open mic" />
+              <textarea id="notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input-field min-h-[88px] resize-y" placeholder="Tulis Catatan Untuk Panitia" />
             </div>}
 
             {serverError && (
@@ -340,7 +340,7 @@ export function OpenMicRegisterPage({ router, slug }: Props) {
         <div className="space-y-4">
           <p className="text-sm text-slate-500">Pastikan data berikut sudah benar sebelum dikirim.</p>
           {memberProfile && memberOpenMicNumber && <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-blue-600 to-sky-500 px-4 py-4 text-white shadow-[0_12px_28px_rgba(37,99,235,0.2)]"><div className="absolute -right-5 -top-8 h-24 w-24 rounded-full bg-white/10" /><div className="relative flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25"><Mic className="h-5 w-5" /></span><div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-100">Perjalanan Komika</p><p className="mt-1 text-xl font-black leading-tight">Open Mic kamu ke-{memberOpenMicNumber}</p><p className="mt-1 text-xs font-medium text-blue-100">Satu langkah lagi menuju panggung. Gas terus!</p></div></div></div>}
-          {memberProfile && <div><label className="label-field" htmlFor="member-registration-notes">Catatan <span className="font-normal text-slate-400">(opsional)</span></label><textarea id="member-registration-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input-field min-h-[88px] resize-y" placeholder="Contoh: Materi 5 menit atau coba materi baru" /></div>}
+          {memberProfile && <div><label className="label-field" htmlFor="member-registration-notes">Catatan <span className="font-normal text-slate-400">(opsional)</span></label><textarea id="member-registration-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input-field min-h-[88px] resize-y" placeholder="Tulis Catatan Tambahan" /></div>}
           <div className="review-summary">
             <div className="review-row"><span className="review-label">Nama Lengkap</span><span className="review-value">{form.full_name}</span></div>
             <div className="review-row"><span className="review-label">Nama Panggung</span><span className="review-value">{form.stage_name}</span></div>

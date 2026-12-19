@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Check, ChevronDown, Search, type LucideIcon } from 'lucide-react';
 
 interface EventOption {
@@ -42,6 +42,8 @@ function EventPosterThumbnail({ src, className }: { src: string; className: stri
 export function SearchableEventSelect({ id, options, value, onChange, allLabel, ariaLabel, emptyLabel, searchPlaceholder = 'Ketik nama Event...', noResultsLabel = 'Event tidak ditemukan.', includeAllOption = true }: SearchableEventSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [openAbove, setOpenAbove] = useState(false);
+  const [dropdownMaxHeight, setDropdownMaxHeight] = useState(340);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedOption = options.find((option) => option.id === value);
@@ -51,6 +53,44 @@ export function SearchableEventSelect({ id, options, value, onChange, allLabel, 
     return options.filter((option) => !normalizedQuery
       || `${option.title} ${option.subtitle ?? ''} ${option.statusLabel ?? ''}`.toLocaleLowerCase('id-ID').includes(normalizedQuery));
   }, [options, query]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    const updatePlacement = () => {
+      const root = rootRef.current;
+      if (!root) return;
+
+      const rootBounds = root.getBoundingClientRect();
+      const visualViewport = window.visualViewport;
+      const viewportTop = visualViewport?.offsetTop ?? 0;
+      const viewportBottom = visualViewport ? visualViewport.offsetTop + visualViewport.height : window.innerHeight;
+      const nav = document.querySelector<HTMLElement>('.mobile-bottom-nav');
+      const navBounds = nav?.getBoundingClientRect();
+      const navVisible = Boolean(nav && navBounds?.height && window.getComputedStyle(nav).display !== 'none');
+      const bottomBoundary = navVisible && navBounds ? Math.min(viewportBottom, navBounds.top) : viewportBottom;
+      const spaceBelow = Math.max(0, bottomBoundary - rootBounds.bottom - 8);
+      const spaceAbove = Math.max(0, rootBounds.top - viewportTop - 8);
+      const nextOpenAbove = spaceBelow < 280 && spaceAbove > spaceBelow;
+      const availableSpace = nextOpenAbove ? spaceAbove : spaceBelow;
+      const nextMaxHeight = Math.max(120, Math.min(360, availableSpace));
+
+      setOpenAbove((current) => current === nextOpenAbove ? current : nextOpenAbove);
+      setDropdownMaxHeight((current) => current === nextMaxHeight ? current : nextMaxHeight);
+    };
+
+    updatePlacement();
+    window.addEventListener('resize', updatePlacement);
+    document.addEventListener('scroll', updatePlacement, true);
+    window.visualViewport?.addEventListener('resize', updatePlacement);
+    window.visualViewport?.addEventListener('scroll', updatePlacement);
+    return () => {
+      window.removeEventListener('resize', updatePlacement);
+      document.removeEventListener('scroll', updatePlacement, true);
+      window.visualViewport?.removeEventListener('resize', updatePlacement);
+      window.visualViewport?.removeEventListener('scroll', updatePlacement);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,7 +139,10 @@ export function SearchableEventSelect({ id, options, value, onChange, allLabel, 
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-[0_16px_36px_rgba(15,23,42,0.2)]">
+      {open && <div
+        className={`absolute left-0 right-0 z-50 overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-[0_16px_36px_rgba(15,23,42,0.2)] ${openAbove ? 'bottom-full mb-2' : 'top-full mt-2'}`}
+        style={{ maxHeight: `${dropdownMaxHeight}px` }}
+      >
         <div className="border-b border-slate-100 p-2.5">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -120,7 +163,7 @@ export function SearchableEventSelect({ id, options, value, onChange, allLabel, 
             />
           </div>
         </div>
-        <div className="max-h-60 overflow-y-auto overscroll-contain p-1.5" role="listbox" aria-label={ariaLabel}>
+        <div className="overflow-y-auto overscroll-contain p-1.5" style={{ maxHeight: `${Math.max(40, dropdownMaxHeight - 64)}px` }} role="listbox" aria-label={ariaLabel}>
           {includeAllOption && <button
             type="button"
             role="option"

@@ -17,7 +17,7 @@ interface MemberAccount {
   profile?: { stage_name: string; full_name: string; photo: string | null; status: string } | null;
 }
 
-export function MemberAccountsPage({ komika, onNotice }: { komika: Komika[]; onNotice: (message: string, variant: StatusBannerVariant) => void }) {
+export function MemberAccountsPage({ komika, onNotice, onAssignmentsChanged }: { komika: Komika[]; onNotice: (message: string, variant: StatusBannerVariant) => void; onAssignmentsChanged: () => Promise<void> }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -89,6 +89,7 @@ export function MemberAccountsPage({ komika, onNotice }: { komika: Komika[]; onN
     setEditTarget((current) => current?.id === account.id ? { ...current, role: updatedRole, evaluator_enabled: updatedRole === 'evaluator' } : current);
     setRoleDraft(updatedRole);
     onNotice(`${account.email ?? 'Akun member'} sekarang memiliki role ${role === 'evaluator' ? 'Member + Evaluator' : 'Member'}.`, 'success');
+    await onAssignmentsChanged();
   }
 
   async function resetAccountPassword() {
@@ -167,7 +168,7 @@ export function MemberAccountsPage({ komika, onNotice }: { komika: Komika[]; onN
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex items-center gap-3 rounded-2xl bg-blue-50 p-3.5 text-blue-800 ring-1 ring-blue-100"><KeyRound className="h-5 w-5 shrink-0" /><p className="text-sm font-medium">Akun aktif dan dapat langsung login melalui halaman Member.</p></div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div><label className="label-field" htmlFor="member-account-email">Email</label><input id="member-account-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="input-field" placeholder="member@email.com" autoComplete="off" /></div>
+            <div><label className="label-field" htmlFor="member-account-email">Email</label><input id="member-account-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="input-field" placeholder="Email Akun Member" autoComplete="off" /></div>
             <div><label className="label-field" htmlFor="member-account-password">Password sementara</label><div className="relative"><input id="member-account-password" type={showPassword ? 'text' : 'password'} required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} className="input-field !pr-12" placeholder="Minimal 6 karakter" autoComplete="new-password" /><button type="button" onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-blue-700" aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}>{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div>
           </div>
           <div className="relative">
@@ -310,7 +311,7 @@ export function MemberAccountsPage({ komika, onNotice }: { komika: Komika[]; onN
             {resetPasswordError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{resetPasswordError}</p>}
             <button type="button" onClick={() => void resetAccountPassword()} disabled={resetPassword.length < 6 || resetPassword !== resetPasswordConfirm || resetSaving} className="btn-primary min-h-11 w-full justify-center disabled:cursor-not-allowed disabled:opacity-50">{resetSaving ? 'Menyimpan...' : 'Simpan Password Baru'}</button>
           </section>}
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600">Role mengatur akses Evaluator. Profil Komika dan riwayat pendaftaran tidak berubah dari menu ini.</p>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600">Role memberi akses ke halaman Evaluator; cakupan Open Mic diatur dari menu Evaluator. Profil Komika dan riwayat pendaftaran tidak berubah dari menu ini.</p>
           <button type="button" onClick={closeEditAccount} className="btn-secondary min-h-11 w-full justify-center">Tutup</button>
         </div>}
       </Modal>

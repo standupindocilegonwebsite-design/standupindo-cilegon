@@ -147,7 +147,7 @@ export function AdminProfileSettingsPage({ onNotice, onBack }: { onNotice: (mess
               <div className="min-w-0 flex-1">
                 <label className="text-[11px] font-semibold text-slate-600" htmlFor="admin-profile-name">Nama Lengkap</label>
                 {profileEditing
-                  ? <input id="admin-profile-name" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} className="input-field mt-1" placeholder="Nama lengkap" autoComplete="name" />
+                  ? <input id="admin-profile-name" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} className="input-field mt-1" placeholder="Nama Lengkap" autoComplete="name" />
                   : <p className="mt-1 break-words text-sm font-bold text-slate-950">{name || '—'}</p>}
               </div>
             </div>

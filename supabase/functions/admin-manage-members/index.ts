@@ -44,8 +44,42 @@ serve(async (request) => {
       appMetadata.roles = ['member'];
     }
     delete appMetadata.user_roles;
+
+    const activeAssignments: Array<{ id: string; updated_at: string }> = [];
+    let assignmentsDeactivatedAt: string | null = null;
+    if (!evaluatorEnabled) {
+      const { data: activeRows, error: assignmentLoadError } = await adminClient
+        .from('evaluator_assignments')
+        .select('id, updated_at')
+        .eq('evaluator_user_id', body.user_id)
+        .eq('status', 'active');
+      if (assignmentLoadError) return json({ error: `Assignment evaluator gagal dimuat: ${assignmentLoadError.message}` }, 400);
+      activeAssignments.push(...(activeRows ?? []));
+
+      if (activeAssignments.length > 0) {
+        assignmentsDeactivatedAt = new Date().toISOString();
+        const { error: assignmentUpdateError } = await adminClient
+          .from('evaluator_assignments')
+          .update({ status: 'inactive', updated_at: assignmentsDeactivatedAt })
+          .in('id', activeAssignments.map((assignment) => assignment.id))
+          .eq('status', 'active');
+        if (assignmentUpdateError) return json({ error: `Assignment evaluator gagal dinonaktifkan: ${assignmentUpdateError.message}` }, 400);
+      }
+    }
+
     const { data, error } = await adminClient.auth.admin.updateUserById(body.user_id, { app_metadata: appMetadata });
-    if (error || !data.user) return json({ error: error?.message ?? 'Peran akun gagal diubah.' }, 400);
+    if (error || !data.user) {
+      if (assignmentsDeactivatedAt) {
+        const restoreResults = await Promise.all(activeAssignments.map((assignment) => adminClient
+          .from('evaluator_assignments')
+          .update({ status: 'active', updated_at: assignment.updated_at })
+          .eq('id', assignment.id)
+          .eq('updated_at', assignmentsDeactivatedAt)));
+        const restoreError = restoreResults.find((result) => result.error)?.error;
+        if (restoreError) return json({ error: `Peran akun gagal diubah: ${error?.message ?? 'Akun member tidak dapat diperbarui.'} Assignment juga gagal dipulihkan: ${restoreError.message}` }, 500);
+      }
+      return json({ error: error?.message ?? 'Peran akun gagal diubah.' }, 400);
+    }
     return json({ user: { id: data.user.id, role: evaluatorEnabled ? 'evaluator' : 'member', roles: appMetadata.roles } });
   }
 

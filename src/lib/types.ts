@@ -292,6 +292,7 @@ export interface MemberStageExperience {
   organizer: string | null;
   city: string;
   external_url: string | null;
+  is_internal?: boolean;
   created_at: string;
   updated_at: string;
 }

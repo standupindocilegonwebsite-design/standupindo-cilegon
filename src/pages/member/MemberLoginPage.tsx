@@ -126,7 +126,7 @@ export function MemberLoginPage({ router }: { router: Router }) {
                   <label className="label-field" htmlFor="member-email">Email</label>
                   <div className="relative">
                     <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input id="member-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input-field !pl-10" placeholder="member@email.com" autoComplete="email" />
+                    <input id="member-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input-field !pl-10" placeholder="Email Kamu" autoComplete="email" />
                   </div>
                 </div>
 

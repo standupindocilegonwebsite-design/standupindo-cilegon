@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
 import { PageHeader } from '@/components/PageHeader';
 import { MemberModal } from '@/components/member/MemberModal';
+import { isGlobalEvaluatorAssignmentEffectiveForOpenMic } from '@/lib/evaluator-assignments';
 import { formatDate } from '@/lib/format';
 import type { OpenMic } from '@/lib/types';
 
@@ -46,7 +47,9 @@ export function EvaluatorDashboardPage({ router }: { router: Router }) {
       }
 
       const combined = rowList.flatMap((row) => row.open_mic_id === null
-        ? openMics.map((openMic) => ({ ...row, open_mic: openMic }))
+        ? openMics
+          .filter((openMic) => isGlobalEvaluatorAssignmentEffectiveForOpenMic(row, openMic))
+          .map((openMic) => ({ ...row, open_mic: openMic }))
         : [{ ...row, open_mic: openMics.find((mic) => mic.id === row.open_mic_id) }]);
       const uniqueAssignments = Array.from(new Map(combined.filter((item) => item.open_mic).map((item) => [item.open_mic!.id, item])).values());
 

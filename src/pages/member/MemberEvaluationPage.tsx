@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCheck, ClipboardList, Eye, Info, MessageCircle, Mic } from 'lucide-react';
+import { CalendarDays, CheckCheck, ChevronDown, ClipboardList, Eye, Info, MessageCircle, Mic, Search } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import { PageHeader } from '@/components/PageHeader';
 import { MemberModal } from '@/components/member/MemberModal';
@@ -49,6 +49,17 @@ type EvaluationFollowUp = {
   evaluatorName: string;
   whatsapp: string | null;
   submitted: boolean;
+  draft: boolean;
+};
+
+type EvaluatorFollowUpRpcRow = {
+  open_mic_id: string;
+  evaluator_user_id: string;
+  open_mic_title: string;
+  open_mic_slug: string;
+  open_mic_date: string;
+  evaluator_name: string;
+  evaluator_whatsapp: string | null;
 };
 
 export function MemberEvaluationPage({ router }: { router: Router }) {
@@ -59,8 +70,11 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
     performerRegistration: OpenMicRegistration | null;
     evaluatorName: string;
   }>>([]);
-  const [attendedOpenMics, setAttendedOpenMics] = useState<Array<{ id: string; date: string }>>([]);
+  const [attendedOpenMics, setAttendedOpenMics] = useState<Array<{ id: string; date: string; title: string; slug: string; venue: string; location: string; poster: string | null }>>([]);
   const [evaluationFollowUps, setEvaluationFollowUps] = useState<EvaluationFollowUp[]>([]);
+  const [followUpLoadError, setFollowUpLoadError] = useState('');
+  const [followUpSearch, setFollowUpSearch] = useState('');
+  const [expandedFollowUpEventIds, setExpandedFollowUpEventIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [selectedOpenMicId, setSelectedOpenMicId] = useState('');
@@ -79,6 +93,7 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
 
     (async () => {
       setLoadError('');
+      setFollowUpLoadError('');
       const { data: komikaRow } = await supabase
         .from('komika')
         .select('id')
@@ -88,6 +103,8 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
       const memberKomikaId = komikaRow?.id ?? null;
       if (!memberKomikaId) {
         setRecords([]);
+        setAttendedOpenMics([]);
+        setEvaluationFollowUps([]);
         setLoading(false);
         return;
       }
@@ -123,14 +140,7 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
       ([...(directEvalRows ?? []), ...(linkedEvalRows ?? [])] as Evaluation[]).forEach((evaluation) => evaluationMap.set(evaluation.id, evaluation));
       const evaluations = Array.from(evaluationMap.values()).sort((first, second) => second.created_at.localeCompare(first.created_at));
       const openMicIds = [...new Set([...evaluations.map((item) => item.open_mic_id), ...attendedOpenMicIds])];
-      const { data: assignmentRows } = await supabase
-        .from('evaluator_assignments')
-        .select('id, open_mic_id, evaluator_user_id')
-        .eq('status', 'active');
-      const relevantAssignments = (assignmentRows ?? []).filter((row) => row.open_mic_id === null || attendedOpenMicIds.includes(row.open_mic_id));
-      const evaluatorIds = [...new Set([...evaluations.map((item) => item.evaluator_user_id), ...relevantAssignments.map((item) => item.evaluator_user_id)])];
       let openMics: OpenMic[] = [];
-      let evaluatorProfiles = new Map<string, { name: string; whatsapp: string | null }>();
       if (openMicIds.length > 0) {
         const { data: micData } = await supabase
           .from('open_mics')
@@ -138,16 +148,22 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
           .in('id', openMicIds);
         openMics = (micData as OpenMic[]) ?? [];
       }
+      const { data: followUpRows, error: followUpError } = await supabase.rpc('get_member_evaluator_follow_ups');
+      if (followUpError) {
+        console.error('Gagal memuat status evaluator untuk Open Mic yang dihadiri.', followUpError);
+        setFollowUpLoadError('Status evaluator belum dapat dimuat. Coba muat ulang halaman atau hubungi admin.');
+      }
+      const followUpList = (followUpRows ?? []) as EvaluatorFollowUpRpcRow[];
+      const evaluatorProfiles = new Map(followUpList.map((row) => [row.evaluator_user_id, {
+        name: row.evaluator_name,
+        whatsapp: row.evaluator_whatsapp,
+      }]));
       setAttendedOpenMics(attendedOpenMicIds
         .map((id) => {
           const openMic = openMics.find((item) => item.id === id);
-          return openMic ? { id, date: openMic.date } : null;
+          return openMic ? { id, date: openMic.date, title: openMic.title, slug: openMic.slug, venue: openMic.venue, location: openMic.location, poster: openMic.poster } : null;
         })
-        .filter((item): item is { id: string; date: string } => item !== null));
-      if (evaluatorIds.length > 0) {
-        const { data: profiles } = await supabase.from('komika').select('user_id, stage_name, full_name, whatsapp').in('user_id', evaluatorIds);
-        evaluatorProfiles = new Map((profiles ?? []).map((profile) => [profile.user_id, { name: profile.stage_name || profile.full_name || 'Evaluator', whatsapp: profile.whatsapp ?? null }]));
-      }
+        .filter((item): item is { id: string; date: string; title: string; slug: string; venue: string; location: string; poster: string | null } => item !== null));
 
       const mapped = evaluations.map((evaluation) => {
         const performerRegistration = registrationRows.find((row) => row.id === evaluation.performer_registration_id) ?? null;
@@ -156,26 +172,22 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
       });
 
       setRecords(mapped);
-      const openMicById = new Map(openMics.map((openMic) => [openMic.id, openMic]));
-      const expandedAssignments = relevantAssignments.flatMap((assignment) => assignment.open_mic_id
-        ? [{ ...assignment, resolvedOpenMicId: assignment.open_mic_id }]
-        : attendedOpenMicIds.map((openMicId) => ({ ...assignment, resolvedOpenMicId: openMicId })));
       const uniqueFollowUps = new Map<string, EvaluationFollowUp>();
-      expandedAssignments.forEach((assignment) => {
-        const openMic = openMicById.get(assignment.resolvedOpenMicId);
-        if (!openMic) return;
-        const profile = evaluatorProfiles.get(assignment.evaluator_user_id);
-        const submitted = evaluations.some((evaluation) => evaluation.open_mic_id === openMic.id && evaluation.evaluator_user_id === assignment.evaluator_user_id && evaluation.status === 'submitted');
-        const key = `${openMic.id}:${assignment.evaluator_user_id}`;
+      followUpList.forEach((row) => {
+        const evaluatorEvaluations = evaluations.filter((evaluation) => evaluation.open_mic_id === row.open_mic_id && evaluation.evaluator_user_id === row.evaluator_user_id);
+        const submitted = evaluatorEvaluations.some((evaluation) => evaluation.status === 'submitted');
+        const draft = !submitted && evaluatorEvaluations.some((evaluation) => evaluation.status === 'draft');
+        const key = `${row.open_mic_id}:${row.evaluator_user_id}`;
         uniqueFollowUps.set(key, {
           id: key,
-          openMicId: openMic.id,
-          openMicTitle: openMic.title,
-          openMicSlug: openMic.slug,
-          openMicDate: openMic.date,
-          evaluatorName: profile?.name ?? 'Evaluator',
-          whatsapp: profile?.whatsapp ?? null,
+          openMicId: row.open_mic_id,
+          openMicTitle: row.open_mic_title,
+          openMicSlug: row.open_mic_slug,
+          openMicDate: row.open_mic_date,
+          evaluatorName: row.evaluator_name || 'Evaluator',
+          whatsapp: row.evaluator_whatsapp,
           submitted,
+          draft,
         });
       });
       setEvaluationFollowUps([...uniqueFollowUps.values()]);
@@ -215,10 +227,21 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
   const averageScore = submittedSeasonRecords.length > 0 ? totalScore / submittedSeasonRecords.length : 0;
   const averageScorePerAspect = averageScore / SCORE_FIELDS.length;
   const averageScorePercentage = (averageScore / (SCORE_FIELDS.length * 10)) * 100;
-  const attendedOpenMicCount = useMemo(() => {
-    if (selectedSeasonKey === 'all') return attendedOpenMics.length;
-    return attendedOpenMics.filter((openMic) => getEvaluationSeason(openMic.date).key === activeSeasonKey).length;
-  }, [activeSeasonKey, attendedOpenMics, selectedSeasonKey]);
+  const attendedSeasonOpenMics = useMemo(() => selectedSeasonKey === 'all'
+    ? attendedOpenMics
+    : attendedOpenMics.filter((openMic) => getEvaluationSeason(openMic.date).key === activeSeasonKey), [activeSeasonKey, attendedOpenMics, selectedSeasonKey]);
+  const attendedOpenMicCount = attendedSeasonOpenMics.length;
+  const completedAttendedOpenMicIds = useMemo(() => new Set(attendedSeasonOpenMics
+    .filter((openMic) => {
+      const eventFollowUps = evaluationFollowUps.filter((item) => item.openMicId === openMic.id);
+      const hasPendingEvaluator = eventFollowUps.some((item) => !item.submitted);
+      const hasSubmittedEvaluation = submittedSeasonRecords.some((record) => record.evaluation.open_mic_id === openMic.id);
+      return hasSubmittedEvaluation && !hasPendingEvaluator;
+    })
+    .map((openMic) => openMic.id)), [attendedSeasonOpenMics, evaluationFollowUps, submittedSeasonRecords]);
+  const completedAttendedOpenMicCount = completedAttendedOpenMicIds.size;
+  const pendingAttendedOpenMics = useMemo(() => attendedSeasonOpenMics.filter((openMic) => !completedAttendedOpenMicIds.has(openMic.id)), [attendedSeasonOpenMics, completedAttendedOpenMicIds]);
+  const pendingEvaluationSlotCount = pendingAttendedOpenMics.length;
   const openMicOptions = useMemo(() => seasonRecords
     .filter((item, index, all) => item.openMic && all.findIndex((candidate) => candidate.evaluation.open_mic_id === item.evaluation.open_mic_id) === index)
     .sort((first, second) => (second.openMic?.date ?? '').localeCompare(first.openMic?.date ?? '')), [seasonRecords]);
@@ -230,8 +253,24 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
   })), [openMicOptions, seasonRecords]);
   const selectedEvaluation = records.find((record) => record.evaluation.id === selectedEvaluationId) ?? null;
   const visibleEvaluationFollowUps = useMemo(() => evaluationFollowUps
-    .filter((item) => !item.submitted && (selectedSeasonKey === 'all' || getEvaluationSeason(item.openMicDate).key === activeSeasonKey))
+    .filter((item) => selectedSeasonKey === 'all' || getEvaluationSeason(item.openMicDate).key === activeSeasonKey)
     .sort((first, second) => second.openMicDate.localeCompare(first.openMicDate)), [activeSeasonKey, evaluationFollowUps, selectedSeasonKey]);
+  const pendingEvaluationFollowUps = useMemo(() => visibleEvaluationFollowUps.filter((item) => !item.submitted), [visibleEvaluationFollowUps]);
+  const pendingEvaluatorEvents = useMemo(() => {
+    const searchTerms = followUpSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return pendingAttendedOpenMics.map((openMic) => {
+      const localizedDate = new Date(openMic.date).toLocaleDateString('id-ID', { dateStyle: 'medium' });
+      const eventSearchText = `${openMic.title} ${openMic.venue} ${openMic.location} ${openMic.date} ${localizedDate}`.toLowerCase();
+      const eventMatches = searchTerms.length === 0 || searchTerms.every((term) => eventSearchText.includes(term));
+      const allEvaluators = pendingEvaluationFollowUps.filter((item) => item.openMicId === openMic.id);
+      const matchingEvaluators = allEvaluators.filter((item) => searchTerms.every((term) => `${eventSearchText} ${item.evaluatorName.toLowerCase()}`.includes(term)));
+      return {
+        openMic,
+        evaluators: eventMatches ? allEvaluators : matchingEvaluators,
+        matches: eventMatches || matchingEvaluators.length > 0,
+      };
+    }).filter((event) => event.matches);
+  }, [followUpSearch, pendingAttendedOpenMics, pendingEvaluationFollowUps]);
   const createWhatsAppUrl = (phone: string, evaluatorName: string, openMicTitle: string, openMicSlug: string, openMicDate: string) => {
     const normalized = phone.replace(/\D/g, '').replace(/^0/, '62');
     const detailUrl = `${window.location.origin}/open-mic/${encodeURIComponent(openMicSlug)}`;
@@ -251,7 +290,7 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
       <MemberModal open={infoOpen} onClose={() => setInfoOpen(false)} title="Panduan Evaluasi Saya" titleEyebrow="INFORMASI" size="md">
         <div className="space-y-3 text-sm leading-6 text-slate-600">
           <p>Halaman ini menyimpan evaluasi dari evaluator dan riwayat Open Mic internal yang sudah dikonfirmasi admin sebagai hadir.</p>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><h4 className="font-extrabold text-slate-900">Ringkasan</h4><p className="mt-0.5">Jumlah Evaluasi menunjukkan evaluasi pada periode yang dipilih. Selesai menunjukkan evaluasi yang telah dikirim. Skor merupakan rata-rata evaluasi terkirim dalam periode tersebut; draft tidak ikut dihitung.</p></div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><h4 className="font-extrabold text-slate-900">Ringkasan</h4><p className="mt-0.5">Open Mic menunjukkan jumlah acara yang kamu hadiri. Evaluasi menunjukkan slot Open Mic yang masih menunggu evaluasi; Selesai menunjukkan slot yang seluruh evaluator aktifnya sudah mengirim. Skor merupakan rata-rata semua evaluasi terkirim dalam periode tersebut; draft tidak ikut dihitung.</p></div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><h4 className="font-extrabold text-slate-900">Periode Evaluasi</h4><p className="mt-0.5">Evaluasi dibagi menjadi dua season setiap tahun: Season 1 berlangsung Januari–Juni dan Season 2 berlangsung Juli–Desember. Pilih periode aktif, season sebelumnya, atau Semua Riwayat dari filter Periode.</p></div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><h4 className="font-extrabold text-slate-900">Cara Membaca Rata-rata Skor</h4><p className="mt-0.5">Setiap evaluasi memiliki 6 aspek, masing-masing bernilai maksimal 10. Nilai yang ditampilkan adalah rata-rata per aspek dalam skala 10 agar lebih mudah dipahami. Contoh: skor evaluasi 45 dan 39 menghasilkan rata-rata 7/10 atau 70%. Draft tidak ikut dihitung.</p></div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><h4 className="font-extrabold text-slate-900">Pilih Open Mic</h4><p className="mt-0.5">Pilih satu Open Mic terlebih dahulu untuk melihat daftar evaluator dan membuka detail penilaiannya.</p></div>
@@ -267,12 +306,14 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
             <p className="mt-1 text-[11px] font-semibold text-slate-500">Hadir &amp; terkonfirmasi</p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-[24px] sm:p-4">
-            <div className="flex items-center justify-between gap-2 text-blue-600"><div className="flex items-center gap-2"><ClipboardList className="h-4 w-4" /> <span className="text-xs font-bold uppercase tracking-[0.12em]">Evaluasi</span></div><button type="button" onClick={() => setFollowUpOpen(true)} className="inline-flex h-7 w-7 items-center justify-center rounded-full text-blue-600 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label="Lihat status evaluator" title="Lihat status evaluator"><Eye className="h-4 w-4" /></button></div>
-            <p className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">{seasonRecords.length}</p>
+            <div className="flex items-center justify-between gap-2 text-blue-600"><div className="flex items-center gap-2"><ClipboardList className="h-4 w-4" /> <span className="text-xs font-bold uppercase tracking-[0.12em]">Evaluasi</span></div><button type="button" onClick={() => { setFollowUpSearch(''); setExpandedFollowUpEventIds([]); setFollowUpOpen(true); }} className="inline-flex h-7 w-7 items-center justify-center rounded-full text-blue-600 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label="Lihat status evaluator" title="Lihat status evaluator"><Eye className="h-4 w-4" /></button></div>
+            <p className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">{pendingEvaluationSlotCount}</p>
+            <p className="mt-1 text-[11px] font-semibold text-slate-500">Slot belum selesai</p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-[24px] sm:p-4">
             <div className="flex items-center gap-2 text-emerald-600"><CheckCheck className="h-4 w-4" /> <span className="text-xs font-bold uppercase tracking-[0.12em]">Selesai</span></div>
-            <p className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">{submittedSeasonRecords.length}</p>
+            <p className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">{completedAttendedOpenMicCount}</p>
+            <p className="mt-1 text-[11px] font-semibold text-slate-500">{completedAttendedOpenMicCount} dari {attendedOpenMicCount} Open Mic</p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-[24px] sm:p-4">
             <div className="flex items-center gap-2 text-amber-600"><Mic className="h-4 w-4" /> <span className="text-xs font-bold uppercase tracking-[0.12em]">Skor</span></div>
@@ -333,10 +374,10 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
                     <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100">{openMic?.poster ? <img src={openMic.poster} alt={`Poster ${openMic.title}`} className="h-full w-full object-cover" /> : <Mic className="h-5 w-5 text-slate-300" />}</div>
                     <div className="min-w-0"><h3 className="truncate text-base font-black text-slate-900">{openMic?.title ?? 'Open Mic'}</h3><p className="mt-1 text-xs font-semibold text-slate-500">{openMic ? new Date(openMic.date).toLocaleDateString('id-ID', { dateStyle: 'medium' }) : 'Tanggal tidak tersedia'} · {openMic?.venue ?? 'Lokasi tidak tersedia'}</p></div>
                   </div>
-                  <div className="grid grid-cols-[1fr_auto] border-b border-slate-100 bg-slate-50 px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500"><span>Evaluator</span><span>Lihat Detail</span></div>
+                  <div className="grid grid-cols-[1fr_auto] border-b border-slate-100 bg-slate-50 px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500"><span>Evaluator</span><span>Detail</span></div>
                   {groupRecords.map(({ evaluation, evaluatorName }) => <div key={evaluation.id} id={`member-evaluation-${evaluation.id}`} className={`grid grid-cols-[1fr_auto] items-center gap-3 border-b border-slate-100 px-3 py-3 last:border-b-0 ${evaluation.id === notificationEvaluationId ? 'bg-blue-50' : ''}`}>
                     <div><p className="text-sm font-extrabold text-slate-900">{evaluatorName}</p><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] ${evaluation.status === 'submitted' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700'}`}>{evaluation.status}</span></div>
-                    <button type="button" onClick={() => setSelectedEvaluationId(evaluation.id)} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-extrabold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label={`Lihat detail evaluasi dari ${evaluatorName}`}><Eye className="h-4 w-4" /> Lihat</button>
+                    <button type="button" onClick={() => setSelectedEvaluationId(evaluation.id)} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label={`Lihat detail evaluasi dari ${evaluatorName}`}><Eye className="h-4 w-4" /></button>
                   </div>)}
                 </div>
               ))}
@@ -349,10 +390,10 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
                 <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100">{selectedOpenMic?.poster ? <img src={selectedOpenMic.poster} alt={`Poster ${selectedOpenMic.title}`} className="h-full w-full object-cover" /> : <Mic className="h-5 w-5 text-slate-300" />}</div>
                 <div className="min-w-0"><h3 className="truncate text-base font-black text-slate-900">{selectedOpenMic?.title ?? 'Open Mic'}</h3><p className="mt-1 text-xs font-semibold text-slate-500">{selectedOpenMic ? new Date(selectedOpenMic.date).toLocaleDateString('id-ID', { dateStyle: 'medium' }) : 'Tanggal tidak tersedia'} · {selectedOpenMic?.venue ?? 'Lokasi tidak tersedia'}</p></div>
               </div>
-              <div className="grid grid-cols-[1fr_auto] border-b border-slate-100 bg-slate-50 px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500"><span>Evaluator</span><span>Lihat Detail</span></div>
+              <div className="grid grid-cols-[1fr_auto] border-b border-slate-100 bg-slate-50 px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500"><span>Evaluator</span><span>Detail</span></div>
               {selectedOpenMicRecords.map(({ evaluation, evaluatorName }) => <div key={evaluation.id} id={`member-evaluation-${evaluation.id}`} className={`grid grid-cols-[1fr_auto] items-center gap-3 border-b border-slate-100 px-3 py-3 last:border-b-0 ${evaluation.id === notificationEvaluationId ? 'bg-blue-50' : ''}`}>
                 <div><p className="text-sm font-extrabold text-slate-900">{evaluatorName}</p><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] ${evaluation.status === 'submitted' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700'}`}>{evaluation.status}</span></div>
-                <button type="button" onClick={() => setSelectedEvaluationId(evaluation.id)} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-extrabold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label={`Lihat detail evaluasi dari ${evaluatorName}`}><Eye className="h-4 w-4" /> Lihat</button>
+                <button type="button" onClick={() => setSelectedEvaluationId(evaluation.id)} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label={`Lihat detail evaluasi dari ${evaluatorName}`}><Eye className="h-4 w-4" /></button>
               </div>)}
             </div>
           )}
@@ -378,24 +419,85 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
         )}
       </MemberModal>
 
-      <MemberModal open={followUpOpen} onClose={() => setFollowUpOpen(false)} title="Status Evaluator" titleEyebrow="EVALUASI" size="md">
+      <MemberModal open={followUpOpen} onClose={() => setFollowUpOpen(false)} title="Status Evaluasi Open Mic" titleEyebrow="EVALUASI" size="md">
         <div className="space-y-3">
-          <p className="text-sm leading-6 text-slate-600">Berikut evaluator yang belum mengirim evaluasi pada Open Mic internal di periode ini.</p>
-          {visibleEvaluationFollowUps.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-500">Belum ada data penugasan evaluator pada periode ini.</div>
-          ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-200">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 bg-slate-50 px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.1em] text-slate-500"><span>Belum Mengirim</span><span>Japri</span></div>
-              {visibleEvaluationFollowUps.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-3 border-t border-slate-100 px-3 py-3">
-                  <div className="min-w-0"><p className="truncate text-sm font-extrabold text-slate-900">{item.evaluatorName}</p><p className="truncate text-xs font-medium text-slate-500">{item.openMicTitle} · {new Date(item.openMicDate).toLocaleDateString('id-ID', { dateStyle: 'medium' })}</p></div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className={`rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] ${item.submitted ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{item.submitted ? 'Sudah Kirim' : 'Belum Kirim'}</span>
-                    {!item.submitted && item.whatsapp && <a href={createWhatsAppUrl(item.whatsapp, item.evaluatorName, item.openMicTitle, item.openMicSlug, item.openMicDate)} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" aria-label={`Japri ${item.evaluatorName}`} title="Japri"><MessageCircle className="h-4 w-4" /></a>}
-                  </div>
-                </div>
-              ))}
+          <p className="text-sm leading-6 text-slate-600">Daftar ini hanya menampilkan evaluator yang belum mengirim evaluasi pada Open Mic yang kamu hadiri.</p>
+          {followUpLoadError && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{followUpLoadError}</p>}
+          <label className="relative block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={followUpSearch}
+              onChange={(event) => setFollowUpSearch(event.target.value)}
+              className="input-field !min-h-10 !py-2 !pl-9 text-sm"
+              placeholder="Cari Open Mic, tempat, tanggal, evaluator..."
+              aria-label="Cari evaluator yang belum mengirim"
+            />
+          </label>
+          {!followUpLoadError && pendingEvaluatorEvents.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-500">
+              {!followUpSearch.trim() && pendingEvaluationSlotCount === 0
+                ? 'Semua Open Mic pada periode ini sudah memiliki evaluasi.'
+                : 'Tidak ada Open Mic atau evaluator tertunda yang cocok dengan pencarian.'}
             </div>
+          ) : (
+            !followUpLoadError && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-500">
+                  {followUpSearch.trim()
+                    ? `Menampilkan ${pendingEvaluatorEvents.length} dari ${pendingEvaluationSlotCount} Open Mic belum dievaluasi`
+                    : `${pendingEvaluationSlotCount} Open Mic belum dievaluasi`}
+                </p>
+                <div className="space-y-2 overflow-y-auto overscroll-contain pr-1" style={{ maxHeight: 'min(372px, 55vh)' }}>
+                  {pendingEvaluatorEvents.map(({ openMic, evaluators }) => (
+                    <div key={openMic.id} className="overflow-hidden rounded-xl border border-blue-200 bg-white">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedFollowUpEventIds((current) => current.includes(openMic.id)
+                        ? current.filter((id) => id !== openMic.id)
+                        : [...current, openMic.id])}
+                      aria-expanded={expandedFollowUpEventIds.includes(openMic.id)}
+                      aria-controls={expandedFollowUpEventIds.includes(openMic.id) ? `pending-evaluators-${openMic.id}` : undefined}
+                      className="flex w-full items-center justify-between gap-3 bg-white px-3 py-2 text-left transition hover:bg-blue-50"
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span className="relative flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 text-slate-400">
+                          <CalendarDays className="h-5 w-5" aria-hidden="true" />
+                          {openMic.poster && <img src={openMic.poster} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover" />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-extrabold text-slate-900" title={openMic.title}>{openMic.title}</span>
+                          <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-500">
+                            {new Date(openMic.date).toLocaleDateString('id-ID', { dateStyle: 'medium' })} · {[openMic.venue, openMic.location].filter(Boolean).join(', ')}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className={`rounded-full px-2 py-1 text-[9px] font-bold ${evaluators.length > 0 ? 'bg-blue-700 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                          {evaluators.length > 0 ? `${evaluators.length} belum kirim` : 'Belum ada evaluator'}
+                        </span>
+                        <ChevronDown className={`h-4 w-4 text-blue-700 transition-transform ${expandedFollowUpEventIds.includes(openMic.id) ? 'rotate-180' : ''}`} />
+                      </span>
+                    </button>
+                    {expandedFollowUpEventIds.includes(openMic.id) && <div id={`pending-evaluators-${openMic.id}`} className="divide-y divide-blue-100 px-3">
+                      {evaluators.map((item) => (
+                        <div key={item.id} className="flex min-h-11 items-center justify-between gap-2 py-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-slate-800">{item.evaluatorName}</p>
+                            {item.draft && <p className="mt-0.5 text-[10px] font-medium text-slate-500">Draft belum dikirim</p>}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="rounded-full bg-blue-700 px-2 py-1 text-[9px] font-bold text-white">Belum Kirim</span>
+                            {item.whatsapp && <a href={createWhatsAppUrl(item.whatsapp, item.evaluatorName, item.openMicTitle, item.openMicSlug, item.openMicDate)} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" aria-label={`Japri ${item.evaluatorName}`} title={`WhatsApp ${item.evaluatorName}`}><MessageCircle className="h-4 w-4" /></a>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
           )}
         </div>
       </MemberModal>

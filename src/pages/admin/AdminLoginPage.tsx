@@ -106,7 +106,7 @@ export function AdminLoginPage({ router }: { router: Router }) {
           <label className="label-field" htmlFor="email">Email</label>
           <div className="relative">
             <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input-field !pl-10" placeholder="admin@email.com" autoComplete="email" />
+            <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input-field !pl-10" placeholder="Email Admin" autoComplete="email" />
           </div>
         </div>
         <div>

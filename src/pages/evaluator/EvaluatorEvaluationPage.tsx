@@ -6,6 +6,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { MemberModal } from '@/components/member/MemberModal';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
+import { isGlobalEvaluatorAssignmentEffectiveForOpenMic } from '@/lib/evaluator-assignments';
 import type { Evaluation, OpenMic, OpenMicRegistration } from '@/lib/types';
 
 const EMPTY_FORM = {
@@ -74,15 +75,18 @@ export function EvaluatorEvaluationPage({ router, openMicId }: { router: Router;
           .order('created_at', { ascending: false }),
         supabase
           .from('evaluator_assignments')
-          .select('*')
+          .select('open_mic_id, created_at, updated_at')
           .or(`open_mic_id.eq.${openMicId},open_mic_id.is.null`)
           .eq('evaluator_user_id', user.id)
-          .eq('status', 'active')
-          .maybeSingle(),
+          .eq('status', 'active'),
         supabase.from('komika').select('id').eq('user_id', user.id).maybeSingle(),
       ]);
 
-      const hasAccess = Boolean(assignmentData);
+      const assignmentRows = assignmentData ?? [];
+      const hasAccess = Boolean(micData && assignmentRows.some((assignment) => (
+        assignment.open_mic_id === openMicId
+        || (assignment.open_mic_id === null && isGlobalEvaluatorAssignmentEffectiveForOpenMic(assignment, micData))
+      )));
       if (!hasAccess) {
         router.navigate('/member/evaluator');
         return;

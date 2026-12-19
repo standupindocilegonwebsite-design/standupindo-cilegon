@@ -213,7 +213,7 @@ function getBuyerFieldError(field: BuyerField, value: string): string {
     }
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedValue)
       ? ''
-      : 'Format email belum benar. Contoh: nama@email.com.';
+      : 'Format email belum benar. Periksa kembali alamat email kamu.';
   }
 
   if (!/^\+?[\d\s()-]+$/.test(trimmedValue) || (trimmedValue.match(/\+/g) ?? []).length > 1 || (trimmedValue.includes('+') && !trimmedValue.startsWith('+'))) {
@@ -1171,7 +1171,7 @@ export function TicketOrderPage({ router, slug, ticketId }: Props) {
             <div>
               <label className="label-field" htmlFor="ticket-order-name">Nama Lengkap</label>
               <div className="relative">
-                <input id="ticket-order-name" name="name" type="text" required disabled={Boolean(savedOrder)} value={form.full_name} onChange={(e) => updateBuyerField('full_name', e.target.value)} onBlur={(e) => { updateBuyerField('full_name', e.currentTarget.value); touchBuyerField('full_name'); }} aria-invalid={Boolean(buyerFieldStates.full_name.error)} aria-describedby={buyerFieldStates.full_name.error ? 'ticket-order-name-error' : undefined} className={`input-field pr-11 ${buyerFieldStates.full_name.error ? '!border-red-500 focus:!border-red-500 focus:!ring-red-500/20' : buyerFieldStates.full_name.valid ? '!border-emerald-500 focus:!border-emerald-500 focus:!ring-emerald-500/20' : ''}`} placeholder="Contoh: Budi Santoso" autoComplete="name" />
+                <input id="ticket-order-name" name="name" type="text" required disabled={Boolean(savedOrder)} value={form.full_name} onChange={(e) => updateBuyerField('full_name', e.target.value)} onBlur={(e) => { updateBuyerField('full_name', e.currentTarget.value); touchBuyerField('full_name'); }} aria-invalid={Boolean(buyerFieldStates.full_name.error)} aria-describedby={buyerFieldStates.full_name.error ? 'ticket-order-name-error' : undefined} className={`input-field pr-11 ${buyerFieldStates.full_name.error ? '!border-red-500 focus:!border-red-500 focus:!ring-red-500/20' : buyerFieldStates.full_name.valid ? '!border-emerald-500 focus:!border-emerald-500 focus:!ring-emerald-500/20' : ''}`} placeholder="Nama Lengkap Kamu" autoComplete="name" />
                 {buyerFieldStates.full_name.error
                   ? <CircleAlert aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-red-500" />
                   : buyerFieldStates.full_name.valid && <CheckCircle2 aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-600" />}
@@ -1182,7 +1182,7 @@ export function TicketOrderPage({ router, slug, ticketId }: Props) {
               <label className="label-field mb-0" htmlFor="ticket-order-email">Email</label>
               <p className="mb-2 text-xs text-slate-500">(Gunakan email aktif)</p>
               <div className="relative">
-                <input id="ticket-order-email" name="email" required disabled={Boolean(savedOrder)} type="email" value={form.email} onChange={(e) => updateBuyerField('email', e.target.value)} onBlur={(e) => { updateBuyerField('email', e.currentTarget.value); touchBuyerField('email'); }} aria-invalid={Boolean(buyerFieldStates.email.error)} aria-describedby={buyerFieldStates.email.error ? 'ticket-order-email-error' : undefined} className={`input-field pr-11 ${buyerFieldStates.email.error ? '!border-red-500 focus:!border-red-500 focus:!ring-red-500/20' : buyerFieldStates.email.valid ? '!border-emerald-500 focus:!border-emerald-500 focus:!ring-emerald-500/20' : ''}`} placeholder="Contoh: budi@email.com" autoComplete="email" />
+                <input id="ticket-order-email" name="email" required disabled={Boolean(savedOrder)} type="email" value={form.email} onChange={(e) => updateBuyerField('email', e.target.value)} onBlur={(e) => { updateBuyerField('email', e.currentTarget.value); touchBuyerField('email'); }} aria-invalid={Boolean(buyerFieldStates.email.error)} aria-describedby={buyerFieldStates.email.error ? 'ticket-order-email-error' : undefined} className={`input-field pr-11 ${buyerFieldStates.email.error ? '!border-red-500 focus:!border-red-500 focus:!ring-red-500/20' : buyerFieldStates.email.valid ? '!border-emerald-500 focus:!border-emerald-500 focus:!ring-emerald-500/20' : ''}`} placeholder="Email Kamu" autoComplete="email" />
                 {buyerFieldStates.email.error
                   ? <CircleAlert aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-red-500" />
                   : buyerFieldStates.email.valid && <CheckCircle2 aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-600" />}

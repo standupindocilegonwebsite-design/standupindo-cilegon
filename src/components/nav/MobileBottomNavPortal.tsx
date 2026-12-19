@@ -23,8 +23,9 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
     const mobileTouchDevice = document.documentElement.classList.contains('mobile-touch-device');
     const iosTouchDevice = document.documentElement.classList.contains('ios-touch-device');
     let animationFrame = 0;
-    let baselineViewportHeight = Math.max(visualViewport?.height ?? 0, window.innerHeight);
+    let baselineViewportHeight = visualViewport?.height ?? window.innerHeight;
     let keyboardOpen = false;
+    let keyboardViewportHeight: number | null = null;
 
     const updateNavClearance = () => {
       const nav = navRef.current;
@@ -63,8 +64,16 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
         const keyboardClosingThreshold = Math.max(80, baselineViewportHeight * 0.1);
         if (!keyboardOpen && activeInput && heightLoss >= keyboardOpeningThreshold) {
           keyboardOpen = true;
-        } else if (keyboardOpen && heightLoss <= keyboardClosingThreshold) {
-          keyboardOpen = false;
+          keyboardViewportHeight = currentViewportHeight;
+        } else if (keyboardOpen) {
+          keyboardViewportHeight = Math.min(keyboardViewportHeight ?? currentViewportHeight, currentViewportHeight);
+          const viewportRecovered = currentViewportHeight - keyboardViewportHeight >= keyboardClosingThreshold;
+          if (!activeInput || viewportRecovered || heightLoss <= keyboardClosingThreshold) {
+            keyboardOpen = false;
+            keyboardViewportHeight = null;
+            baselineViewportHeight = currentViewportHeight;
+          }
+        } else if (!activeInput) {
           baselineViewportHeight = currentViewportHeight;
         }
 

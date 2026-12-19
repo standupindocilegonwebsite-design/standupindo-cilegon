@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ExternalLink, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import type { MemberStageExperience, MemberStageRole } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { MemberModal } from '@/components/member/MemberModal';
 import { formatDate, safeExternalUrl } from '@/lib/format';
 import { useAppDialog } from '@/components/ui/AppDialogProvider';
+import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 
 const ROLE_OPTIONS: MemberStageRole[] = [
   'Special Show',
@@ -18,6 +19,13 @@ const ROLE_OPTIONS: MemberStageRole[] = [
 
 function getRoleLabel(role: MemberStageRole): string {
   return role === 'Lineup / Penampil' ? 'Lineup' : role;
+}
+
+function isInternalExperience(row: MemberStageExperience): boolean {
+  const organizer = (row.organizer ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return organizer === 'standupindocilegon'
+    || organizer === 'komunitasstandupindocilegon'
+    || row.is_internal === true;
 }
 
 const EMPTY_FORM = {
@@ -37,15 +45,22 @@ export function MemberStageExperienceModal({ komikaId, onClose }: { komikaId: st
   const [form, setForm] = useState(EMPTY_FORM);
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [experienceTab, setExperienceTab] = useState<'internal' | 'external'>('internal');
+  const [collapsedExperienceTabs, setCollapsedExperienceTabs] = useState<Set<'internal' | 'external'>>(new Set());
+  const experienceTabsRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const internalExperiences = rows.filter(isInternalExperience);
+  const externalExperiences = rows.filter((row) => !isInternalExperience(row));
+  const visibleExperiences = experienceTab === 'internal' ? internalExperiences : externalExperiences;
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     setRows([]);
+    setCollapsedExperienceTabs(new Set());
     const { data, error: loadError } = await supabase.from('member_stage_experiences')
       .select('*')
       .eq('komika_id', komikaId)
@@ -61,6 +76,13 @@ export function MemberStageExperienceModal({ komikaId, onClose }: { komikaId: st
   }, [komikaId]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!editingId || !rows.some((row) => row.id === editingId && isInternalExperience(row))) return;
+    setRoleDropdownOpen(false);
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setExperienceTab('internal');
+  }, [editingId, rows]);
 
   function resetForm() {
     setRoleDropdownOpen(false);
@@ -70,6 +92,10 @@ export function MemberStageExperienceModal({ komikaId, onClose }: { komikaId: st
   }
 
   function editRow(row: MemberStageExperience) {
+    if (isInternalExperience(row)) {
+      setError('Pengalaman internal hanya dapat dilihat.');
+      return;
+    }
     setRoleDropdownOpen(false);
     setEditingId(row.id);
     setForm({
@@ -89,6 +115,10 @@ export function MemberStageExperienceModal({ komikaId, onClose }: { komikaId: st
   async function saveExperience(submit: React.FormEvent<HTMLFormElement>) {
     submit.preventDefault();
     if (saving) return;
+    if (editingId && rows.some((row) => row.id === editingId && isInternalExperience(row))) {
+      setError('Pengalaman internal hanya dapat dilihat.');
+      return;
+    }
     const eventName = form.event_name.trim();
     const city = form.city.trim();
     let externalUrl: string | null = null;
@@ -142,6 +172,10 @@ export function MemberStageExperienceModal({ komikaId, onClose }: { komikaId: st
   }
 
   async function deleteRow(row: MemberStageExperience) {
+    if (isInternalExperience(row)) {
+      setError('Pengalaman internal hanya dapat dilihat.');
+      return;
+    }
     if (!await confirm(`Hapus pengalaman "${row.event_name}"?`, { title: 'Hapus Pengalaman?', destructive: true, confirmLabel: 'Ya, Hapus' })) return;
     setError('');
     const { error: deleteError } = await supabase.from('member_stage_experiences')
@@ -250,26 +284,42 @@ export function MemberStageExperienceModal({ komikaId, onClose }: { komikaId: st
 
         <section aria-label="Daftar perjalanan lainnya">
           <h4 className="mb-2 font-extrabold text-slate-900">Pengalaman Tersimpan</h4>
-          {loading ? <p className="py-5 text-center text-sm text-slate-500">Memuat pengalaman...</p>
-            : error ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">Daftar pengalaman belum tersedia.</p>
-              : rows.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">Belum ada perjalanan lain. Tambahkan pengalaman pertamamu.</p>
-              : <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-                {rows.map((row) => {
-                  const url = safeExternalUrl(row.external_url);
-                  return <li key={row.id} className="flex items-start gap-3 p-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-slate-500">{formatDate(row.event_date)}</p>
-                      <p className="font-bold text-slate-900">{row.event_name}</p>
-                      {row.event_type && <p className="text-xs text-slate-500">{row.event_type}</p>}
-                      <p className="text-sm text-slate-700">{row.role === 'Lainnya' ? row.custom_role : getRoleLabel(row.role)}</p>
-                      <p className="text-xs text-slate-500">{[row.organizer, row.city].filter(Boolean).join(' · ')}</p>
-                      {url && <a href={url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800">Buka tautan <ExternalLink className="h-3 w-3" /></a>}
-                    </div>
-                    <button type="button" onClick={() => editRow(row)} className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700" aria-label={`Edit ${row.event_name}`} title={`Edit ${row.event_name}`}><Pencil className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => void deleteRow(row)} className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-700" aria-label={`Hapus ${row.event_name}`} title={`Hapus ${row.event_name}`}><Trash2 className="h-4 w-4" /></button>
-                  </li>;
-                })}
-              </ul>}
+          <div ref={experienceTabsRef} data-sliding-indicator-theme="blue-700" role="tablist" aria-label="Jenis pengalaman tersimpan" className="relative isolate mb-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+            <SlidingTabIndicator trackRef={experienceTabsRef} activeId={experienceTab} className="rounded-lg bg-blue-700 shadow-sm" />
+            <button type="button" role="tab" data-sliding-tab="internal" aria-selected={experienceTab === 'internal'} aria-expanded={!collapsedExperienceTabs.has('internal')} onClick={() => { if (experienceTab !== 'internal') setExperienceTab('internal'); else setCollapsedExperienceTabs((current) => { const next = new Set(current); if (next.has('internal')) next.delete('internal'); else next.add('internal'); return next; }); }} className={`relative z-10 flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-bold transition ${experienceTab === 'internal' ? 'bg-transparent text-white shadow-none' : 'text-slate-600 hover:text-slate-900'}`}>
+              Internal
+              <ChevronDown className={`h-4 w-4 transition-transform ${collapsedExperienceTabs.has('internal') ? '' : 'rotate-180'}`} />
+            </button>
+            <button type="button" role="tab" data-sliding-tab="external" aria-selected={experienceTab === 'external'} aria-expanded={!collapsedExperienceTabs.has('external')} onClick={() => { if (experienceTab !== 'external') setExperienceTab('external'); else setCollapsedExperienceTabs((current) => { const next = new Set(current); if (next.has('external')) next.delete('external'); else next.add('external'); return next; }); }} className={`relative z-10 flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-bold transition ${experienceTab === 'external' ? 'bg-transparent text-white shadow-none' : 'text-slate-600 hover:text-slate-900'}`}>
+              Eksternal
+              <ChevronDown className={`h-4 w-4 transition-transform ${collapsedExperienceTabs.has('external') ? '' : 'rotate-180'}`} />
+            </button>
+          </div>
+          <div id="saved-stage-experience-panel" hidden={collapsedExperienceTabs.has(experienceTab)}>
+            {loading ? <p className="py-5 text-center text-sm text-slate-500">Memuat pengalaman...</p>
+              : error ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">Daftar pengalaman belum tersedia.</p>
+                : visibleExperiences.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{experienceTab === 'internal' ? 'Belum ada pengalaman internal.' : 'Belum ada pengalaman eksternal. Tambahkan pengalaman melalui formulir di atas.'}</p>
+                  : <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                    {visibleExperiences.map((row) => {
+                      const url = safeExternalUrl(row.external_url);
+                      const internal = isInternalExperience(row);
+                      return <li key={row.id} className="flex items-start gap-3 p-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-slate-500">{formatDate(row.event_date)}</p>
+                          <p className="font-bold text-slate-900">{row.event_name}</p>
+                          {row.event_type && <p className="text-xs text-slate-500">{row.event_type}</p>}
+                          <p className="text-sm text-slate-700">{row.role === 'Lainnya' ? row.custom_role : getRoleLabel(row.role)}</p>
+                          <p className="text-xs text-slate-500">{[row.organizer, row.city].filter(Boolean).join(' · ')}</p>
+                          {url && <a href={url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800">Buka tautan <ExternalLink className="h-3 w-3" /></a>}
+                        </div>
+                        {!internal && <>
+                          <button type="button" onClick={() => editRow(row)} className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700" aria-label={`Edit ${row.event_name}`} title={`Edit ${row.event_name}`}><Pencil className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => void deleteRow(row)} className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-700" aria-label={`Hapus ${row.event_name}`} title={`Hapus ${row.event_name}`}><Trash2 className="h-4 w-4" /></button>
+                        </>}
+                      </li>;
+                    })}
+                  </ul>}
+          </div>
         </section>
       </div>
     </MemberModal>

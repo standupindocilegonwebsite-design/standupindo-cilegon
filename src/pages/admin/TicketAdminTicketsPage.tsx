@@ -42,7 +42,7 @@ function getOptionalEmailError(value: string): string {
   const trimmedValue = value.trim();
   if (!trimmedValue) return '';
   if (/[*•●…]/u.test(trimmedValue)) return 'Masukkan email lengkap, jangan gunakan email yang disamarkan.';
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedValue) ? '' : 'Format email belum benar. Contoh: nama@email.com.';
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedValue) ? '' : 'Format email belum benar. Periksa kembali alamat email.';
 }
 
 function normalizeFreePassWhatsapp(value: string) {
@@ -1134,7 +1134,7 @@ export function TicketAdminTicketsPage() {
                 label="Email Penerima (Opsional)"
                 type="email"
                 value={otsForm.email}
-                placeholder="nama@email.com"
+                placeholder="Email Penerima"
                 autoComplete="email"
                 maxLength={254}
                 validation={otsFieldStates.email}
@@ -1374,7 +1374,7 @@ export function TicketAdminTicketsPage() {
                 label="Email Penerima (Opsional)"
                 type="email"
                 value={freePassForm.email}
-                placeholder="nama@email.com"
+                placeholder="Email Penerima"
                 autoComplete="email"
                 validation={freePassFieldStates.email}
                 onChange={(email) => setFreePassForm((current) => ({ ...current, email }))}

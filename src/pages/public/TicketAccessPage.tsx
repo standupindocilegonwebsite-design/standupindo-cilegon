@@ -406,7 +406,7 @@ export function TicketAccessPage({ router }: { router: Router }) {
                   <label htmlFor="ticket-access-code" className="mb-2 block text-sm font-bold text-slate-600">Kode Akses</label>
                   <div className="relative">
                     <KeyRound className="pointer-events-none absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-slate-500" />
-                    <input id="ticket-access-code" required autoCapitalize="characters" autoComplete="one-time-code" value={accessCode} onChange={(event) => setAccessCode(event.target.value.toUpperCase())} className="min-h-16 w-full rounded-2xl border border-blue-200 bg-white/60 py-4 pl-14 pr-4 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-base" placeholder="Contoh: ABCD-1234" />
+                    <input id="ticket-access-code" required autoCapitalize="characters" autoComplete="one-time-code" value={accessCode} onChange={(event) => setAccessCode(event.target.value.toUpperCase())} className="min-h-16 w-full rounded-2xl border border-blue-200 bg-white/60 py-4 pl-14 pr-4 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-base" placeholder="Kode Akses Tiket Kamu" />
                   </div>
                 </div>
                 {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-semibold leading-5 text-red-700">{error}</p>}

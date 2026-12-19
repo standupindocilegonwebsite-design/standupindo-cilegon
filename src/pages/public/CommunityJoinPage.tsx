@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { Check, CheckCircle2 } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import { supabase } from '@/lib/supabase';
 import { PageHeader } from '@/components/PageHeader';
@@ -80,14 +80,34 @@ export function CommunityJoinPage({ router }: { router: Router }) {
                 <div><h2 className="font-bold text-slate-900">Kenalan dengan kami</h2><p className="text-xs text-slate-500 sm:text-sm">Isi data singkat untuk bergabung.</p></div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div><label className="label-field" htmlFor="join-name">Nama Lengkap</label><input id="join-name" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: capitalizeName(e.target.value) })} className="input-field" placeholder="Contoh: Budi Santoso" /></div>
+                <div><label className="label-field" htmlFor="join-name">Nama Lengkap</label><input id="join-name" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: capitalizeName(e.target.value) })} className="input-field" placeholder="Nama Lengkap Kamu" /></div>
                 <div><label className="label-field" htmlFor="join-whatsapp">WhatsApp</label><input id="join-whatsapp" required type="tel" inputMode="numeric" pattern="[0-9]+" value={form.whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className="input-field" placeholder="Contoh: 082212345678" /></div>
-                <div><label className="label-field" htmlFor="join-instagram">Instagram</label><input id="join-instagram" required value={form.instagram} onChange={(e) => setInstagram(e.target.value)} className="input-field" placeholder="Contoh: @budisantoso" /></div>
-                <div><label className="label-field" htmlFor="join-city">Komunitas / Domisili</label><CommunityCombobox id="join-city" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} required placeholder="Pilih atau ketik komunitas" /></div>
+                <div><label className="label-field" htmlFor="join-instagram">Instagram</label><input id="join-instagram" required value={form.instagram} onChange={(e) => setInstagram(e.target.value)} className="input-field" placeholder="Username Instagram Kamu" /></div>
+                <div><label className="label-field" htmlFor="join-city">Komunitas / Domisili</label><CommunityCombobox id="join-city" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} required placeholder="Pilih Atau Ketik Komunitas" /></div>
               </div>
-              <fieldset><legend className="label-field">Minat kamu <span className="font-normal text-slate-400">(pilih minimal satu)</span></legend><div className="flex flex-wrap gap-1.5">{INTERESTS.map((interest) => <button type="button" key={interest} onClick={() => toggleInterest(interest)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${interests.includes(interest) ? 'bg-blue-600 text-white ring-blue-600' : 'bg-white text-slate-600 ring-slate-200 hover:ring-blue-200'}`}>{interest}</button>)}</div>{interests.includes('Lainnya') && <input required value={otherInterest} onChange={(e) => setOtherInterest(e.target.value)} className="input-field mt-3" placeholder="Contoh: Fotografer, MC, atau Tim Kreatif" aria-label="Minat lainnya" />}</fieldset>
+              <fieldset>
+                <legend className="label-field">Minat Kamu <span className="font-normal text-slate-400">(Pilih Minimal Satu)</span></legend>
+                <div role="group" aria-label="Pilihan Minat" className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))' }}>
+                  {INTERESTS.map((interest) => {
+                    const selected = interests.includes(interest);
+                    return <button
+                      type="button"
+                      key={interest}
+                      aria-pressed={selected}
+                      onClick={() => toggleInterest(interest)}
+                      className={`flex min-h-10 min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${selected ? 'border-blue-700 bg-blue-700 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'}`}
+                    >
+                      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${selected ? 'border-white/70 bg-white/15' : 'border-slate-300 bg-white'}`}>
+                        {selected && <Check className="h-3 w-3" aria-hidden="true" />}
+                      </span>
+                      <span className="truncate">{interest}</span>
+                    </button>;
+                  })}
+                </div>
+                {interests.includes('Lainnya') && <input required value={otherInterest} onChange={(e) => setOtherInterest(e.target.value)} className="input-field mt-3" placeholder="Tulis Minat Lainnya" aria-label="Minat lainnya" />}
+              </fieldset>
               <InstagramFollowLink />
-              <div><label className="label-field" htmlFor="join-notes">Cerita singkat (opsional)</label><textarea id="join-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input-field min-h-[84px]" placeholder="Contoh: Ingin belajar stand up dan membantu event komunitas" /></div>
+              <div><label className="label-field" htmlFor="join-notes">Cerita Singkat (Opsional)</label><textarea id="join-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input-field min-h-[84px]" placeholder="Ceritakan Minat Atau Pengalaman Kamu" /></div>
               {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
               <button type="submit" disabled={saving} className="btn-primary w-full !py-3">{saving ? 'Mengirim...' : 'Kirim Pendaftaran'}</button>
             </form>

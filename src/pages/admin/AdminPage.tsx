@@ -1118,6 +1118,15 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
     setLoading(false);
   }, [isAdmin, isEventAdmin, isTicketAdmin]);
 
+  async function reloadEvaluatorAssignments() {
+    const { data, error } = await supabase.from('evaluator_assignments').select('*').order('created_at', { ascending: false });
+    if (error) {
+      notify('Daftar assignment evaluator gagal dimuat ulang.', 'error');
+      return;
+    }
+    setEvaluatorAssignments((data as EvaluatorAssignment[]) ?? []);
+  }
+
   useEffect(() => { void load(); }, [load, revision]);
 
   async function togglePublish(table: 'open_mics' | 'events', id: string, current: boolean) {
@@ -1334,7 +1343,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
           {section === 'applications' && <ApplicationsView community={communityApplications} loading={loading} onNotice={notify} onReload={load} initialApplicationId={router.query.get('notificationApplicationId')} />}
           {section === 'open-mic-history' && <MemberOpenMicHistoryReview rows={memberHistory} komika={komika} onNotice={notify} onReload={load} />}
           {section === 'komika' && <KomikaManagement isAdmin={isAdmin} rows={komika} attendanceCounts={komikaAttendanceCounts} externalOpenMicCounts={komikaExternalOpenMicCounts} loading={loading} onReload={load} onNotice={notify} onAdd={() => { setEditing(null); setModal('komika'); }} onEdit={(row) => { setEditing(row); setModal('komika'); }} onDelete={(id) => deleteRow('komika', id)} />}
-          {section === 'member-accounts' && <MemberAccountsPage komika={komika} onNotice={notify} />}
+          {section === 'member-accounts' && <MemberAccountsPage komika={komika} onNotice={notify} onAssignmentsChanged={reloadEvaluatorAssignments} />}
           {section === 'admin-accounts' && (isAdmin || isEventAdmin) && <AdminAccountsPage onNotice={notify} creatorRole={isAdmin ? 'admin' : 'event_admin'} />}
           {section === 'profile-settings' && <AdminProfileSettingsPage onNotice={notify} />}
           {section === 'partners' && <PartnerManagement rows={partners} events={events} partnerships={eventPartnerships} loading={loading} onAdd={() => { setEditing(null); setModal('partner'); }} onEdit={(row) => { setEditing(row); setModal('partner'); }} onDelete={(id) => deleteRow('partners', id)} />}
@@ -2906,7 +2915,7 @@ function PolishedOpenMicRosterView({ mode, openMics, registrations, komika, load
               </div>
               <div>
                 <label className="label-field" htmlFor="p-instagram">Instagram</label>
-                <input id="p-instagram" value={createForm.instagram} onChange={(event) => setCreateForm({ ...createForm, instagram: formatInstagramHandle(event.target.value) })} className="input-field" placeholder="@username" />
+                <input id="p-instagram" value={createForm.instagram} onChange={(event) => setCreateForm({ ...createForm, instagram: formatInstagramHandle(event.target.value) })} className="input-field" placeholder="Username Instagram" />
               </div>
             </div>
             <div>
@@ -3355,10 +3364,10 @@ function RegistrantsView({ openMicId, komika, onBack, initialRegistrationId }: {
               </div>
             </div>
             {manualMode === 'member' && <div className="relative sm:col-span-2"><label className="label-field" htmlFor="manual-komika-search">Cari Anggota Komika</label><Search className="absolute left-3 top-[2.65rem] h-4 w-4 text-slate-400" /><input id="manual-komika-search" value={komikaSearch} onFocus={() => setKomikaSearchFocused(true)} onBlur={() => setTimeout(() => setKomikaSearchFocused(false), 150)} onChange={(e) => { setKomikaSearch(e.target.value); setManualForm({ ...manualForm, komika_id: '' }); }} className="input-field pl-10" placeholder="Ketik nama atau stage name" autoComplete="off" />{komikaSearchFocused && <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">{matchingKomika.length > 0 ? matchingKomika.map((selected) => <button key={selected.id} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { setManualForm({ ...manualForm, komika_id: selected.id, full_name: selected.full_name, stage_name: selected.stage_name, community: 'Standupindo Cilegon', instagram: formatInstagramHandle(selected.instagram_url ?? ''), whatsapp: selected.whatsapp ?? '' }); setKomikaSearch(''); setKomikaSearchFocused(false); }} className="flex min-h-12 w-full flex-col items-start justify-center rounded-lg px-3 py-2.5 text-left transition hover:bg-blue-50"><span className="text-sm font-bold text-slate-900">{selected.full_name}</span><span className="text-xs text-slate-500">{selected.stage_name}</span></button>) : <p className="px-3 py-3 text-sm text-slate-500">Anggota tidak ditemukan.</p>}</div>}{manualForm.komika_id && <p className="mt-1.5 text-xs font-semibold text-green-700">Terpilih: {manualForm.full_name} — {manualForm.stage_name}</p>}</div>}
-            <div><label className="label-field" htmlFor="manual-full-name">Nama Lengkap</label><input id="manual-full-name" required value={manualForm.full_name} onChange={(e) => setManualForm({ ...manualForm, full_name: e.target.value })} className="input-field" placeholder="Nama lengkap" /></div>
-            <div><label className="label-field" htmlFor="manual-stage-name">Stage Name</label><input id="manual-stage-name" required value={manualForm.stage_name} onChange={(e) => setManualForm({ ...manualForm, stage_name: e.target.value })} className="input-field" placeholder="Nama panggung" /></div>
+            <div><label className="label-field" htmlFor="manual-full-name">Nama Lengkap</label><input id="manual-full-name" required value={manualForm.full_name} onChange={(e) => setManualForm({ ...manualForm, full_name: e.target.value })} className="input-field" placeholder="Nama Lengkap" /></div>
+            <div><label className="label-field" htmlFor="manual-stage-name">Stage Name</label><input id="manual-stage-name" required value={manualForm.stage_name} onChange={(e) => setManualForm({ ...manualForm, stage_name: e.target.value })} className="input-field" placeholder="Nama Panggung" /></div>
             <div><label className="label-field" htmlFor="manual-community">Komunitas</label><CommunityCombobox id="manual-community" value={manualForm.community} onChange={(e) => setManualForm({ ...manualForm, community: e.target.value })} placeholder="Pilih atau ketik komunitas" /></div>
-            <div><label className="label-field" htmlFor="manual-instagram">Instagram</label><input id="manual-instagram" value={manualForm.instagram} onChange={(e) => setManualForm({ ...manualForm, instagram: formatInstagramHandle(e.target.value) })} className="input-field" placeholder="@username" /></div>
+            <div><label className="label-field" htmlFor="manual-instagram">Instagram</label><input id="manual-instagram" value={manualForm.instagram} onChange={(e) => setManualForm({ ...manualForm, instagram: formatInstagramHandle(e.target.value) })} className="input-field" placeholder="Username Instagram" /></div>
             <div><label className="label-field" htmlFor="manual-whatsapp">WhatsApp</label><input id="manual-whatsapp" value={manualForm.whatsapp} onChange={(e) => setManualForm({ ...manualForm, whatsapp: e.target.value })} className="input-field" placeholder="Opsional" /></div>
             <div><label className="label-field" htmlFor="manual-notes">Catatan</label><input id="manual-notes" value={manualForm.notes} onChange={(e) => setManualForm({ ...manualForm, notes: e.target.value })} className="input-field" placeholder="Opsional" /></div>
           </div>
@@ -3456,10 +3465,10 @@ function tiktokProfileUrl(value: string): string | null {
 
 function getAdminFieldPlaceholder(key: string): string | undefined {
   const placeholders: Record<string, string> = {
-    full_name: 'Contoh: Budi Santoso', stage_name: 'Contoh: Budi Ngakak', whatsapp: 'Contoh: 082212345678', joined_at: 'Contoh: September 2026',
-    instagram_url: 'Contoh: @budi.ngakak', tiktok_url: 'Contoh: @budingakak', youtube_url: 'Contoh: https://youtube.com/@budingakak',
-    bio: 'Contoh: Komika dengan materi observasi sehari-hari.', specialties: 'Contoh: Komika, Penulis, MC/Host', title: 'Contoh: Comedy Night #02',
-    venue: 'Contoh: Aula Serbaguna Cilegon', location: 'Contoh: Cilegon, Banten', maps_url: 'Contoh: https://maps.google.com/...', capacity: 'Contoh: 10', time: 'Contoh: 19.00',
+    full_name: 'Nama Lengkap', stage_name: 'Nama Panggung', whatsapp: 'Contoh: 082212345678', joined_at: 'Tanggal Bergabung',
+    instagram_url: 'Username Instagram', tiktok_url: 'Username TikTok', youtube_url: 'Tautan YouTube',
+    bio: 'Tulis Bio Singkat', specialties: 'Keahlian, Pisahkan Dengan Koma', title: 'Nama Acara',
+    venue: 'Tempat Acara', location: 'Kota Atau Lokasi', maps_url: 'Tautan Google Maps', capacity: 'Jumlah Peserta', time: 'Jam Acara',
   };
   return placeholders[key];
 }
@@ -4595,7 +4604,7 @@ function KomikaManagement({ isAdmin, rows, attendanceCounts, externalOpenMicCoun
       <Modal open={accountAction?.mode === 'create'} onClose={() => { if (!accountActionSaving) setAccountAction(null); }} title="Buat Akun Login" size="sm">
         {accountAction?.mode === 'create' && <form onSubmit={submitAccountAction} className="space-y-4">
           <div className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900"><p className="font-bold">{accountAction.komika.stage_name}</p><p className="mt-0.5 text-xs text-blue-700">Akun akan langsung ditautkan ke profil Komika ini.</p></div>
-          <div><label className="label-field" htmlFor="komika-login-email">Email login</label><input id="komika-login-email" type="email" required autoComplete="off" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} className="input-field" placeholder="komika@email.com" /></div>
+          <div><label className="label-field" htmlFor="komika-login-email">Email login</label><input id="komika-login-email" type="email" required autoComplete="off" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} className="input-field" placeholder="Email Akun Komika" /></div>
           <div><label className="label-field" htmlFor="komika-login-password">Password awal</label><div className="relative"><input id="komika-login-password" type={showAccountPassword ? 'text' : 'password'} required minLength={6} autoComplete="new-password" value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} className="input-field !pr-12" placeholder="Minimal 6 karakter" /><button type="button" onClick={() => setShowAccountPassword((visible) => !visible)} className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-blue-700" aria-label={showAccountPassword ? 'Sembunyikan password' : 'Tampilkan password'} title={showAccountPassword ? 'Sembunyikan password' : 'Tampilkan password'}>{showAccountPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div>
           <div className="flex gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => setAccountAction(null)} disabled={accountActionSaving} className="btn-secondary flex-1">Batal</button><button type="submit" disabled={accountActionSaving} className="btn-primary flex-1"><UserPlus className="h-4 w-4" />{accountActionSaving ? 'Membuat...' : 'Buat Akun'}</button></div>
         </form>}
@@ -5091,6 +5100,14 @@ function TicketOrdersPage({ orders, events, loading, onStatusChange, onDelete, a
   );
 }
 
+interface EvaluatorMemberAccount {
+  id: string;
+  email?: string;
+  active: boolean;
+  role: 'member' | 'evaluator';
+  profile?: { stage_name: string; full_name: string; photo: string | null; status: string } | null;
+}
+
 function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId, onReload, onNotice }: { openMics: OpenMic[]; komika: Komika[]; assignments: EvaluatorAssignment[]; currentUserId: string | null; onReload: () => Promise<void>; onNotice: AdminNoticeHandler }) {
   const [openMicId, setOpenMicId] = useState<string>('');
   const [scope, setScope] = useState<'all' | 'selected'>('all');
@@ -5099,29 +5116,76 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
   const [evaluatorUserId, setEvaluatorUserId] = useState('');
   const [evaluatorSearch, setEvaluatorSearch] = useState('');
   const [evaluatorPickerOpen, setEvaluatorPickerOpen] = useState(false);
+  const [memberEvaluators, setMemberEvaluators] = useState<EvaluatorMemberAccount[]>([]);
+  const [memberEvaluatorsLoading, setMemberEvaluatorsLoading] = useState(true);
+  const [memberEvaluatorsError, setMemberEvaluatorsError] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deleteAssignment, setDeleteAssignment] = useState<EvaluatorAssignment | null>(null);
   const [assignmentSearch, setAssignmentSearch] = useState('');
+  const [unassignedEvaluatorSearch, setUnassignedEvaluatorSearch] = useState('');
   const [expandedAssignmentIds, setExpandedAssignmentIds] = useState<Set<string>>(new Set());
+  const loadMemberEvaluators = useCallback(async () => {
+    setMemberEvaluatorsLoading(true);
+    setMemberEvaluatorsError('');
+    const { data, error } = await supabase.functions.invoke('admin-manage-members', { body: { action: 'list' } });
+    setMemberEvaluatorsLoading(false);
+    if (error || data?.error) {
+      setMemberEvaluatorsError(error?.message ?? data?.error ?? 'Daftar evaluator gagal dimuat.');
+      return;
+    }
+    setMemberEvaluators(((data?.members as EvaluatorMemberAccount[]) ?? []).filter((account) => account.role === 'evaluator'));
+  }, []);
+  useEffect(() => { void loadMemberEvaluators(); }, [loadMemberEvaluators]);
+
   const assignedEvaluatorIds = new Set(assignments.filter((assignment) => assignment.status === 'active' && (scope === 'all' || assignment.open_mic_id === null || assignment.open_mic_id === openMicId)).map((assignment) => assignment.evaluator_user_id));
   const evaluatorProfiles = komika
     .filter((profile) => profile.user_id && !assignedEvaluatorIds.has(profile.user_id))
     .sort((a, b) => a.stage_name.localeCompare(b.stage_name, 'id', { sensitivity: 'base' }));
   const filteredEvaluatorProfiles = evaluatorProfiles.filter((profile) => `${profile.stage_name} ${profile.full_name}`.toLowerCase().includes(evaluatorSearch.trim().toLowerCase()));
-  const selectedEvaluator = komika.find((profile) => profile.user_id === evaluatorUserId);
+  const selectedEvaluatorProfile = komika.find((profile) => profile.user_id === evaluatorUserId);
+  const selectedEvaluatorAccount = memberEvaluators.find((account) => account.id === evaluatorUserId);
   const selectedOpenMic = openMics.find((mic) => mic.id === openMicId);
   const filteredOpenMics = openMics
     .filter((mic) => mic.title.toLowerCase().includes(openMicSearch.trim().toLowerCase()))
     .sort((a, b) => a.title.localeCompare(b.title, 'id', { sensitivity: 'base' }));
+  const assignedEvaluatorAccountIds = new Set(assignments.map((assignment) => assignment.evaluator_user_id));
+  const unassignedEvaluatorAccounts = memberEvaluators.filter((account) => !assignedEvaluatorAccountIds.has(account.id));
+  const normalizedUnassignedSearch = unassignedEvaluatorSearch.trim().toLowerCase();
+  const filteredUnassignedEvaluatorAccounts = unassignedEvaluatorAccounts.filter((account) => (
+    `${account.profile?.stage_name ?? ''} ${account.profile?.full_name ?? ''} ${account.email ?? ''}`
+      .toLowerCase()
+      .includes(normalizedUnassignedSearch)
+  ));
+  const getEvaluatorDisplay = (userId: string) => {
+    const profile = komika.find((item) => item.user_id === userId);
+    const account = memberEvaluators.find((item) => item.id === userId);
+    return {
+      name: profile?.stage_name ?? account?.profile?.stage_name ?? account?.email ?? 'Evaluator',
+      fullName: profile?.full_name ?? account?.profile?.full_name ?? account?.email ?? '',
+      photo: profile?.photo ?? account?.profile?.photo ?? null,
+      account,
+    };
+  };
   const visibleAssignments = assignments.filter((assignment) => {
     const mic = openMics.find((row) => row.id === assignment.open_mic_id);
-    const evaluator = komika.find((profile) => profile.user_id === assignment.evaluator_user_id);
-    const searchText = `${mic?.title ?? 'Semua Open Mic'} ${evaluator?.stage_name ?? ''} ${evaluator?.full_name ?? ''} ${assignment.status}`.toLowerCase();
+    const evaluator = getEvaluatorDisplay(assignment.evaluator_user_id);
+    const searchText = `${mic?.title ?? 'Semua Open Mic'} ${evaluator.name} ${evaluator.fullName} ${assignment.status}`.toLowerCase();
     return searchText.includes(assignmentSearch.trim().toLowerCase());
   });
+
+  function startAssignmentForAccount(account: EvaluatorMemberAccount) {
+    setScope('selected');
+    setOpenMicId('');
+    setOpenMicSearch('');
+    setEvaluatorUserId(account.id);
+    setEvaluatorSearch('');
+    setStatus('active');
+    setFormError('');
+    setCreateModalOpen(true);
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -5148,6 +5212,7 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
     const { data: roleData, error: roleError } = await supabase.functions.invoke('admin-manage-members', {
       body: { action: 'update-role', user_id: evaluatorUserId, role: 'evaluator' },
     });
+    await loadMemberEvaluators();
 
     setOpenMicId('');
     setScope('all');
@@ -5175,6 +5240,11 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
 
   async function handleToggle(assignment: EvaluatorAssignment) {
     const nextStatus = assignment.status === 'active' ? 'inactive' : 'active';
+    const evaluatorAccount = memberEvaluators.find((account) => account.id === assignment.evaluator_user_id);
+    if (nextStatus === 'active' && (!evaluatorAccount || !evaluatorAccount.active)) {
+      onNotice(evaluatorAccount ? 'Aktifkan akun evaluator terlebih dahulu.' : 'Aktifkan role Evaluator dari menu Akun Member terlebih dahulu.', 'error');
+      return;
+    }
     const { error } = await supabase.from('evaluator_assignments').update({ status: nextStatus, updated_at: new Date().toISOString() }).eq('id', assignment.id);
     if (error) {
       onNotice('Gagal mengubah status assignment evaluator: ' + error.message, 'error');
@@ -5193,11 +5263,11 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
         {formError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>}
         <div className="grid gap-4 md:grid-cols-3">
           <div className="md:col-span-1">
-            <span className="label-field">Cakupan assignment</span>
+            <span className="label-field">Cakupan Assignment</span>
             <div className="grid gap-2">
               <label className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${scope === 'all' ? 'border-blue-700 bg-blue-700 text-white shadow-sm' : 'border-slate-200 bg-white hover:border-blue-300'}`}>
                 <input type="radio" name="evaluator-scope" value="all" checked={scope === 'all'} onChange={() => { setScope('all'); setOpenMicPickerOpen(false); }} className="mt-0.5 h-4 w-4 text-blue-600" />
-                <span><span className={`block text-sm font-bold ${scope === 'all' ? 'text-white' : 'text-slate-900'}`}>Semua Open Mic</span><span className={`mt-0.5 block text-xs ${scope === 'all' ? 'text-blue-100' : 'text-slate-500'}`}>Termasuk Open Mic baru</span></span>
+                <span><span className={`block text-sm font-bold ${scope === 'all' ? 'text-white' : 'text-slate-900'}`}>Semua Open Mic</span><span className={`mt-0.5 block text-xs ${scope === 'all' ? 'text-blue-100' : 'text-slate-500'}`}>Mulai setelah evaluator ditugaskan</span></span>
               </label>
               <label className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${scope === 'selected' ? 'border-blue-700 bg-blue-700 text-white shadow-sm' : 'border-slate-200 bg-white hover:border-blue-300'}`}>
                 <input type="radio" name="evaluator-scope" value="selected" checked={scope === 'selected'} onChange={() => setScope('selected')} className="mt-0.5 h-4 w-4 text-blue-600" />
@@ -5228,7 +5298,19 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
               {openMicPickerOpen && scope === 'selected' && <>
                 <button type="button" className="fixed inset-0 z-20 cursor-default" onClick={() => setOpenMicPickerOpen(false)} aria-label="Tutup pilihan Open Mic" />
                 <div className="absolute left-0 right-0 top-full z-30 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_16px_36px_rgba(15,23,42,0.18)]">
-                  {filteredOpenMics.map((mic) => <button key={mic.id} type="button" onClick={() => { setOpenMicId(mic.id); setOpenMicSearch(''); setOpenMicPickerOpen(false); }} className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold transition ${mic.id === openMicId ? 'bg-blue-700 text-white' : 'text-slate-800 hover:bg-slate-100'}`}>{mic.title}{mic.id === openMicId && <Check className="h-4 w-4 shrink-0 text-white" />}</button>)}
+                  {filteredOpenMics.map((mic) => <button key={mic.id} type="button" onClick={() => { setOpenMicId(mic.id); setOpenMicSearch(''); setOpenMicPickerOpen(false); }} className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition ${mic.id === openMicId ? 'bg-blue-700 text-white' : 'text-slate-800 hover:bg-slate-100'}`}>
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="relative flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 text-slate-400">
+                        <CalendarDays className="h-5 w-5" aria-hidden="true" />
+                        {mic.poster && <img src={mic.poster} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className={`block truncate text-sm font-bold ${mic.id === openMicId ? 'text-white' : 'text-slate-800'}`}>{mic.title}</span>
+                        <span className={`mt-0.5 block truncate text-xs ${mic.id === openMicId ? 'text-blue-100' : 'text-slate-500'}`}>{formatDate(mic.date)} · {mic.venue}</span>
+                      </span>
+                    </span>
+                    {mic.id === openMicId && <Check className="h-4 w-4 shrink-0 text-white" />}
+                  </button>)}
                   {filteredOpenMics.length === 0 && <p className="px-3 py-3 text-sm text-slate-500">Open Mic tidak ditemukan.</p>}
                 </div>
               </>}
@@ -5242,7 +5324,7 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   id="eval-komika"
-                  value={selectedEvaluator ? selectedEvaluator.stage_name : evaluatorSearch}
+                  value={selectedEvaluatorProfile?.stage_name ?? selectedEvaluatorAccount?.profile?.stage_name ?? selectedEvaluatorAccount?.email ?? evaluatorSearch}
                   onChange={(e) => { setEvaluatorUserId(''); setEvaluatorSearch(e.target.value); setEvaluatorPickerOpen(true); }}
                   onFocus={() => setEvaluatorPickerOpen(true)}
                   className="input-field !pr-10 !pl-10"
@@ -5288,6 +5370,47 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
       </form>
       </Modal>
 
+      <section className="rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div><h2 className="text-lg font-extrabold text-slate-900">Evaluator Belum Ditugaskan</h2><p className="mt-1 text-sm text-slate-500">Akun dengan role Evaluator yang belum memiliki assignment Open Mic.</p></div>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">{unassignedEvaluatorAccounts.length} akun</span>
+            <button type="button" onClick={() => { void onReload(); void loadMemberEvaluators(); }} disabled={memberEvaluatorsLoading} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-blue-300 hover:text-blue-700 disabled:opacity-60" aria-label="Muat ulang daftar evaluator" title="Muat ulang daftar evaluator"><RefreshCw className={`h-4 w-4 ${memberEvaluatorsLoading ? 'animate-spin' : ''}`} /></button>
+          </div>
+        </div>
+        {memberEvaluatorsError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{memberEvaluatorsError}</p>}
+        {!memberEvaluatorsError && memberEvaluatorsLoading ? (
+          <div className="mt-4 h-20 animate-pulse rounded-2xl bg-slate-100" />
+        ) : !memberEvaluatorsError && (
+          <>
+            <div className="relative mt-4">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input value={unassignedEvaluatorSearch} onChange={(event) => setUnassignedEvaluatorSearch(event.target.value)} className="input-field !pl-10 sm:max-w-sm" placeholder="Cari nama evaluator..." aria-label="Cari evaluator yang belum ditugaskan" />
+            </div>
+            <p className="mt-2 text-xs font-semibold text-slate-500">{filteredUnassignedEvaluatorAccounts.length} dari {unassignedEvaluatorAccounts.length} evaluator</p>
+            {unassignedEvaluatorAccounts.length === 0 ? (
+              <p className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-500">Semua akun ber-role Evaluator sudah memiliki assignment, atau belum ada akun ber-role Evaluator.</p>
+            ) : filteredUnassignedEvaluatorAccounts.length === 0 ? (
+              <p className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-500">Tidak ada evaluator yang cocok dengan pencarian.</p>
+            ) : (
+              <div className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                {filteredUnassignedEvaluatorAccounts.map((account) => {
+                  const stageName = account.profile?.stage_name ?? 'Profil Komika belum terhubung';
+                  const fullName = account.profile?.full_name ?? account.email ?? 'Nama lengkap belum tersedia';
+                  return (
+                    <div key={account.id} className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-blue-50 text-sm font-black text-blue-700">{account.profile?.photo ? <img src={account.profile.photo} alt="" className="h-full w-full object-cover" /> : stageName.charAt(0).toUpperCase()}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">{stageName}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{fullName}</span></span>
+                      <button type="button" onClick={() => startAssignmentForAccount(account)} disabled={!account.active} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-blue-200 text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label={account.active ? `Atur cakupan untuk ${stageName}` : `Akun ${stageName} nonaktif`} title={account.active ? 'Atur cakupan assignment' : 'Akun nonaktif'}><Plus className="h-4 w-4" /></button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
       <div className="rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-lg font-extrabold text-slate-900">Daftar Assignment</h2><p className="mt-1 text-sm text-slate-500">Kelola akses evaluator untuk Open Mic.</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-blue-700 px-3 py-1.5 text-xs font-bold text-white">{assignments.length} assignment</span><button type="button" onClick={() => void onReload()} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-blue-300 hover:text-blue-700" aria-label="Muat ulang daftar assignment" title="Muat ulang daftar assignment"><RefreshCw className="h-4 w-4" /></button></div></div>
         <div className="relative mt-4">
@@ -5303,14 +5426,14 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
         <div className="mt-4 space-y-3 md:hidden">
           {visibleAssignments.map((assignment) => {
             const mic = openMics.find((row) => row.id === assignment.open_mic_id);
-            const evaluator = komika.find((profile) => profile.user_id === assignment.evaluator_user_id);
+            const evaluator = getEvaluatorDisplay(assignment.evaluator_user_id);
             const isExpanded = expandedAssignmentIds.has(assignment.id);
             return (
               <div key={assignment.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <button type="button" aria-expanded={isExpanded} onClick={() => setExpandedAssignmentIds((current) => { const next = new Set(current); if (next.has(assignment.id)) next.delete(assignment.id); else next.add(assignment.id); return next; })} className="flex w-full items-center justify-between gap-3 p-4 text-left transition hover:bg-slate-50">
                 <span className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-blue-700 text-sm font-black text-white">{evaluator?.photo ? <img src={evaluator.photo} alt="" className="h-full w-full object-cover" /> : (evaluator?.stage_name ?? 'E').charAt(0).toUpperCase()}</span>
-                  <span className="min-w-0"><span className="block truncate text-sm font-extrabold text-slate-950">{evaluator?.stage_name ?? 'Profil Komika Tidak Ditemukan'}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{evaluator?.full_name ?? 'Nama evaluator'} · {mic?.title ?? (assignment.open_mic_id === null ? 'Semua Open Mic' : 'Open Mic Tidak Ditemukan')}</span></span>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-blue-700 text-sm font-black text-white">{evaluator.photo ? <img src={evaluator.photo} alt="" className="h-full w-full object-cover" /> : evaluator.name.charAt(0).toUpperCase()}</span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-extrabold text-slate-950">{evaluator.name}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{evaluator.fullName}{evaluator.fullName ? ' · ' : ''}{mic?.title ?? (assignment.open_mic_id === null ? 'Semua Open Mic' : 'Open Mic Tidak Ditemukan')}</span></span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${assignment.status === 'active' ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-white'}`}>{assignment.status === 'active' ? 'Aktif' : 'Nonaktif'}</span><ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} /></span>
               </button>
@@ -5324,10 +5447,10 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
             <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Open Mic</th><th className="px-4 py-3">Evaluator</th><th className="px-4 py-3">Cakupan</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody className="divide-y divide-slate-100">{visibleAssignments.map((assignment) => {
               const mic = openMics.find((row) => row.id === assignment.open_mic_id);
-              const evaluator = komika.find((profile) => profile.user_id === assignment.evaluator_user_id);
+              const evaluator = getEvaluatorDisplay(assignment.evaluator_user_id);
               return <tr key={assignment.id} className="bg-white">
                 <td className="px-4 py-3 font-semibold text-slate-900">{mic?.title ?? (assignment.open_mic_id === null ? 'Semua Open Mic' : 'Open Mic Tidak Ditemukan')}</td>
-                <td className="px-4 py-3"><p className="font-semibold text-slate-800">{evaluator?.stage_name ?? 'Profil Komika Tidak Ditemukan'}</p><p className="mt-0.5 text-xs text-slate-500">{evaluator?.full_name ?? ''}</p></td>
+                <td className="px-4 py-3"><p className="font-semibold text-slate-800">{evaluator.name}</p><p className="mt-0.5 text-xs text-slate-500">{evaluator.fullName}</p></td>
                 <td className="px-4 py-3 text-slate-600">{assignment.open_mic_id === null ? 'Semua Open Mic' : 'Open Mic tertentu'}</td>
                 <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${assignment.status === 'active' ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-white'}`}>{assignment.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" onClick={() => void handleToggle(assignment)} className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${assignment.status === 'active' ? 'border-amber-200 text-amber-700 hover:bg-amber-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'}`} title={assignment.status === 'active' ? 'Nonaktifkan assignment' : 'Aktifkan assignment'} aria-label={assignment.status === 'active' ? 'Nonaktifkan assignment' : 'Aktifkan assignment'}><Power className="h-4 w-4" /></button><button type="button" onClick={() => setDeleteAssignment(assignment)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition hover:bg-red-50" title="Hapus assignment" aria-label="Hapus assignment"><Trash2 className="h-4 w-4" /></button></div></td>
