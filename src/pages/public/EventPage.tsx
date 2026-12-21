@@ -412,6 +412,8 @@ function CompletedEventCard({ event, router }: { event: EventItem; router: Route
           <img
             src={event.poster}
             alt={`Poster ${event.title}`}
+            loading="lazy"
+            decoding="async"
             onError={() => setPosterFailed(true)}
             className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
           />

@@ -24,10 +24,15 @@ interface Props {
   slug: string;
 }
 
+type PublicEventDetail = Pick<EventItem, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'maps_url' | 'description' | 'event_rules' | 'documentation_photos' | 'status' | 'registration_status' | 'ticket_sales_mode'>;
+
 function EventDocumentationGallery({ photos, eventTitle, eventDate, eventVenue, eventLocation, onOpenGallery }: { photos: string[]; eventTitle: string; eventDate: string; eventVenue: string; eventLocation: string; onOpenGallery: () => void }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [photoTransition, setPhotoTransition] = useState<{ from: string; to: string; visible: boolean } | null>(null);
   const [autoplayPaused, setAutoplayPaused] = useState(false);
+  const [galleryVisible, setGalleryVisible] = useState(false);
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden);
+  const galleryRef = useRef<HTMLDivElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const didSwipe = useRef(false);
   const resumeTimer = useRef<number | null>(null);
@@ -54,12 +59,32 @@ function EventDocumentationGallery({ photos, eventTitle, eventDate, eventVenue, 
   }, [activeIndex, photos]);
 
   useEffect(() => {
-    if (photos.length < 2 || autoplayPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const gallery = galleryRef.current;
+    if (!gallery || typeof IntersectionObserver === 'undefined') {
+      setGalleryVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setGalleryVisible(entry.isIntersecting);
+    }, { rootMargin: '100px' });
+    observer.observe(gallery);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const updatePageVisibility = () => setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange', updatePageVisibility);
+    return () => document.removeEventListener('visibilitychange', updatePageVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (photos.length < 2 || autoplayPaused || !galleryVisible || !pageVisible || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => {
       changeActivePhoto((activeIndex + 1) % photos.length);
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [activeIndex, autoplayPaused, changeActivePhoto, photos.length]);
+  }, [activeIndex, autoplayPaused, changeActivePhoto, galleryVisible, pageVisible, photos.length]);
 
   useEffect(() => () => {
     if (resumeTimer.current !== null) window.clearTimeout(resumeTimer.current);
@@ -99,6 +124,7 @@ function EventDocumentationGallery({ photos, eventTitle, eventDate, eventVenue, 
     <>
       <div className="space-y-3">
         <div
+          ref={galleryRef}
           className="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-100 sm:aspect-[16/9]"
           onTouchStart={(event) => {
           pauseAutoplay();
@@ -173,7 +199,7 @@ function EventDocumentationGallery({ photos, eventTitle, eventDate, eventVenue, 
 export function EventDetailPage({ router, slug }: Props) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [event, setEvent] = useState<EventItem | null>(null);
+  const [event, setEvent] = useState<PublicEventDetail | null>(null);
   const [targetParticipant, setTargetParticipant] = useState<{ id: string; registration_id: string; status: string } | null>(null);
   const [targetParticipantUnavailable, setTargetParticipantUnavailable] = useState(false);
   const [posterLightboxOpen, setPosterLightboxOpen] = useState(false);
@@ -189,8 +215,12 @@ export function EventDetailPage({ router, slug }: Props) {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from('events').select('*').eq('slug', slug).eq('published', true).maybeSingle();
-      const ev = data as EventItem | null;
+      const { data } = await supabase.from('events')
+        .select('id, title, slug, poster, date, time, venue, location, maps_url, description, event_rules, documentation_photos, status, registration_status, ticket_sales_mode')
+        .eq('slug', slug)
+        .eq('published', true)
+        .maybeSingle();
+      const ev = data as PublicEventDetail | null;
       setEvent(ev);
 
       if (ev) {

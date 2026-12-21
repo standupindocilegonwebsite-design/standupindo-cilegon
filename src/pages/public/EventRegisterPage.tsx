@@ -10,9 +10,11 @@ import { useSiteSettings } from '@/lib/useSiteSettings';
 import { InstagramFollowLink } from '@/components/ui/InstagramFollowLink';
 import { CommunityCombobox } from '@/components/ui/CommunityCombobox';
 
+type PublicEventRegistration = Pick<EventType, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'venue' | 'registration_status'>;
+
 export function EventRegisterPage({ router, slug }: { router: Router; slug: string }) {
   const { settings } = useSiteSettings();
-  const [event, setEvent] = useState<EventType | null>(null);
+  const [event, setEvent] = useState<PublicEventRegistration | null>(null);
   const [form, setForm] = useState({ full_name: '', stage_name: '', community: '', whatsapp: '', instagram: '', notes: '' });
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
@@ -25,8 +27,12 @@ export function EventRegisterPage({ router, slug }: { router: Router; slug: stri
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from('events').select('*').eq('slug', slug).eq('published', true).maybeSingle();
-      setEvent((data as EventType) ?? null);
+      const { data } = await supabase.from('events')
+        .select('id, title, slug, poster, date, venue, registration_status')
+        .eq('slug', slug)
+        .eq('published', true)
+        .maybeSingle();
+      setEvent((data as PublicEventRegistration) ?? null);
     })();
   }, [slug]);
 

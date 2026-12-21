@@ -36,16 +36,19 @@ type OpenMicHostRecord = OpenMicHost & {
   komika?: Pick<Komika, 'stage_name' | 'slug' | 'status' | 'published' | 'instagram_url'> | Pick<Komika, 'stage_name' | 'slug' | 'status' | 'published' | 'instagram_url'>[] | null;
 };
 
+type PublicOpenMicDetail = Pick<OpenMic, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'maps_url' | 'description' | 'capacity' | 'status' | 'registration_status' | 'published' | 'created_at' | 'updated_at'>;
+type PublicOpenMicNumber = Pick<OpenMic, 'id' | 'date' | 'created_at'>;
+
 export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, isMemberArea = false }: Props) {
   const { settings } = useSiteSettings();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [mic, setMic] = useState<OpenMic | null>(null);
+  const [mic, setMic] = useState<PublicOpenMicDetail | null>(null);
   const [targetRegistration, setTargetRegistration] = useState<{ id: string; registration_id: string; status: string } | null>(null);
   const [targetRegistrationUnavailable, setTargetRegistrationUnavailable] = useState(false);
   const [confirmed, setConfirmed] = useState<OpenMicLineupRegistration[]>([]);
   const [hosts, setHosts] = useState<OpenMicHostRecord[]>([]);
-  const [numberedMics, setNumberedMics] = useState<OpenMic[]>([]);
+  const [numberedMics, setNumberedMics] = useState<PublicOpenMicNumber[]>([]);
   const [lightbox, setLightbox] = useState(false);
   const [completedPosterTouchActive, setCompletedPosterTouchActive] = useState(false);
   const completedPosterTouchRef = useRef(false);
@@ -79,13 +82,21 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
 
   useEffect(() => {
     (async () => {
-      const { data, error } = await supabase.from('open_mics').select('*').eq('slug', slug).eq('published', true).maybeSingle();
+      const { data, error } = await supabase.from('open_mics')
+        .select('id, title, slug, poster, date, time, venue, location, maps_url, description, capacity, status, registration_status, published, created_at, updated_at')
+        .eq('slug', slug)
+        .eq('published', true)
+        .maybeSingle();
       if (error) console.error('Failed to load public Open Mic detail by slug', error);
-      let m = data as OpenMic | null;
+      let m = data as PublicOpenMicDetail | null;
       if (!m && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug)) {
-        const { data: micById, error: idError } = await supabase.from('open_mics').select('*').eq('id', slug).eq('published', true).maybeSingle();
+        const { data: micById, error: idError } = await supabase.from('open_mics')
+          .select('id, title, slug, poster, date, time, venue, location, maps_url, description, capacity, status, registration_status, published, created_at, updated_at')
+          .eq('id', slug)
+          .eq('published', true)
+          .maybeSingle();
         if (idError) console.error('Failed to load public Open Mic detail by ID', idError);
-        m = micById as OpenMic | null;
+        m = micById as PublicOpenMicDetail | null;
       }
       setMic(m);
 
@@ -94,7 +105,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
         const [regRes, hostRes, allMicsRes] = await Promise.all([
           publicLineupQuery(m.id, isArchive),
           publicHostsQuery(m.id),
-          supabase.from('open_mics').select('*').eq('published', true),
+          supabase.from('open_mics').select('id, date, created_at').eq('published', true),
         ]);
 
         const regs = (regRes.data as OpenMicLineupRegistration[]) ?? [];
@@ -106,7 +117,7 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
           setHosts((hostRes.data as OpenMicHostRecord[]) ?? []);
         }
 
-        setNumberedMics((allMicsRes.data as OpenMic[]) ?? [m]);
+        setNumberedMics((allMicsRes.data as PublicOpenMicNumber[]) ?? [m]);
         if (isMemberArea && notificationRegistrationId) {
           const { data: memberRegistration, error: memberRegistrationError } = await supabase
             .from('open_mic_registrations')

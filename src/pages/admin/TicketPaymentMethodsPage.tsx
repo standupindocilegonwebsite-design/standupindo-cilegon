@@ -212,7 +212,7 @@ export function TicketPaymentMethodsPage({ events, onBack }: { events: EventOpti
         setError(uploadError ?? 'Link upload QRIS gagal dibuat.');
         return;
       }
-      const { error: storageError } = await supabase.storage.from('standupindo-media').uploadToSignedUrl(upload.path, upload.token, uploadFile, { contentType: uploadFile.type, upsert: false });
+      const { error: storageError } = await supabase.storage.from('standupindo-media').uploadToSignedUrl(upload.path, upload.token, uploadFile, { cacheControl: '31536000', contentType: uploadFile.type, upsert: false });
       if (storageError) {
         setSaving(false);
         setError('QRIS gagal diupload.');

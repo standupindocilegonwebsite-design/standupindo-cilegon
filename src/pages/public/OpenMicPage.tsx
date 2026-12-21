@@ -52,6 +52,7 @@ type PerformerRegistration = {
 };
 
 type MemberOpenMicTab = 'upcoming' | 'history';
+type PublicOpenMic = Pick<OpenMic, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'maps_url' | 'capacity' | 'status' | 'registration_status' | 'created_at'>;
 type PerformerReceiptPreview = { performerId: string; blob: Blob; url: string; fileName: string };
 
 async function createPerformerReceiptImage(performer: PerformerSummary) {
@@ -194,7 +195,7 @@ export function OpenMicPage({ router }: { router: Router }) {
   const [memberTab, setMemberTab] = useState<MemberOpenMicTab>(requestedMemberTab);
   const memberTabsRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
-  const [mics, setMics] = useState<OpenMic[]>([]);
+  const [mics, setMics] = useState<PublicOpenMic[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [lineups, setLineups] = useState<Record<string, Array<{ stageName: string; slug: string | null }>>>({});
   const [performerSummaries, setPerformerSummaries] = useState<PerformerSummary[]>([]);
@@ -257,7 +258,7 @@ export function OpenMicPage({ router }: { router: Router }) {
       const [{ data }, { data: komikaData }] = await Promise.all([
         supabase
           .from('open_mics')
-          .select('*')
+          .select('id, title, slug, poster, date, time, venue, location, maps_url, capacity, status, registration_status, created_at')
           .eq('published', true)
           .order('date', { ascending: true }),
         supabase
@@ -266,7 +267,7 @@ export function OpenMicPage({ router }: { router: Router }) {
           .eq('published', true)
           .eq('status', 'active'),
       ]);
-      const list = (data as OpenMic[]) ?? [];
+      const list = (data as PublicOpenMic[]) ?? [];
       setMics(list);
       const komikaList = (komikaData ?? []) as Array<{ id: string; full_name: string; stage_name: string; slug: string; instagram_url: string | null }>;
 
@@ -352,7 +353,7 @@ export function OpenMicPage({ router }: { router: Router }) {
   }, []);
 
   const today = new Date().toISOString().slice(0, 10);
-  const matchesSearch = (mic: OpenMic, query: string) => !query.trim() || `${mic.title} ${mic.venue} ${mic.location} ${mic.date} ${formatDate(mic.date)}`.toLowerCase().includes(query.trim().toLowerCase());
+  const matchesSearch = (mic: PublicOpenMic, query: string) => !query.trim() || `${mic.title} ${mic.venue} ${mic.location} ${mic.date} ${formatDate(mic.date)}`.toLowerCase().includes(query.trim().toLowerCase());
 
   const upcoming = mics.filter((m) => (m.status === 'upcoming' && m.date >= today) && matchesSearch(m, upcomingSearch));
   const completed = mics

@@ -13,6 +13,8 @@ interface EventDocumentationPageProps {
   settings: SiteSettings;
 }
 
+type PublicEventDocumentation = Pick<EventItem, 'slug' | 'title' | 'description' | 'poster' | 'date' | 'venue' | 'location' | 'documentation_photos'>;
+
 const MAX_DOCUMENTATION_PHOTOS = 15;
 const FALLBACK_LOGO = '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png';
 const HERO_MOTION_TARGETS = [
@@ -26,7 +28,7 @@ const HERO_MOTION_TARGETS = [
 const HERO_MOTION_COUNT = HERO_MOTION_TARGETS.length;
 
 export function EventDocumentationPage({ router, slug, settings }: EventDocumentationPageProps) {
-  const [event, setEvent] = useState<EventItem | null>(null);
+  const [event, setEvent] = useState<PublicEventDocumentation | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
@@ -35,6 +37,9 @@ export function EventDocumentationPage({ router, slug, settings }: EventDocument
   const [heroImageIndex, setHeroImageIndex] = useState(0);
   const [heroMotion, setHeroMotion] = useState(() => Math.floor(Math.random() * HERO_MOTION_COUNT));
   const heroMotionRef = useRef(heroMotion);
+  const heroRef = useRef<HTMLElement>(null);
+  const [heroVisible, setHeroVisible] = useState(false);
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden);
   const [heroTransition, setHeroTransition] = useState<{ from: string; to: string; visible: boolean } | null>(null);
 
   useEffect(() => {
@@ -46,7 +51,7 @@ export function EventDocumentationPage({ router, slug, settings }: EventDocument
       try {
         const { data, error } = await supabase
           .from('events')
-          .select('*')
+          .select('slug, title, description, poster, date, venue, location, documentation_photos')
           .eq('slug', slug)
           .eq('published', true)
           .maybeSingle();
@@ -56,7 +61,7 @@ export function EventDocumentationPage({ router, slug, settings }: EventDocument
           console.error('Gagal memuat dokumentasi event.', error);
           setLoadError(true);
         } else {
-          const publishedEvent = (data as EventItem | null) ?? null;
+          const publishedEvent = (data as PublicEventDocumentation | null) ?? null;
           setEvent(publishedEvent);
           if (publishedEvent) {
             setPageMetadata({
@@ -106,6 +111,26 @@ export function EventDocumentationPage({ router, slug, settings }: EventDocument
   const heroImage = availablePhotos[heroImageIndex] ?? null;
   const location = [event?.venue, event?.location].filter((value) => value?.trim()).join(', ');
 
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero || typeof IntersectionObserver === 'undefined') {
+      setHeroVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setHeroVisible(entry.isIntersecting);
+    }, { rootMargin: '100px' });
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const updatePageVisibility = () => setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange', updatePageVisibility);
+    return () => document.removeEventListener('visibilitychange', updatePageVisibility);
+  }, []);
+
   function handleBack(fallbackPath: string) {
     const previousPath = window.history.state?.appPreviousPath;
     if (
@@ -123,6 +148,10 @@ export function EventDocumentationPage({ router, slug, settings }: EventDocument
   useEffect(() => {
     if (availablePhotos.length < 2) {
       setHeroImageIndex(0);
+      setHeroTransition(null);
+      return;
+    }
+    if (!heroVisible || !pageVisible || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setHeroTransition(null);
       return;
     }
@@ -160,7 +189,7 @@ export function EventDocumentationPage({ router, slug, settings }: EventDocument
       if (animationFrame !== null) window.cancelAnimationFrame(animationFrame);
       if (transitionTimeout !== null) window.clearTimeout(transitionTimeout);
     };
-  }, [availablePhotos]);
+  }, [availablePhotos, heroVisible, pageVisible]);
 
   function markImageFailed(url: string) {
     setFailedImages((current) => new Set(current).add(url));
@@ -256,7 +285,7 @@ export function EventDocumentationPage({ router, slug, settings }: EventDocument
     : undefined;
   return (
     <div className="min-h-screen overflow-hidden bg-[#030712] text-white">
-      <section className="relative isolate flex min-h-[min(780px,88svh)] flex-col justify-between overflow-hidden border-b border-white/10">
+      <section ref={heroRef} className="relative isolate flex min-h-[min(780px,88svh)] flex-col justify-between overflow-hidden border-b border-white/10">
         {heroImage && (
           <div className="absolute inset-0 z-0 overflow-hidden bg-[#030712]">
             <div

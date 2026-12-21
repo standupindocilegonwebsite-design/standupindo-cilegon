@@ -14,8 +14,10 @@ interface Props {
   slug: string;
 }
 
+type TicketSelectionEvent = Pick<EventItem, 'id' | 'title' | 'slug' | 'poster' | 'date' | 'time' | 'venue' | 'location' | 'status' | 'ticket_sales_mode'>;
+
 export function TicketSelectionPage({ router, slug }: Props) {
-  const [event, setEvent] = useState<EventItem | null>(null);
+  const [event, setEvent] = useState<TicketSelectionEvent | null>(null);
   const [tickets, setTickets] = useState<PublicTicketOffering[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -25,11 +27,11 @@ export function TicketSelectionPage({ router, slug }: Props) {
     void (async () => {
       const { data: eventData, error: eventError } = await supabase
         .from('events')
-        .select('*')
+        .select('id, title, slug, poster, date, time, venue, location, status, ticket_sales_mode')
         .eq('slug', slug)
         .eq('published', true)
         .maybeSingle();
-      const eventRow = eventData as EventItem | null;
+      const eventRow = eventData as TicketSelectionEvent | null;
       if (!active) return;
       if (eventError) {
         setLoadError('Informasi event gagal dimuat. Coba segarkan halaman.');
