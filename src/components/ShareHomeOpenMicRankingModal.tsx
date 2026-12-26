@@ -41,6 +41,7 @@ function loadLogo(src: string): Promise<HTMLImageElement | null> {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => resolve(null);
+    image.crossOrigin = 'anonymous';
     image.src = src;
   });
 }
