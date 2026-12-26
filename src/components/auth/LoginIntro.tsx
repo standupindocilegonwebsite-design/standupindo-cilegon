@@ -159,10 +159,8 @@ export function LoginIntro({
     <section className={`member-login-intro ${introTone}${transitioning ? ' is-transitioning' : ''}`} aria-label={`Pembuka ${areaName}`}>
       <div className="member-login-intro-brand">
         <div className="member-login-intro-logo">
-          <span className="member-login-intro-logo-frame flex w-fit shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-0.5 shadow-[0_5px_14px_rgba(29,94,219,0.1)]">
-            <span className="relative isolate block h-12 w-auto overflow-hidden rounded-md sm:h-14">
-              <img src={logoUrl} alt={`Logo ${siteName}`} className="block h-full w-auto rounded-md object-contain" />
-            </span>
+          <span className="site-brand-logo-light-leak relative isolate block h-16 w-fit overflow-hidden sm:h-20">
+            <img src={logoUrl} alt={`Logo ${siteName}`} className="block h-full w-auto object-contain" />
           </span>
         </div>
         <p className="member-login-intro-eyebrow mt-4 text-xs font-extrabold uppercase tracking-[0.2em] text-blue-100">{areaName}</p>

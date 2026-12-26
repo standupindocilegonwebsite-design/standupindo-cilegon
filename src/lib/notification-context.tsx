@@ -17,6 +17,7 @@ type UserNotificationRow = {
   target_path: string;
   created_at: string;
   read_at: string | null;
+  deleted_at?: string | null;
 };
 
 type NotificationCandidate = {
@@ -46,6 +47,21 @@ function isAttentionStatus(source: NotificationSource, status: unknown): boolean
   return status === 'pending';
 }
 
+function toNotificationRecord(row: UserNotificationRow, targetPath = row.target_path): NotificationRecord {
+  return {
+    id: row.id,
+    notificationKey: row.notification_key,
+    source: row.source_type,
+    sourceId: row.source_id,
+    title: row.title,
+    description: row.description,
+    targetPath,
+    createdAt: row.created_at,
+    readAt: row.read_at,
+    status: row.description.split('Status: ').slice(-1)[0] ?? '',
+  };
+}
+
 function updateAppBadge(count: number) {
   const badgeNavigator = navigator as Navigator & {
     setAppBadge?: (value: number) => Promise<void>;
@@ -71,12 +87,20 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [channelRevision, setChannelRevision] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const requestRevision = useRef(0);
+  const inboxScope = useRef('');
+  const inboxLoaded = useRef(false);
 
   const resync = useCallback(async () => {
     const requestId = ++requestRevision.current;
     if (!user?.id || activeSources.length === 0) {
       setRecords([]);
       return;
+    }
+    const currentScope = `${user.id}:${activeSources.join(',')}`;
+    if (inboxScope.current !== currentScope) {
+      inboxScope.current = currentScope;
+      inboxLoaded.current = false;
+      setRecords([]);
     }
 
     const candidates: NotificationCandidate[] = [];
@@ -86,10 +110,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       : null;
     const otherSources = activeSources.filter((source) => source !== 'ticket-orders');
     const results = await Promise.all(otherSources.map((source) => source === 'open-mic'
-      ? supabase.from('open_mic_registrations').select('id, status, open_mic_id, full_name, registration_id')
+      ? supabase.from('open_mic_registrations').select('id, status, open_mic_id, full_name, registration_id').eq('status', 'pending')
       : source === 'event-participants'
-        ? supabase.from('event_participants').select('id, status, event_id, full_name, registration_id')
-        : supabase.from('community_applications').select('id, status, full_name')));
+        ? supabase.from('event_participants').select('id, status, event_id, full_name, registration_id').eq('status', 'pending')
+        : supabase.from('community_applications').select('id, status, full_name').eq('status', 'pending')));
     const ticketOrdersResult = ticketOrdersRequest ? await ticketOrdersRequest : null;
     const failedSource = results.find((result) => result.error);
     if (failedSource?.error || ticketOrdersResult?.error) {
@@ -167,6 +191,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }));
 
     const targetPathByKey = new Map(candidates.map((candidate) => [candidate.notification_key, candidate.target_path]));
+    const insertedNotificationRows: UserNotificationRow[] = [];
 
     if (candidates.length > 0) {
       const legacyReads = readStoredIds(`${READ_STORAGE_KEY}:${user.id}`);
@@ -176,27 +201,33 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         ...candidate,
         read_at: legacyReadSet.has(`${candidate.source_type}:${candidate.source_id}`) ? new Date().toISOString() : null,
       }));
-      const { error: insertError } = await supabase.from('user_notifications').upsert(rowsToInsert, {
+      const { data: insertedRows, error: insertError } = await supabase.from('user_notifications').upsert(rowsToInsert, {
         onConflict: 'user_id,notification_key',
         ignoreDuplicates: true,
-      });
+      }).select('id, notification_key, source_type, source_id, title, description, target_path, created_at, read_at, deleted_at');
       if (insertError) {
         console.error('Failed to persist admin notifications', insertError);
         setError('Notifikasi gagal disimpan. Coba segarkan halaman.');
         return;
       }
+      if (requestId !== requestRevision.current) return;
+      insertedRows?.forEach((row) => {
+        if (!row.deleted_at) insertedNotificationRows.push(row as UserNotificationRow);
+      });
     }
 
     const pageSize = 200;
     const inboxRows: UserNotificationRow[] = [];
     for (let from = 0; ; from += pageSize) {
-      const { data, error: inboxError } = await supabase.from('user_notifications')
-        .select('id, notification_key, source_type, source_id, title, description, target_path, created_at, read_at')
+      let query = supabase.from('user_notifications')
+        .select('id, notification_key, source_type, source_id, title, description, target_path, created_at, read_at, deleted_at')
         .eq('user_id', user.id)
         .in('source_type', activeSources)
         .is('deleted_at', null)
-        .order('created_at', { ascending: false })
-        .range(from, from + pageSize - 1);
+        .order('created_at', { ascending: false });
+      if (inboxLoaded.current) query = query.is('read_at', null);
+      query = query.range(from, from + pageSize - 1);
+      const { data, error: inboxError } = await query;
       if (inboxError) {
         console.error('Failed to load persisted admin notifications', inboxError);
         setError('Daftar notifikasi gagal dimuat.');
@@ -208,18 +239,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
 
     if (requestId !== requestRevision.current) return;
-    setRecords(inboxRows.map((row) => ({
-      id: row.id,
-      notificationKey: row.notification_key,
-      source: row.source_type,
-      sourceId: row.source_id,
-      title: row.title,
-      description: row.description,
-      targetPath: targetPathByKey.get(row.notification_key) ?? row.target_path,
-      createdAt: row.created_at,
-      readAt: row.read_at,
-      status: row.description.split('Status: ').slice(-1)[0] ?? '',
-    })));
+    setRecords((current) => {
+      const byId = new Map<string, NotificationRecord>();
+      if (inboxLoaded.current) current.forEach((record) => byId.set(record.id, record));
+      [...inboxRows, ...insertedNotificationRows].forEach((row) => byId.set(row.id, toNotificationRecord(row, targetPathByKey.get(row.notification_key) ?? row.target_path)));
+      return [...byId.values()].sort((first, second) => second.createdAt.localeCompare(first.createdAt));
+    });
+    inboxLoaded.current = true;
     setError(null);
   }, [activeSources, user?.id]);
 
@@ -248,7 +274,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         });
       }, 250);
     };
-    setRecords([]);
     void resync();
     const channel = supabase.channel(`admin-notifications-${user.id}-${activeSources.join('-')}`);
     if (activeSources.includes('ticket-orders')) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'ticket_orders' }, () => {
@@ -267,6 +292,25 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       scheduleResync(true);
       broadcast?.postMessage({ type: 'notification-changed' });
     });
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
+      if (payload.eventType === 'DELETE') {
+        const deletedId = String((payload.old as { id?: string }).id ?? '');
+        if (deletedId) setRecords((current) => current.filter((record) => record.id !== deletedId));
+        return;
+      }
+      const row = payload.new as UserNotificationRow;
+      if (!activeSources.includes(row.source_type)) return;
+      if (row.deleted_at) {
+        setRecords((current) => current.filter((record) => record.id !== row.id));
+      } else {
+        setRecords((current) => {
+          const updated = toNotificationRecord(row);
+          const index = current.findIndex((record) => record.id === row.id);
+          if (index < 0) return [...current, updated].sort((first, second) => second.createdAt.localeCompare(first.createdAt));
+          return current.map((record) => record.id === row.id ? updated : record);
+        });
+      }
+    });
     channel.subscribe((status) => {
       if (!active) return;
       setRealtimeConnected(status === 'SUBSCRIBED');
@@ -276,9 +320,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    const onBroadcast = (event: MessageEvent<{ type?: string }>) => {
+    const onBroadcast = (event: MessageEvent<{ type?: string; id?: string; readAt?: string }>) => {
       if (event.data?.type === 'notification-changed') scheduleResync(true);
-      if (event.data?.type === 'notification-read') scheduleResync();
+      if (event.data?.type === 'notification-read' && event.data.id && event.data.readAt) {
+        setRecords((current) => current.map((record) => record.id === event.data.id ? { ...record, readAt: event.data.readAt ?? null } : record));
+      }
     };
     const resyncOnResume = () => {
       if (document.visibilityState === 'visible') scheduleResync(true);
@@ -303,29 +349,33 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   const markAsRead = useCallback(async (id: string) => {
     if (!user?.id) throw new Error('Sesi login tidak tersedia.');
+    const readAt = new Date().toISOString();
     const { error: updateError } = await supabase.from('user_notifications')
-      .update({ read_at: new Date().toISOString() })
+      .update({ read_at: readAt })
       .eq('id', id)
       .eq('user_id', user.id)
       .is('deleted_at', null);
     if (updateError) throw updateError;
+    setRecords((current) => current.map((record) => record.id === id ? { ...record, readAt } : record));
     await resync();
     if (typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel(TAB_CHANNEL);
-      channel.postMessage({ type: 'notification-read' });
+      channel.postMessage({ type: 'notification-read', id, readAt });
       channel.close();
     }
   }, [resync, user?.id]);
 
   const markAllAsRead = useCallback(async () => {
     if (!user?.id || activeSources.length === 0) return;
+    const readAt = new Date().toISOString();
     const { error: updateError } = await supabase.from('user_notifications')
-      .update({ read_at: new Date().toISOString() })
+      .update({ read_at: readAt })
       .eq('user_id', user.id)
       .in('source_type', activeSources)
       .is('read_at', null)
       .is('deleted_at', null);
     if (updateError) throw updateError;
+    setRecords((current) => current.map((record) => record.readAt ? record : { ...record, readAt }));
     await resync();
   }, [activeSources, resync, user?.id]);
 
@@ -337,6 +387,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       .in('source_type', activeSources)
       .is('deleted_at', null);
     if (updateError) throw updateError;
+    setRecords([]);
     await resync();
   }, [activeSources, resync, user?.id]);
 
@@ -350,6 +401,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       .not('read_at', 'is', null)
       .is('deleted_at', null);
     if (updateError) throw updateError;
+    setRecords((current) => current.filter((record) => record.id !== id));
     await resync();
   }, [activeSources, resync, user?.id]);
 
@@ -362,6 +414,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       .not('read_at', 'is', null)
       .is('deleted_at', null);
     if (updateError) throw updateError;
+    setRecords((current) => current.filter((record) => !record.readAt));
     await resync();
   }, [activeSources, resync, user?.id]);
 

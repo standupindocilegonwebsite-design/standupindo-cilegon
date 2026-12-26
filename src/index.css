@@ -917,12 +917,6 @@
     opacity: 0;
   }
 
-  .admin-login-intro .member-login-intro-logo-frame {
-    border-color: #e9d5ff;
-    background: linear-gradient(135deg, #faf5ff, #fff);
-    box-shadow: 0 5px 14px rgba(126, 34, 206, 0.16);
-  }
-
   .admin-login-intro .member-login-intro-eyebrow,
   .admin-login-intro .member-login-intro-description,
   .admin-login-intro .member-login-intro-actions button {

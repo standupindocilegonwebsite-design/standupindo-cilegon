@@ -1071,52 +1071,75 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    if (isAdmin || isTicketAdmin) {
+    const isDashboard = section === 'dashboard';
+    const isEventWorkspacePage = section === 'events' || section === 'partners';
+    const needsOpenMicWorkspaceData = (isDashboard && (isAdmin || isOpenMicAdmin))
+      || (['open-mic', 'open-mic-list', 'open-mic-performers', 'komika', 'evaluator'].includes(section) && (isAdmin || isOpenMicAdmin));
+    const needsOpenMics = needsOpenMicWorkspaceData;
+    const needsRegistrations = needsOpenMicWorkspaceData;
+    const needsKomika = (isDashboard && isAdmin)
+      || (['open-mic', 'open-mic-list', 'open-mic-performers', 'registrants', 'komika', 'member-accounts', 'evaluator', 'open-mic-history'].includes(section) && (isAdmin || isOpenMicAdmin));
+    const needsEvents = (isDashboard && (isAdmin || isEventAdmin || isTicketAdmin || isQrScanner))
+      || ['events', 'partners', 'ticket-orders', 'ticket-report', 'scan', 'payment-info', 'ticket-fees', 'ticket-vouchers', 'ticket-gates', 'maintenance'].includes(section);
+    const needsApplications = section === 'applications' && isAdmin;
+    const needsParticipants = (isDashboard || section === 'events') && (isAdmin || isEventAdmin);
+    const needsPartners = isEventWorkspacePage && (isAdmin || isEventAdmin);
+    const needsEventPartnerships = needsPartners;
+    const needsTicketOrders = (isDashboard && (isAdmin || isEventAdmin || isTicketAdmin))
+      || (['ticket-orders', 'ticket-report'].includes(section) && (isAdmin || isTicketAdmin));
+    const needsEvaluatorAssignments = section === 'evaluator' && (isAdmin || isOpenMicAdmin);
+    const needsMemberHistory = (isDashboard && isAdmin) || (section === 'open-mic-history' && (isAdmin || isOpenMicAdmin));
+
+    if (needsTicketOrders && (isAdmin || isTicketAdmin)) {
       await supabase.functions.invoke('ticketing-admin', { body: { action: 'expire-orders' } });
     }
-    const ticketOrdersRequest = isAdmin || isEventAdmin || isTicketAdmin
+    const ticketOrdersRequest = needsTicketOrders
       ? loadAllTicketOrders()
       : Promise.resolve({ data: [] as TicketOrder[], error: null });
     const [m, r, e, k, a, p, pt, ep, to, ea, mh] = await Promise.all([
-      supabase.from('open_mics').select('*').order('date', { ascending: false }),
-      supabase.from('open_mic_registrations').select('*').order('created_at', { ascending: false }),
-        supabase.from('events').select('*').order('date', { ascending: false }), // This line is unchanged
-      supabase.from('komika').select('*'),
-      supabase.from('community_applications').select('*').order('created_at', { ascending: false }),
-      supabase.from('event_participants').select('event_id, status'),
-      supabase.from('partners').select('*').order('sort_order', { ascending: true }).order('name', { ascending: true }),
-      supabase.from('event_partnerships').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+      needsOpenMics ? supabase.from('open_mics').select('*').order('date', { ascending: false }) : Promise.resolve({ data: null, error: null }),
+      needsRegistrations ? supabase.from('open_mic_registrations').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: null, error: null }),
+      needsEvents ? supabase.from('events').select('*').order('date', { ascending: false }) : Promise.resolve({ data: null, error: null }),
+      needsKomika ? supabase.from('komika').select('*') : Promise.resolve({ data: null, error: null }),
+      needsApplications ? supabase.from('community_applications').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: null, error: null }),
+      needsParticipants ? supabase.from('event_participants').select('event_id, status') : Promise.resolve({ data: null, error: null }),
+      needsPartners ? supabase.from('partners').select('*').order('sort_order', { ascending: true }).order('name', { ascending: true }) : Promise.resolve({ data: null, error: null }),
+      needsEventPartnerships ? supabase.from('event_partnerships').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true }) : Promise.resolve({ data: null, error: null }),
       ticketOrdersRequest,
-      supabase.from('evaluator_assignments').select('*').order('created_at', { ascending: false }),
-      supabase.from('member_open_mic_history_submissions').select('*').order('created_at', { ascending: false }),
+      needsEvaluatorAssignments ? supabase.from('evaluator_assignments').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: null, error: null }),
+      needsMemberHistory ? supabase.from('member_open_mic_history_submissions').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: null, error: null }),
     ]);
-    const komikaRows = ((k.data as Komika[]) ?? []).sort((a, b) => {
-      const aOrder = a.featured_order ?? Number.MAX_SAFE_INTEGER;
-      const bOrder = b.featured_order ?? Number.MAX_SAFE_INTEGER;
-
-      if (aOrder !== bOrder) return aOrder - bOrder;
-      return a.stage_name.localeCompare(b.stage_name, 'id', { sensitivity: 'base' });
-    });
-
-    setOpenMics((m.data as OpenMic[]) ?? []);
-    setRegistrations((r.data as OpenMicRegistration[]) ?? []);
-    setEvents((e.data as EventItem[]) ?? []);
-    setKomika(komikaRows);
-    setPartners((pt.data as Partner[]) ?? []);
-    setEventPartnerships((ep.data as EventPartnership[]) ?? []);
-    setCommunityApplications((a.data as CommunityApplication[]) ?? []);
-    if (to.error) notify('Data order tiket gagal dimuat lengkap.', 'warning');
-    setTicketOrdersUnavailable(Boolean(to.error));
-    setTicketOrders(to.data ?? []);
-    setEvaluatorAssignments((ea.data as EvaluatorAssignment[]) ?? []);
-    setMemberHistory((mh.data as MemberOpenMicHistorySubmission[]) ?? []);
-    const pendingByEvent: Record<string, number> = {};
-    (p.data as { event_id: string; status: ApplicationStatus }[] ?? []).forEach((participant) => {
-      if (participant.status === 'pending') pendingByEvent[participant.event_id] = (pendingByEvent[participant.event_id] ?? 0) + 1;
-    });
-    setEventPendingCounts(pendingByEvent);
+    if (needsOpenMics) setOpenMics((m.data as OpenMic[]) ?? []);
+    if (needsRegistrations) setRegistrations((r.data as OpenMicRegistration[]) ?? []);
+    if (needsEvents) setEvents((e.data as EventItem[]) ?? []);
+    if (needsKomika) {
+      const komikaRows = ((k.data as Komika[]) ?? []).sort((a, b) => {
+        const aOrder = a.featured_order ?? Number.MAX_SAFE_INTEGER;
+        const bOrder = b.featured_order ?? Number.MAX_SAFE_INTEGER;
+        if (aOrder !== bOrder) return aOrder - bOrder;
+        return a.stage_name.localeCompare(b.stage_name, 'id', { sensitivity: 'base' });
+      });
+      setKomika(komikaRows);
+    }
+    if (needsApplications) setCommunityApplications((a.data as CommunityApplication[]) ?? []);
+    if (needsPartners) setPartners((pt.data as Partner[]) ?? []);
+    if (needsEventPartnerships) setEventPartnerships((ep.data as EventPartnership[]) ?? []);
+    if (needsTicketOrders) {
+      if (to.error) notify('Data order tiket gagal dimuat lengkap.', 'warning');
+      setTicketOrdersUnavailable(Boolean(to.error));
+      setTicketOrders(to.data ?? []);
+    }
+    if (needsEvaluatorAssignments) setEvaluatorAssignments((ea.data as EvaluatorAssignment[]) ?? []);
+    if (needsMemberHistory) setMemberHistory((mh.data as MemberOpenMicHistorySubmission[]) ?? []);
+    if (needsParticipants) {
+      const pendingByEvent: Record<string, number> = {};
+      (p.data as { event_id: string; status: ApplicationStatus }[] ?? []).forEach((participant) => {
+        if (participant.status === 'pending') pendingByEvent[participant.event_id] = (pendingByEvent[participant.event_id] ?? 0) + 1;
+      });
+      setEventPendingCounts(pendingByEvent);
+    }
     setLoading(false);
-  }, [isAdmin, isEventAdmin, isTicketAdmin]);
+  }, [isAdmin, isEventAdmin, isOpenMicAdmin, isQrScanner, isTicketAdmin, section]);
 
   async function reloadEvaluatorAssignments() {
     const { data, error } = await supabase.from('evaluator_assignments').select('*').order('created_at', { ascending: false });
@@ -1222,10 +1245,8 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
       <header className="sticky top-0 z-40 hidden border-b border-blue-800 bg-blue-700 text-white lg:block">
         <div className="flex h-16 items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <span className="relative flex shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-0.5 shadow-[0_5px_14px_rgba(29,94,219,0.1)]">
-              <span className="site-brand-logo-light-leak relative isolate block h-10 w-auto overflow-hidden rounded-md lg:h-12">
-                <img src={settings.logo_url ?? LOGO_URL} alt={settings.site_name} className="block h-full w-auto rounded-md object-contain" />
-              </span>
+            <span className="site-brand-logo-light-leak relative isolate block h-10 w-auto shrink-0 overflow-hidden lg:h-12">
+              <img src={settings.logo_url ?? LOGO_URL} alt={settings.site_name} className="block h-full w-auto object-contain" />
             </span>
             <span className="text-sm font-extrabold text-white">{isAdmin && !isOpenMicWorkspaceSection ? <>ADMIN <span className="text-amber-300">PANEL</span></> : workspaceTitle}</span>
           </div>
@@ -1244,10 +1265,8 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
       <header className="sticky top-0 z-40 border-b border-blue-800 bg-blue-700 text-white lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="relative flex shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-0.5 shadow-[0_5px_14px_rgba(29,94,219,0.1)]">
-              <span className="site-brand-logo-light-leak relative isolate block h-10 w-auto overflow-hidden rounded-md">
-                <img src={settings.logo_url ?? LOGO_URL} alt={settings.site_name} className="block h-full w-auto rounded-md object-contain" />
-              </span>
+            <span className="site-brand-logo-light-leak relative isolate block h-10 w-auto shrink-0 overflow-hidden">
+              <img src={settings.logo_url ?? LOGO_URL} alt={settings.site_name} className="block h-full w-auto object-contain" />
             </span>
             <span className="truncate text-sm font-extrabold tracking-tight text-white">{isAdmin && !isOpenMicWorkspaceSection ? 'ADMIN PANEL' : workspaceTitle}</span>
           </div>

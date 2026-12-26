@@ -30,13 +30,10 @@ export function MorePage({ router, settings }: { router: Router; settings: SiteS
           <div data-scroll-reveal className="scroll-reveal overflow-hidden rounded-[30px] border border-slate-200 bg-[radial-gradient(circle_at_top,_rgba(96,165,250,0.12),_transparent_42%),linear-gradient(180deg,_#ffffff_0%,_#f8fbff_100%)] p-4 shadow-[0_18px_45px_rgba(15,23,42,0.06)] sm:p-6">
             <div className="mb-5 rounded-[24px] border border-blue-100 bg-white/80 p-4 shadow-[0_10px_25px_rgba(37,99,235,0.06)] backdrop-blur-sm sm:p-5">
               <div className="flex items-center gap-4">
-                <button onClick={() => setLogoLightbox(true)} aria-label="Lihat logo Standupindo Cilegon" className="group relative block shrink-0">
-                  <div className="absolute -inset-1 rounded-xl bg-gradient-to-br from-blue-200/80 to-sky-100/80 blur-sm opacity-80" />
-                  <div className="relative rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-0.5 shadow-[0_5px_14px_rgba(29,94,219,0.1)] transition-transform duration-200 group-hover:scale-[1.03]">
-                    <span className="site-brand-logo-light-leak relative isolate block h-16 w-auto overflow-hidden rounded-md sm:h-[4.5rem]">
-                      <img src={logoSrc} alt={`Logo ${settings.site_name}`} className="block h-full w-auto rounded-md object-contain" />
-                    </span>
-                  </div>
+                <button onClick={() => setLogoLightbox(true)} aria-label="Lihat logo Standupindo Cilegon" className="group relative block h-16 w-auto shrink-0 transition-transform duration-200 hover:scale-[1.03] sm:h-[4.5rem]">
+                  <span className="site-brand-logo-light-leak relative isolate block h-full w-auto overflow-hidden">
+                    <img src={logoSrc} alt={`Logo ${settings.site_name}`} className="block h-full w-auto object-contain" />
+                  </span>
                 </button>
 
                 <div className="min-w-0 flex-1">

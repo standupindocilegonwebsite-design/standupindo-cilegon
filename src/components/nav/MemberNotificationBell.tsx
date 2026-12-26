@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
 import { MemberNotificationCountsContext, useMemberNotificationCounts } from '@/components/nav/member-notification-counts';
@@ -15,6 +15,7 @@ type MemberNotificationRow = {
   target_path: string;
   created_at: string;
   read_at: string | null;
+  deleted_at?: string | null;
 };
 type MemberNotificationCandidate = {
   notification_key: string;
@@ -26,6 +27,26 @@ type MemberNotificationCandidate = {
   kind: MemberNotification['kind'];
   createdAt: string;
 };
+
+const MEMBER_NOTIFICATION_PAGE_SIZE = 200;
+const MEMBER_NOTIFICATION_KIND_BY_SOURCE: Record<MemberNotificationSource, MemberNotification['kind']> = {
+  'member-registration': 'registration',
+  'member-event': 'event',
+  'member-evaluation': 'evaluation',
+};
+
+function toMemberNotification(row: MemberNotificationRow): MemberNotification {
+  return {
+    id: row.id,
+    source: row.source_type,
+    title: row.title,
+    description: row.description,
+    targetPath: row.target_path,
+    createdAt: row.created_at,
+    readAt: row.read_at,
+    kind: MEMBER_NOTIFICATION_KIND_BY_SOURCE[row.source_type],
+  };
+}
 
 export function MemberNotificationCountsProvider({ children }: { children: ReactNode }) {
   const [counts, setCounts] = useState({ openMic: 0, evaluations: 0 });
@@ -58,6 +79,8 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
   const [channelRevision, setChannelRevision] = useState(0);
   const [legacyStorageFallback, setLegacyStorageFallback] = useState(false);
   const [persistentStorageAvailable, setPersistentStorageAvailable] = useState<boolean | null>(null);
+  const inboxScope = useRef('');
+  const inboxLoaded = useRef(false);
 
   const loadNotifications = useCallback(async () => {
     if (!user?.id) {
@@ -65,6 +88,12 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
       setLoading(false);
       return;
     }
+    if (inboxScope.current !== user.id) {
+      inboxScope.current = user.id;
+      inboxLoaded.current = false;
+      setItems([]);
+    }
+    const inboxWasLoaded = inboxLoaded.current;
     setLoading(true);
     setLoadError(undefined);
     try {
@@ -137,8 +166,9 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
       });
 
       let useLegacyStorage = false;
+      const insertedRows: MemberNotificationRow[] = [];
       if (candidates.length > 0) {
-        const { error: persistError } = await supabase.from('user_notifications').upsert(candidates.map((candidate) => ({
+        const { data: persistedRows, error: persistError } = await supabase.from('user_notifications').upsert(candidates.map((candidate) => ({
           user_id: user.id,
           notification_key: candidate.notification_key,
           source_type: candidate.source_type,
@@ -147,43 +177,44 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
           description: candidate.description,
           target_path: candidate.target_path,
           read_at: legacyReadIds.has(candidate.notification_key) ? legacyReadIds.get(candidate.notification_key) : null,
-        })), { onConflict: 'user_id,notification_key', ignoreDuplicates: true });
+        })), { onConflict: 'user_id,notification_key', ignoreDuplicates: true })
+          .select('id, source_type, source_id, title, description, target_path, created_at, read_at, deleted_at');
         if (persistError) {
           console.error('Failed to persist member notifications; using source data for this session', persistError);
           useLegacyStorage = true;
+        } else {
+          (persistedRows ?? []).forEach((row) => {
+            if (!row.deleted_at) insertedRows.push(row as MemberNotificationRow);
+          });
         }
       }
 
-      const pageSize = 200;
       const inboxRows: MemberNotificationRow[] = [];
       if (!useLegacyStorage) {
-        for (let from = 0; ; from += pageSize) {
-          const { data, error: inboxError } = await supabase.from('user_notifications')
-            .select('id, source_type, source_id, title, description, target_path, created_at, read_at')
+        for (let from = 0; ; from += MEMBER_NOTIFICATION_PAGE_SIZE) {
+          let query = supabase.from('user_notifications')
+            .select('id, source_type, source_id, title, description, target_path, created_at, read_at, deleted_at')
             .eq('user_id', user.id)
             .in('source_type', ['member-registration', 'member-event', 'member-evaluation'])
             .is('deleted_at', null)
-            .order('created_at', { ascending: false })
-            .range(from, from + pageSize - 1);
+            .order('created_at', { ascending: false });
+          if (inboxWasLoaded) query = query.is('read_at', null);
+          const { data, error: inboxError } = await query.range(from, from + MEMBER_NOTIFICATION_PAGE_SIZE - 1);
           if (inboxError) {
+            if (inboxWasLoaded) throw inboxError;
             console.error('Failed to load persisted member notifications; using source data for this session', inboxError);
             useLegacyStorage = true;
             break;
           }
           const page = (data ?? []) as MemberNotificationRow[];
           inboxRows.push(...page);
-          if (page.length < pageSize) break;
+          if (page.length < MEMBER_NOTIFICATION_PAGE_SIZE) break;
         }
       }
       setLegacyStorageFallback(useLegacyStorage);
       setPersistentStorageAvailable(!useLegacyStorage);
-      const kindBySource: Record<MemberNotificationSource, MemberNotification['kind']> = {
-        'member-registration': 'registration',
-        'member-event': 'event',
-        'member-evaluation': 'evaluation',
-      };
-      const notifications = useLegacyStorage
-        ? candidates.map((candidate) => ({
+      if (useLegacyStorage) {
+        setItems(candidates.map((candidate) => ({
           id: candidate.notification_key,
           source: candidate.source_type,
           title: candidate.title,
@@ -192,18 +223,17 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
           createdAt: candidate.createdAt,
           readAt: legacyReadIds.get(candidate.notification_key) ?? null,
           kind: candidate.kind,
-        }))
-        : inboxRows.map((row) => ({
-        id: row.id,
-        source: row.source_type,
-        title: row.title,
-        description: row.description,
-        targetPath: row.target_path,
-        createdAt: row.created_at,
-        readAt: row.read_at,
-        kind: kindBySource[row.source_type],
-        }));
-      setItems(notifications);
+        })));
+      } else {
+        const refreshedRows = [...inboxRows, ...insertedRows];
+        setItems((current) => {
+          const byId = new Map<string, MemberNotification>();
+          if (inboxWasLoaded) current.forEach((item) => byId.set(item.id, item));
+          refreshedRows.forEach((row) => byId.set(row.id, toMemberNotification(row)));
+          return [...byId.values()].sort((first, second) => second.createdAt.localeCompare(first.createdAt));
+        });
+        inboxLoaded.current = true;
+      }
     } catch (error) {
       console.error('Failed to load member notifications', error);
       const detail = typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
@@ -236,7 +266,26 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
       .on('postgres_changes', { event: '*', schema: 'public', table: 'event_participants' }, scheduleLoad)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'evaluations' }, scheduleLoad);
     if (persistentStorageAvailable) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user.id}` }, scheduleLoad);
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
+        if (payload.eventType === 'DELETE') {
+          const deletedId = String((payload.old as { id?: string }).id ?? '');
+          if (deletedId) setItems((current) => current.filter((item) => item.id !== deletedId));
+          return;
+        }
+        const row = payload.new as MemberNotificationRow;
+        if (!['member-registration', 'member-event', 'member-evaluation'].includes(row.source_type)) return;
+        if (row.deleted_at) {
+          setItems((current) => current.filter((item) => item.id !== row.id));
+          return;
+        }
+        const notification = toMemberNotification(row);
+        setItems((current) => {
+          const exists = current.some((item) => item.id === notification.id);
+          return exists
+            ? current.map((item) => item.id === notification.id ? notification : item)
+            : [notification, ...current].sort((first, second) => second.createdAt.localeCompare(first.createdAt));
+        });
+      });
     }
     channel.subscribe((status) => {
         if (active && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED')) {
@@ -246,7 +295,6 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
     const refreshOnResume = () => {
       if (document.visibilityState === 'visible') {
         scheduleLoad();
-        setChannelRevision((revision) => revision + 1);
       }
     };
     window.addEventListener('pageshow', refreshOnResume);
@@ -277,12 +325,14 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
       await loadNotifications();
       return;
     }
+    const readAt = new Date().toISOString();
     const { error } = await supabase.from('user_notifications')
-      .update({ read_at: new Date().toISOString() })
+      .update({ read_at: readAt })
       .eq('id', id)
       .eq('user_id', user.id)
       .is('deleted_at', null);
     if (error) throw error;
+    setItems((current) => current.map((item) => item.id === id ? { ...item, readAt } : item));
     await loadNotifications();
   }
 
@@ -300,13 +350,15 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
       await loadNotifications();
       return;
     }
+    const readAt = new Date().toISOString();
     const { error } = await supabase.from('user_notifications')
-      .update({ read_at: new Date().toISOString() })
+      .update({ read_at: readAt })
       .eq('user_id', user.id)
       .in('source_type', ['member-registration', 'member-event', 'member-evaluation'])
       .is('read_at', null)
       .is('deleted_at', null);
     if (error) throw error;
+    setItems((current) => current.map((item) => item.readAt ? item : { ...item, readAt }));
     await loadNotifications();
   }
 
@@ -318,6 +370,7 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
       .in('source_type', ['member-registration', 'member-event', 'member-evaluation'])
       .is('deleted_at', null);
     if (error) throw error;
+    setItems([]);
     await loadNotifications();
   }
 
@@ -331,6 +384,7 @@ export function MemberNotificationBell({ router }: { router: import('@/lib/route
       .not('read_at', 'is', null)
       .is('deleted_at', null);
     if (error) throw error;
+    setItems((current) => current.filter((item) => item.id !== id));
     await loadNotifications();
   }
 

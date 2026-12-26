@@ -56,24 +56,111 @@ Waktu terus berjalan. Orang-orang datang dan pergi, pengalaman bertambah, dan ba
   merch_banner_enabled: false,
 };
 
+const SETTINGS_CACHE_KEY = 'standupindo-site-settings-v1';
+const SETTINGS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+interface SettingsCacheEntry {
+  settings: SiteSettings;
+  fetchedAt: number;
+}
+
+function readSettingsCache(): SettingsCacheEntry | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = window.sessionStorage.getItem(SETTINGS_CACHE_KEY);
+    if (!stored) return null;
+    const entry = JSON.parse(stored) as Partial<SettingsCacheEntry>;
+    if (
+      typeof entry.fetchedAt !== 'number'
+      || !Number.isFinite(entry.fetchedAt)
+      || !entry.settings
+      || typeof entry.settings !== 'object'
+    ) return null;
+    return {
+      settings: { ...FALLBACK_SETTINGS, ...entry.settings },
+      fetchedAt: entry.fetchedAt,
+    };
+  } catch (error) {
+    console.warn('Cache pengaturan website tidak dapat dibaca.', error);
+    return null;
+  }
+}
+
+let settingsCache = readSettingsCache();
+let settingsRequest: Promise<SiteSettings | null> | null = null;
+const settingsListeners = new Set<(settings: SiteSettings) => void>();
+
+function publishSettings(settings: SiteSettings) {
+  settingsListeners.forEach((listener) => listener(settings));
+}
+
+async function loadSettings(forceRefresh = false): Promise<SiteSettings | null> {
+  const cacheAge = settingsCache ? Date.now() - settingsCache.fetchedAt : Number.POSITIVE_INFINITY;
+  if (!forceRefresh && settingsCache && cacheAge >= 0 && cacheAge < SETTINGS_CACHE_TTL_MS) {
+    return settingsCache.settings;
+  }
+  if (settingsRequest) return settingsRequest;
+
+  settingsRequest = (async () => {
+    const { data, error } = await supabase.from('site_settings').select('*').eq('id', 1).maybeSingle();
+    if (error) {
+      console.error('Gagal memuat pengaturan website.', error);
+      return settingsCache?.settings ?? null;
+    }
+    if (!data) return settingsCache?.settings ?? null;
+
+    const settings = { ...FALLBACK_SETTINGS, ...(data as Partial<SiteSettings>) };
+    settingsCache = { settings, fetchedAt: Date.now() };
+    publishSettings(settings);
+    try {
+      window.sessionStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settingsCache));
+    } catch (cacheError) {
+      console.warn('Cache pengaturan website tidak dapat disimpan.', cacheError);
+    }
+    return settings;
+  })().finally(() => {
+    settingsRequest = null;
+  });
+
+  return settingsRequest;
+}
+
 export function useSiteSettings() {
-  const [settings, setSettings] = useState<SiteSettings>(FALLBACK_SETTINGS);
-  const [loading, setLoading] = useState(true);
+  const [settings, setSettings] = useState<SiteSettings>(() => settingsCache?.settings ?? FALLBACK_SETTINGS);
+  const [loading, setLoading] = useState(() => !settingsCache);
   const mounted = useRef(false);
 
   useEffect(() => {
+    let active = true;
     mounted.current = true;
-    return () => { mounted.current = false; };
+    const updateSettings = (value: SiteSettings) => {
+      if (!active) return;
+      setSettings(value);
+      setLoading(false);
+    };
+    settingsListeners.add(updateSettings);
+    if (settingsCache) updateSettings(settingsCache.settings);
+
+    void loadSettings().then((value) => {
+      if (!active) return;
+      if (value) setSettings(value);
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+      mounted.current = false;
+      settingsListeners.delete(updateSettings);
+    };
   }, []);
 
   const refreshSettings = useCallback(async () => {
-    const { data, error } = await supabase.from('site_settings').select('*').eq('id', 1).maybeSingle();
-    if (error) console.error('Gagal memuat pengaturan website.', error);
-    if (mounted.current && data) setSettings({ ...FALLBACK_SETTINGS, ...(data as Partial<SiteSettings>) });
-    if (mounted.current) setLoading(false);
+    const value = await loadSettings(true);
+    if (mounted.current) {
+      if (value) setSettings(value);
+      setLoading(false);
+    }
   }, []);
-
-  useEffect(() => { void refreshSettings(); }, [refreshSettings]);
 
   return { settings, loading, refreshSettings };
 }
