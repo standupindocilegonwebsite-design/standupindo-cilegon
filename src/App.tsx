@@ -67,11 +67,31 @@ function updateSeo(path: string, siteName: string) {
     setNoIndexMetadata(`Member Area | ${siteName}`, `Masuk ke area Member ${siteName}.`);
     return;
   }
+  if (path === '/tiket') {
+    setNoIndexMetadata(`Akses Tiket | ${siteName}`, `Masuk untuk mengakses tiket Event ${siteName}.`);
+    return;
+  }
+  if (/^\/open-mic\/[^/]+\/daftar$/.test(path)) {
+    setNoIndexMetadata(`Pendaftaran Open Mic | ${siteName}`, `Formulir pendaftaran Open Mic ${siteName}.`);
+    return;
+  }
+  if (/^\/event\/[^/]+\/daftar$/.test(path)) {
+    setNoIndexMetadata(`Pendaftaran Event | ${siteName}`, `Formulir pendaftaran Event ${siteName}.`);
+    return;
+  }
+  if (/^\/event\/[^/]+\/tiket$/.test(path)) {
+    setNoIndexMetadata(`Pilih Tiket Event | ${siteName}`, `Pilih tiket Event ${siteName}.`);
+    return;
+  }
+  if (/^\/event\/[^/]+\/tiket\/[^/]+$/.test(path)) {
+    setNoIndexMetadata(`Akses Tiket Event | ${siteName}`, `Lanjutkan pemesanan tiket Event ${siteName}.`);
+    return;
+  }
 
   const pages: Record<string, { title: string; description: string }> = {
     '/': {
       title: `${siteName} | Komunitas Stand Up Comedy Cilegon`,
-      description: 'Standupindo Cilegon adalah komunitas stand up comedy di Cilegon, Banten. Temukan jadwal open mic, profil komika lokal, acara komedi, dokumentasi panggung, dan informasi bergabung bersama komunitas.',
+      description: 'Komunitas stand up comedy di Cilegon, Banten. Temukan jadwal open mic dan event, profil komika, dokumentasi panggung, serta cara bergabung.',
     },
     '/open-mic': {
       title: `Open Mic Cilegon | Jadwal dan Pendaftaran | ${siteName}`,

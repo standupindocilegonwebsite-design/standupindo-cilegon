@@ -64,6 +64,10 @@ export function AnnualRecapPage({ router, year }: { router: Router; year: string
         path: `/recap/${recap.year}`,
         title: `Annual Recap ${recap.year} | Standupindo Cilegon`,
         description: seoDescription(recap.closing_narrative, `Lihat kilas balik kegiatan, panggung, dan cerita Standupindo Cilegon pada ${recap.year}.`),
+        breadcrumbs: [
+          { name: 'Beranda', path: '/' },
+          { name: `Annual Recap ${recap.year}`, path: `/recap/${recap.year}` },
+        ],
       });
 
       const requestRevision = ++statsRequestRevision.current;

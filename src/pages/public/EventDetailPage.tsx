@@ -16,7 +16,7 @@ import { NoSmokeAreaNotice } from '@/components/ui/NoSmokeAreaNotice';
 import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 import { PartnerMarqueeCollection } from '@/components/ui/PartnerMarquee';
 import { formatDate, formatPrice, getEventStatus, safeExternalUrl } from '@/lib/format';
-import { seoDescription, setPageMetadata } from '@/lib/seo';
+import { createEventStructuredData, seoDescription, setPageMetadata } from '@/lib/seo';
 import { useAuth } from '@/lib/auth-context';
 
 interface Props {
@@ -224,6 +224,7 @@ export function EventDetailPage({ router, slug }: Props) {
       setEvent(ev);
 
       if (ev) {
+        let publicTicketOfferings: PublicTicketOffering[] = [];
         if (notificationParticipantId) {
           const { data: participant, error: participantError } = await supabase.from('event_participants')
             .select('id, registration_id, status')
@@ -249,8 +250,9 @@ export function EventDetailPage({ router, slug }: Props) {
           try {
             const offerings = await fetchPublicTicketOfferings(ev.id);
             offerings.sort((first, second) => first.sort_order - second.sort_order || first.price - second.price);
+            publicTicketOfferings = offerings.filter((ticket) => ticket.available_public);
             setTickets(offerings);
-            hasTicketOfferings = offerings.length > 0;
+            hasTicketOfferings = publicTicketOfferings.length > 0;
             setTicketLoadError('');
           } catch (ticketError) {
             console.error('Ketersediaan tiket untuk event gagal dimuat.', ticketError);
@@ -308,6 +310,29 @@ export function EventDetailPage({ router, slug }: Props) {
             ? `${ev.title} di ${ev.venue}, ${ev.location}. Lihat jadwal, informasi acara, dan tiket yang tersedia bersama Standupindo Cilegon.`
             : `${ev.title} di ${ev.venue}, ${ev.location}. Lihat jadwal dan informasi acara bersama Standupindo Cilegon.`),
           image: ev.poster,
+          structuredData: createEventStructuredData({
+            path: `/event/${encodeURIComponent(ev.slug)}`,
+            title: ev.title,
+            description: seoDescription(ev.description, `${ev.title} di ${ev.venue}, ${ev.location}. Informasi acara bersama Standupindo Cilegon.`),
+            image: ev.poster,
+            date: ev.date,
+            time: ev.time,
+            venue: ev.venue,
+            location: ev.location,
+            status: getEventStatus(ev.status, ev.date),
+            isAccessibleForFree: ev.ticket_sales_mode === 'free',
+            offers: publicTicketOfferings.map((ticket) => ({
+              name: ticket.name,
+              price: ticket.price,
+              inStock: ticket.available_public && !ticket.sold_out && !ticket.temporarily_unavailable
+                && (ticket.remaining_tickets === null || ticket.remaining_tickets > 0),
+            })),
+          }),
+          breadcrumbs: [
+            { name: 'Beranda', path: '/' },
+            { name: 'Event', path: '/event' },
+            { name: ev.title, path: `/event/${encodeURIComponent(ev.slug)}` },
+          ],
         });
       }
       setLoading(false);

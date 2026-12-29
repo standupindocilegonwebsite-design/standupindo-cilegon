@@ -144,6 +144,22 @@ export function KomikaDetailPage({ router, slug }: Props) {
           title: `${stageName} | Komika Cilegon | Standupindo Cilegon`,
           description: seoDescription(k.bio, `Kenali ${stageName}, komika dari Standupindo Cilegon di Cilegon, Banten.`),
           image: k.photo_card || k.photo,
+          openGraphType: 'profile',
+          structuredData: {
+            '@type': 'Person',
+            name: stageName,
+            description: seoDescription(k.bio, `Kenali ${stageName}, komika dari Standupindo Cilegon di Cilegon, Banten.`),
+            ...(k.photo_card || k.photo ? { image: new URL(k.photo_card || k.photo!, 'https://www.standupindocilegon.id').toString() } : {}),
+            url: `https://www.standupindocilegon.id/komika/${encodeURIComponent(k.slug)}`,
+            sameAs: [k.instagram_url, k.tiktok_url, k.youtube_url]
+              .map((url) => safeExternalUrl(url))
+              .filter((url): url is string => Boolean(url)),
+          },
+          breadcrumbs: [
+            { name: 'Beranda', path: '/' },
+            { name: 'Komika', path: '/komika' },
+            { name: stageName, path: `/komika/${encodeURIComponent(k.slug)}` },
+          ],
         });
       } catch (error) {
         console.error('KomikaDetailPage query crashed', error);
@@ -205,7 +221,7 @@ export function KomikaDetailPage({ router, slug }: Props) {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Komika</p>
-                  <h1 className="mt-1.5 break-words text-xl font-extrabold leading-tight tracking-[-0.04em] text-slate-900 sm:text-2xl md:mt-2 md:text-3xl">{stageName}</h1>
+                  <h2 className="mt-1.5 break-words text-xl font-extrabold leading-tight tracking-[-0.04em] text-slate-900 sm:text-2xl md:mt-2 md:text-3xl">{stageName}</h2>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <ShareButton

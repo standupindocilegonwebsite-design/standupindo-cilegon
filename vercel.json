@@ -6,7 +6,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber)"
+          "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*"
         }
       ],
       "destination": "/api/public-preview?type=open-mic&slug=:slug"
@@ -17,10 +17,32 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber)"
+          "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*"
         }
       ],
       "destination": "/api/public-preview?type=event&slug=:slug"
+    },
+    {
+      "source": "/event/:slug/dokumentasi",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*"
+        }
+      ],
+      "destination": "/api/public-preview?type=event-documentation&slug=:slug"
+    },
+    {
+      "source": "/recap/:year",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*"
+        }
+      ],
+      "destination": "/api/public-preview?type=recap&slug=:year"
     },
     {
       "source": "/komika/:slug",
@@ -28,15 +50,183 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber)"
+          "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*"
         }
       ],
       "destination": "/api/komika/:slug"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=home"
+    },
+    {
+      "source": "/open-mic",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=open-mic"
+    },
+    {
+      "source": "/event",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=event"
+    },
+    {
+      "source": "/komika",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=komika"
+    },
+    {
+      "source": "/more",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=more"
+    },
+    {
+      "source": "/more/tentang",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=about"
+    },
+    {
+      "source": "/more/kerja-sama",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=partnership"
+    },
+    {
+      "source": "/more/kontak",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=contact"
+    },
+    {
+      "source": "/more/gabung",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=join"
+    },
+    {
+      "source": "/panduan",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=panduan"
+    },
+    {
+      "source": "/syarat-ketentuan",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=terms"
+    },
+    {
+      "source": "/kebijakan-privasi",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*" }],
+      "destination": "/api/public-preview?type=page&slug=privacy"
     },
     { "source": "/sitemap.xml", "destination": "/api/sitemap.xml" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
+    {
+      "source": "/tiket/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/open-mic/:slug/daftar",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/event/:slug/daftar",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/event/:slug/tiket",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/event/:slug/tiket/:ticketId",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/admin/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/member",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/member/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/evaluator",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/evaluator/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/stage/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
     {
       "source": "/assets/(.*)",
       "headers": [

@@ -18,7 +18,7 @@ import { Modal } from '@/components/ui/Modal';
 import { NoSmokeAreaNotice } from '@/components/ui/NoSmokeAreaNotice';
 import { ShareLineupModal } from '@/components/open-mic/ShareLineupModal';
 import { useSiteSettings } from '@/lib/useSiteSettings';
-import { seoDescription, setPageMetadata } from '@/lib/seo';
+import { createEventStructuredData, seoDescription, setPageMetadata } from '@/lib/seo';
 import { useAuth } from '@/lib/auth-context';
 
 interface Props {
@@ -144,6 +144,22 @@ export function OpenMicDetailPage({ router, slug, showFloatingRegister = false, 
           title: `${m.title} | Open Mic Cilegon | Standupindo Cilegon`,
           description: seoDescription(m.description, `${m.title}, panggung open mic di ${m.venue}, Cilegon. Lihat jadwal, informasi, dan pendaftaran bersama Standupindo Cilegon.`),
           image: m.poster,
+          structuredData: createEventStructuredData({
+            path: `/open-mic/${encodeURIComponent(m.slug || m.id)}`,
+            title: m.title,
+            description: seoDescription(m.description, `${m.title}, panggung open mic di ${m.venue}, Cilegon. Informasi resmi dari Standupindo Cilegon.`),
+            image: m.poster,
+            date: m.date,
+            time: m.time,
+            venue: m.venue,
+            location: m.location,
+            status: getOpenMicStatus(m.status, m.date),
+          }),
+          breadcrumbs: [
+            { name: 'Beranda', path: '/' },
+            { name: 'Open Mic', path: '/open-mic' },
+            { name: m.title, path: `/open-mic/${encodeURIComponent(m.slug || m.id)}` },
+          ],
         });
       }
       setLoading(false);

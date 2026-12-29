@@ -69,6 +69,12 @@ export function EventDocumentationPage({ router, slug, settings }: EventDocument
               title: `Dokumentasi ${publishedEvent.title} | Standupindo Cilegon`,
               description: seoDescription(publishedEvent.description, `Foto dan dokumentasi panggung ${publishedEvent.title} bersama Standupindo Cilegon.`),
               image: publishedEvent.poster,
+              breadcrumbs: [
+                { name: 'Beranda', path: '/' },
+                { name: 'Event', path: '/event' },
+                { name: publishedEvent.title, path: `/event/${encodeURIComponent(publishedEvent.slug)}` },
+                { name: 'Dokumentasi', path: `/event/${encodeURIComponent(publishedEvent.slug)}/dokumentasi` },
+              ],
             });
           }
           setFailedImages(new Set());
