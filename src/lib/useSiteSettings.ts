@@ -58,10 +58,37 @@ Waktu terus berjalan. Orang-orang datang dan pergi, pengalaman bertambah, dan ba
 
 const SETTINGS_CACHE_KEY = 'standupindo-site-settings-v1';
 const SETTINGS_CACHE_TTL_MS = 5 * 60 * 1000;
+const HOME_HERO_PRELOAD_ID = 'home-hero-image-preload';
 
 interface SettingsCacheEntry {
   settings: SiteSettings;
   fetchedAt: number;
+}
+
+function preloadHomeHeroImage(settings: SiteSettings) {
+  if (typeof window === 'undefined' || window.location.pathname !== '/') return;
+
+  const source = settings.home_hero_watermark_url?.trim() || settings.logo_url?.trim();
+  if (!source) return;
+
+  let imageUrl: URL;
+  try {
+    imageUrl = new URL(source, window.location.origin);
+  } catch {
+    return;
+  }
+  if (imageUrl.protocol !== 'https:' && imageUrl.origin !== window.location.origin) return;
+
+  const existingLink = document.querySelector<HTMLLinkElement>(`link#${HOME_HERO_PRELOAD_ID}`);
+  if (existingLink?.href === imageUrl.href) return;
+
+  const link = existingLink ?? document.createElement('link');
+  link.id = HOME_HERO_PRELOAD_ID;
+  link.rel = 'preload';
+  link.as = 'image';
+  link.href = imageUrl.href;
+  link.setAttribute('fetchpriority', 'high');
+  if (!existingLink) document.head.append(link);
 }
 
 function readSettingsCache(): SettingsCacheEntry | null {
@@ -87,10 +114,12 @@ function readSettingsCache(): SettingsCacheEntry | null {
 }
 
 let settingsCache = readSettingsCache();
+if (settingsCache) preloadHomeHeroImage(settingsCache.settings);
 let settingsRequest: Promise<SiteSettings | null> | null = null;
 const settingsListeners = new Set<(settings: SiteSettings) => void>();
 
 function publishSettings(settings: SiteSettings) {
+  preloadHomeHeroImage(settings);
   settingsListeners.forEach((listener) => listener(settings));
 }
 
@@ -135,6 +164,7 @@ export function useSiteSettings() {
     mounted.current = true;
     const updateSettings = (value: SiteSettings) => {
       if (!active) return;
+      preloadHomeHeroImage(value);
       setSettings(value);
       setLoading(false);
     };
