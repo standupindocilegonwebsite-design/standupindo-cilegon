@@ -36,7 +36,27 @@ function setMeta(attribute: 'name' | 'property', key: string, value: string) {
   element.content = value;
 }
 
+function updateSiteWebPageSchema(value: Record<string, unknown> | null): boolean {
+  const siteSchema = document.getElementById('site-schema');
+  if (!(siteSchema instanceof HTMLScriptElement)) return false;
+  const schema = JSON.parse(siteSchema.textContent || '{"@graph":[]}') as {
+    '@graph'?: Array<Record<string, unknown>>;
+    [key: string]: unknown;
+  };
+  const graph = Array.isArray(schema['@graph']) ? schema['@graph'] : [];
+  schema['@graph'] = [
+    ...graph.filter((item) => item['@type'] !== 'WebPage'),
+    ...(value ? [value] : []),
+  ];
+  siteSchema.textContent = JSON.stringify(schema);
+  return true;
+}
+
 function setJsonLd(id: string, value: Record<string, unknown> | null) {
+  if (id === 'seo-webpage-schema' && updateSiteWebPageSchema(value)) {
+    document.getElementById(id)?.remove();
+    return;
+  }
   const existing = document.getElementById(id);
   if (!value) {
     existing?.remove();

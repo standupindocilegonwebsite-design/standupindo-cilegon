@@ -53,7 +53,7 @@
           "value": ".*(Googlebot|googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|Applebot|facebookexternalhit|FacebookExternalHit|Facebot|Twitterbot|WhatsApp|WhatsAppBot|TelegramBot|telegrambot|LinkedInBot|Discordbot|Slackbot|SkypeUriPreview|Pinterest|Viber).*"
         }
       ],
-      "destination": "/api/komika/:slug"
+      "destination": "/api/komika?slug=:slug"
     },
     {
       "source": "/",

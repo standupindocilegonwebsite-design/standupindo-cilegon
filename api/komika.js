@@ -5,7 +5,7 @@ import {
   plainText,
   safePublicUrl,
   sendSeoPreview,
-} from '../../lib/seo-preview.js';
+} from '../lib/seo-preview.js';
 
 function sendText(response, status, message, isHeadRequest) {
   response.setHeader('Content-Type', 'text/plain; charset=utf-8');
