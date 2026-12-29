@@ -14,6 +14,7 @@ const TYPES = [
   'Event Collaboration',
   'Venue Partnership',
   'Media Partnership',
+  'Community Partnership',
 ];
 
 export function PartnershipPage({ router, settings }: { router: Router; settings: SiteSettings }) {
@@ -52,11 +53,8 @@ export function PartnershipPage({ router, settings }: { router: Router; settings
           <div data-scroll-reveal className="scroll-reveal overflow-hidden rounded-[30px] border border-slate-200 bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.14),_transparent_35%),linear-gradient(180deg,_#ffffff_0%,_#f8fbff_100%)] p-4 shadow-[0_18px_45px_rgba(15,23,42,0.06)] sm:p-6">
             <div className="rounded-[24px] border border-slate-200 bg-white/90 p-4 shadow-[0_10px_25px_rgba(15,23,42,0.04)] sm:p-5">
               <div className="flex items-center gap-4">
-                <button onClick={() => setLogoLightbox(true)} aria-label="Lihat logo Standupindo Cilegon" className="group relative block shrink-0">
-                  <div className="absolute -inset-1 rounded-[24px] bg-gradient-to-br from-blue-200/80 to-yellow-100/80 blur-sm opacity-80" />
-                  <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-[22px] border border-blue-100 bg-white shadow-[0_12px_28px_rgba(29,94,219,0.1)] transition-transform duration-200 group-hover:scale-[1.02]">
-                    <img src={logoSrc} alt={`Logo ${settings.site_name}`} className="h-12 w-12 object-contain sm:h-14 sm:w-14" />
-                  </div>
+                <button onClick={() => setLogoLightbox(true)} aria-label="Lihat logo Standupindo Cilegon" className="group relative block shrink-0 transition-transform duration-200 hover:scale-[1.03]">
+                  <img src={logoSrc} alt={`Logo ${settings.site_name}`} className="h-16 w-16 object-contain sm:h-[4.5rem] sm:w-[4.5rem]" />
                 </button>
 
                 <div className="min-w-0 flex-1">
@@ -80,12 +78,16 @@ export function PartnershipPage({ router, settings }: { router: Router; settings
                 </p>
               </div>
 
-              <div className="mt-6">
-                <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Potensi Kerja Sama</h2>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {TYPES.map((t) => <span key={t} className="chip">{t}</span>)}
-                </div>
-              </div>
+              <section aria-labelledby="partnership-types-heading" className="mt-6 rounded-[22px] border border-blue-100 bg-white p-3.5 shadow-[0_8px_22px_rgba(37,99,235,0.04)] sm:p-4">
+                <h2 id="partnership-types-heading" className="text-center text-xs font-bold uppercase tracking-[0.18em] text-slate-700">Potensi Kerja Sama</h2>
+                <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {TYPES.map((type) => (
+                    <li key={type} className="flex min-h-10 items-center justify-center rounded-full border border-blue-100 bg-blue-50 px-3 py-2 text-center text-xs font-semibold leading-tight text-blue-700 sm:text-sm">
+                      {type}
+                    </li>
+                  ))}
+                </ul>
+              </section>
 
               <div className="mt-8 mb-5 text-center">
                 <h2 className="text-xl font-black tracking-[-0.03em] text-slate-900">Yang Pernah Mendukung</h2>

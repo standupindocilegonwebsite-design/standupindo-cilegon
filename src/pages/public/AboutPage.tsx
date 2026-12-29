@@ -51,10 +51,8 @@ export function AboutPage({ router, settings }: { router: Router; settings: Site
           <div className="mx-auto mt-8 max-w-2xl text-center">
             <div data-scroll-reveal className="scroll-reveal overflow-hidden rounded-[30px] border border-slate-200 bg-[radial-gradient(circle_at_top,_rgba(96,165,250,0.12),_transparent_42%),linear-gradient(180deg,_#ffffff_0%,_#f8fbff_100%)] p-4 shadow-[0_18px_45px_rgba(15,23,42,0.06)] sm:p-6">
               <div className="rounded-[24px] border border-blue-100 bg-white/90 p-5 shadow-[0_10px_25px_rgba(37,99,235,0.06)]">
-                <button onClick={() => setLogoLightbox(true)} aria-label="Lihat logo Standupindo Cilegon" className="group mx-auto block">
-                  <div className="relative mx-auto flex h-24 w-24 items-center justify-center overflow-hidden rounded-[26px] border border-blue-100 bg-white shadow-[0_12px_28px_rgba(29,94,219,0.12)] transition-transform duration-200 group-hover:scale-[1.02]">
-                    <img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt={`Logo ${settings.site_name}`} className="h-16 w-16 object-contain" />
-                  </div>
+                <button onClick={() => setLogoLightbox(true)} aria-label="Lihat logo Standupindo Cilegon" className="group mx-auto block transition-transform duration-200 hover:scale-[1.03]">
+                  <img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt={`Logo ${settings.site_name}`} className="h-24 w-24 object-contain sm:h-28 sm:w-28" />
                 </button>
                 <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">Community</p>
                 <h2 className="mt-1 text-2xl font-black tracking-[-0.04em] text-slate-900 sm:text-3xl">{settings.site_name}</h2>

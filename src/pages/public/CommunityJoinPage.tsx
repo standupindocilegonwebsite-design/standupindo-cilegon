@@ -76,7 +76,7 @@ export function CommunityJoinPage({ router }: { router: Router }) {
           ) : (
             <form data-scroll-reveal onSubmit={submit} className="scroll-reveal card space-y-4 p-4 sm:p-6">
               <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-blue-100"><img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt="Logo Standupindo Cilegon" className="h-8 w-8 object-contain" /></span>
+                <img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt="Logo Standupindo Cilegon" className="h-12 w-12 shrink-0 object-contain" />
                 <div><h2 className="font-bold text-slate-900">Kenalan dengan kami</h2><p className="text-xs text-slate-500 sm:text-sm">Isi data singkat untuk bergabung.</p></div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -97,7 +97,7 @@ export function CommunityJoinPage({ router }: { router: Router }) {
                       onClick={() => toggleInterest(interest)}
                       className={`flex min-h-10 min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${selected ? 'border-blue-700 bg-blue-700 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'}`}
                     >
-                      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${selected ? 'border-white/70 bg-white/15' : 'border-slate-300 bg-white'}`}>
+                      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${selected ? 'border-green-600 bg-green-600 text-white' : 'border-slate-300 bg-white'}`}>
                         {selected && <Check className="h-3 w-3" aria-hidden="true" />}
                       </span>
                       <span className="truncate">{interest}</span>
