@@ -23,6 +23,7 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
     const mobileTouchDevice = document.documentElement.classList.contains('mobile-touch-device');
     const iosTouchDevice = document.documentElement.classList.contains('ios-touch-device');
     let animationFrame = 0;
+    let clearanceFrame = 0;
     let baselineViewportHeight = visualViewport?.height ?? window.innerHeight;
     let keyboardOpen = false;
     let keyboardViewportHeight: number | null = null;
@@ -41,6 +42,16 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
       const occupiedTop = indicatorTop === undefined ? navBounds.top : Math.min(navBounds.top, indicatorTop);
       const clearance = Math.max(0, window.innerHeight - occupiedTop) + 12;
       document.documentElement.style.setProperty('--mobile-nav-clearance', `${Math.ceil(clearance)}px`);
+    };
+
+    const scheduleNavClearance = () => {
+      cancelAnimationFrame(clearanceFrame);
+      clearanceFrame = requestAnimationFrame(() => {
+        clearanceFrame = requestAnimationFrame(() => {
+          clearanceFrame = 0;
+          updateNavClearance();
+        });
+      });
     };
 
     const handleFocusIn = () => {
@@ -88,7 +99,7 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
         const bottomInset = iosTouchDevice ? 0 : Math.max(0, window.innerHeight - visualBottom);
         nav.style.setProperty('--mobile-nav-viewport-inset', `${hideNavigation ? 0 : bottomInset}px`);
         if (hideNavigation) return;
-        updateNavClearance();
+        scheduleNavClearance();
       });
     };
 
@@ -99,7 +110,6 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
     }
 
     updateViewportInset();
-    updateNavClearance();
     window.addEventListener('resize', updateViewportInset);
     window.addEventListener('orientationchange', updateViewportInset);
     window.addEventListener('pageshow', updateViewportInset);
@@ -111,6 +121,7 @@ export function MobileBottomNavPortal({ children, className, ariaLabel }: Mobile
 
     return () => {
       cancelAnimationFrame(animationFrame);
+      cancelAnimationFrame(clearanceFrame);
       resizeObserver.disconnect();
       document.body.classList.remove('mobile-keyboard-open');
       document.documentElement.style.removeProperty('--mobile-nav-clearance');

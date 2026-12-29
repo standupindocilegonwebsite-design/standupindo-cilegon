@@ -84,7 +84,6 @@ export function AnimatedBottomNav({
     const indicator = indicatorRef.current;
     if (shape) resizeObserver.observe(shape);
     if (indicator) resizeObserver.observe(indicator);
-    updateWaveDepth();
     return () => resizeObserver.disconnect();
   }, [items.length]);
 
