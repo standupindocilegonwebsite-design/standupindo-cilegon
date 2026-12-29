@@ -319,7 +319,7 @@ export function ShareHomeOpenMicRankingModal({ open, onClose, rankings, year }: 
     setError('');
     setFeedback('');
     setImage(null);
-    void createRankingImage(rankings, year, window.location.origin, settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png')
+    void createRankingImage(rankings, year, window.location.origin, settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp')
       .then((blob) => {
         generatedImage = { blob, url: URL.createObjectURL(blob) };
         if (active) setImage(generatedImage);

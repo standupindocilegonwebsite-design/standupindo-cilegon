@@ -81,7 +81,7 @@ export function AdminLoginPage({ router }: { router: Router }) {
         <img src="/assets/images/member-login-mascot.png?v=20261216" alt="" aria-hidden="true" className="admin-login-mascot" draggable={false} />
         <div className="admin-login-brand text-center">
           <span className="site-brand-logo-light-leak relative isolate mx-auto block h-16 w-fit overflow-hidden sm:h-20">
-            <img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt="Logo Standupindo Cilegon" className="block h-full w-auto object-contain" />
+            <img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt="Logo Standupindo Cilegon" className="block h-full w-auto object-contain" />
           </span>
           <h1 className="mt-2 text-lg font-extrabold text-white">Admin Panel</h1>
           <p className="mt-1 max-w-full truncate text-xs text-blue-200">{settings.site_name}</p>
@@ -135,7 +135,7 @@ export function AdminLoginPage({ router }: { router: Router }) {
     <div className={`admin-login-page flex items-center justify-center px-4${loginPhase !== 'login' ? ' has-login-intro' : ' is-lit'}${loginPhase === 'revealing' ? ' is-revealing' : ''}`}>
       {loginPhase !== 'login' ? (
         <LoginIntro
-          logoUrl={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'}
+          logoUrl={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'}
           siteName={settings.site_name}
           areaName="Admin Panel"
           heading="Panggung siap dikelola"

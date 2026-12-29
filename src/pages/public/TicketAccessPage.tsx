@@ -386,7 +386,7 @@ export function TicketAccessPage({ router }: { router: Router }) {
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-[23%] -right-[20%] h-[34%] w-[68%] -skew-x-[38deg] border-t border-blue-400/15 bg-blue-500/10" />
           <div className="relative z-10 flex w-full flex-col items-center">
             <span className="ticket-access-logo mb-6 inline-block h-[4.5rem] w-fit sm:mb-7">
-              <img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt={settings.site_name} className="relative z-0 h-full w-auto object-contain" />
+              <img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt={settings.site_name} className="relative z-0 h-full w-auto object-contain" />
             </span>
             <section className="relative w-full max-w-[580px] overflow-hidden rounded-[22px] bg-gradient-to-br from-white via-[#f8fbff] to-[#edf5ff] px-6 py-7 shadow-[0_24px_60px_rgba(0,10,28,0.35)] sm:rounded-[24px] sm:px-11 sm:py-11">
               <div aria-hidden="true" className="pointer-events-none absolute -left-1 top-0 h-[68px] w-[68px] bg-gradient-to-br from-blue-500 to-blue-400 [clip-path:polygon(0_0,100%_0,0_100%)]" />

@@ -12,7 +12,7 @@ export function EmptyEventState({ action }: Props) {
         <div className="empty-event-beam empty-event-beam-left" />
         <div className="empty-event-beam empty-event-beam-right" />
         <div className="empty-event-rug" />
-        <img src="/assets/images/open-mic-empty-performer.png" alt="" className="empty-event-performer" />
+        <img src="/assets/images/open-mic-empty-performer.webp" alt="" width={1240} height={1269} className="empty-event-performer" />
         <div className="empty-event-audience empty-event-audience-back">
           <span /><span /><span /><span /><span /><span /><span />
         </div>

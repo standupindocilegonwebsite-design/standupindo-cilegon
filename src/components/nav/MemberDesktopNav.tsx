@@ -30,7 +30,7 @@ export function MemberDesktopNav({ router, settings, sticky = true, compact = fa
       <div className={`container-app flex items-center justify-between ${compact ? 'h-14 md:h-16' : 'h-16 md:h-[4.5rem]'}`}>
         <button onClick={() => router.navigate('/member')} className="group flex min-w-0 items-center gap-2.5 sm:gap-3" aria-label="Member Area">
           <span className="site-brand-logo-light-leak relative isolate block h-12 w-auto shrink-0 overflow-hidden transition-transform duration-200 group-hover:scale-[1.03] sm:h-14">
-            <img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt={settings.site_name} className="block h-full w-auto object-contain" />
+            <img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt={settings.site_name} className="block h-full w-auto object-contain" />
           </span>
           <span className="flex min-w-0 flex-col text-left leading-tight">
             <span className={`${compact ? 'text-[12px] sm:text-[14px]' : 'text-[13px] sm:text-[15px]'} font-black tracking-[0.02em] text-white`}>MEMBER <span className="text-blue-100">AREA</span></span>

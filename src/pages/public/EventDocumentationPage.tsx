@@ -16,7 +16,7 @@ interface EventDocumentationPageProps {
 type PublicEventDocumentation = Pick<EventItem, 'slug' | 'title' | 'description' | 'poster' | 'date' | 'venue' | 'location' | 'documentation_photos'>;
 
 const MAX_DOCUMENTATION_PHOTOS = 15;
-const FALLBACK_LOGO = '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png';
+const FALLBACK_LOGO = '/assets/images/Logo-Standupindo-Cilegon-Biru.webp';
 const HERO_MOTION_TARGETS = [
   'scale(1.1) translate3d(-1%, 0.8%, 0)',
   'scale(1.045) translate3d(1%, 0, 0)',

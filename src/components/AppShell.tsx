@@ -141,7 +141,7 @@ export function AppShell({ router, settings, children }: AppShellProps) {
             <div className="md:col-span-2">
               <div className="flex items-center gap-2.5">
                 <span className="site-brand-logo-light-leak relative isolate block h-12 w-auto shrink-0 overflow-hidden sm:h-14">
-                  <img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt={settings.site_name} width={640} height={859} className="block h-full w-auto object-contain" />
+                  <img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt={settings.site_name} width={640} height={859} className="block h-full w-auto object-contain" />
                 </span>
                 <span className="max-w-[14rem] truncate text-sm font-extrabold leading-tight tracking-tight text-slate-900">
                   <span className="sm:hidden">
@@ -169,7 +169,7 @@ export function AppShell({ router, settings, children }: AppShellProps) {
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Navigasi</h4>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Navigasi</h3>
               <ul className="mt-2 space-y-1">
                 {NAV.map((n) => (
                   <li key={n.to}>
@@ -182,7 +182,7 @@ export function AppShell({ router, settings, children }: AppShellProps) {
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Kontak</h4>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Kontak</h3>
               <ul className="mt-2 space-y-1 text-sm text-slate-600">
                 <li className="flex items-start gap-2">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />

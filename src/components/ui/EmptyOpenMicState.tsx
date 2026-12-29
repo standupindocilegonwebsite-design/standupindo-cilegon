@@ -25,7 +25,7 @@ export function EmptyOpenMicState({ action }: Props) {
             <p className="empty-open-mic-smoke">🚭 No Smoke Area</p>
           </div>
         </div>
-        <img src="/assets/images/open-mic-empty-performer.png" alt="" className="empty-open-mic-performer" />
+        <img src="/assets/images/open-mic-empty-performer.webp" alt="" width={1240} height={1269} className="empty-open-mic-performer" />
       </div>
       <div className="empty-open-mic-copy">
         {action && <div className="mt-2">{action}</div>}

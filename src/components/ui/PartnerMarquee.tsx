@@ -120,7 +120,7 @@ export function PartnerMarquee({ partners, category, showCategoryLabel = true }:
               <div key={`${partner.id}-${index}`} className="partner-marquee-item" role="listitem" aria-hidden={duplicate}>
                 <div className="partner-marquee-logo">
                   {partner.logo_url
-                    ? <img src={partner.logo_url} alt={duplicate ? '' : partner.name} loading="lazy" draggable={false} />
+                    ? <img src={partner.logo_url} alt={duplicate ? '' : partner.name} width={112} height={112} loading="lazy" decoding="async" draggable={false} />
                     : <span aria-hidden="true">{partner.name.trim().slice(0, 2).toUpperCase()}</span>}
                 </div>
               </div>

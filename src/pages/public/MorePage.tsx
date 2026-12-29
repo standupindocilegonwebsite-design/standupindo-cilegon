@@ -16,7 +16,7 @@ const ITEMS = [
 export function MorePage({ router, settings }: { router: Router; settings: SiteSettings }) {
   const [logoLightbox, setLogoLightbox] = useState(false);
   useRestoreScrollPosition(router);
-  const logoSrc = settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png';
+  const logoSrc = settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp';
 
   return (
     <div className="animate-fade-in">

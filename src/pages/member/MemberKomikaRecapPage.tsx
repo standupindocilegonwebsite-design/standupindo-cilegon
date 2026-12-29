@@ -161,7 +161,7 @@ export function MemberKomikaRecapPage({ router }: { router: Router }) {
   const { user } = useAuth();
   const { settings } = useSiteSettings();
   const receiptRef = useRef<HTMLElement | null>(null);
-  const [receiptLogo, setReceiptLogo] = useState(settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png');
+  const [receiptLogo, setReceiptLogo] = useState(settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp');
   const [receiptLogoError, setReceiptLogoError] = useState('');
   const [profile, setProfile] = useState<RecapProfile | null>(null);
   const [sources, setSources] = useState<RecapSources | null>(null);
@@ -182,7 +182,7 @@ export function MemberKomikaRecapPage({ router }: { router: Router }) {
   const [receiptLogoReady, setReceiptLogoReady] = useState(false);
   useEffect(() => {
     let active = true;
-    void createGrayscaleLogo(settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png').then((grayscaleLogo) => {
+    void createGrayscaleLogo(settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp').then((grayscaleLogo) => {
       if (active) {
         setReceiptLogo(grayscaleLogo);
         setReceiptLogoReady(true);

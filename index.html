@@ -2,17 +2,17 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <link id="app-icon" rel="icon" type="image/png" href="/assets/images/favicon.png?v=4" />
+    <link id="app-icon" rel="icon" type="image/png" href="/assets/images/pwa-public-192.png" />
     <script>
       (() => {
         const path = window.location.pathname;
         const isAdmin = path.startsWith('/admin');
         const isMember = path.startsWith('/member');
         const app = isAdmin
-          ? { manifest: '/manifest.admin.webmanifest', icon: '/assets/images/pwa-admin.png' }
+          ? { manifest: '/manifest.admin.webmanifest', icon: '/assets/images/pwa-admin-192.png' }
           : isMember
-            ? { manifest: '/manifest.member.webmanifest', icon: '/assets/images/pwa-member.png' }
-            : { manifest: '/manifest.public.webmanifest', icon: '/assets/images/pwa-public.png' };
+          ? { manifest: '/manifest.member.webmanifest', icon: '/assets/images/pwa-member-192.png' }
+          : { manifest: '/manifest.public.webmanifest', icon: '/assets/images/pwa-public-192.png' };
         const icon = document.getElementById('app-icon');
         if (icon) icon.setAttribute('href', app.icon);
         const link = document.createElement('link');

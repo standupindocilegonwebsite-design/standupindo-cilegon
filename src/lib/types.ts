@@ -469,4 +469,4 @@ export interface SiteSettings {
   merch_banner_enabled?: boolean;
 }
 
-export const LOGO_URL = '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png';
+export const LOGO_URL = '/assets/images/Logo-Standupindo-Cilegon-Biru.webp';

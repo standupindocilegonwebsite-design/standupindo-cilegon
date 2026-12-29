@@ -1,4 +1,4 @@
-const CACHE_NAME = 'standupindo-shell-v10';
+const CACHE_NAME = 'standupindo-shell-v11';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -7,16 +7,13 @@ const APP_SHELL = [
   '/manifest.admin.webmanifest',
   '/manifest.member.webmanifest',
   '/assets/images/favicon.png?v=4',
-  '/assets/images/pwa-public.png',
   '/assets/images/pwa-public-192.png',
   '/assets/images/pwa-public-512.png',
-  '/assets/images/pwa-admin.png',
   '/assets/images/pwa-admin-192.png',
   '/assets/images/pwa-admin-512.png',
-  '/assets/images/pwa-member.png',
   '/assets/images/pwa-member-192.png',
   '/assets/images/pwa-member-512.png',
-  '/assets/images/open-mic-empty-performer.png',
+  '/assets/images/open-mic-empty-performer.webp',
 ];
 
 self.addEventListener('install', (event) => {

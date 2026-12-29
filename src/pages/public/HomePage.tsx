@@ -66,9 +66,10 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
     const scrollInset = Number.isNaN(scrollPaddingLeft) ? (Number.isNaN(paddingLeft) ? 0 : paddingLeft) : scrollPaddingLeft;
     let nearestIndex = 0;
     let nearestDistance = Number.POSITIVE_INFINITY;
+    const rowLeft = row.getBoundingClientRect().left;
     Array.from(row.children).forEach((item, index) => {
       if (!(item instanceof HTMLElement)) return;
-      const itemOffset = item.getBoundingClientRect().left - row.getBoundingClientRect().left;
+      const itemOffset = item.getBoundingClientRect().left - rowLeft;
       const distance = Math.abs(itemOffset - scrollInset);
       if (distance < nearestDistance) {
         nearestDistance = distance;
@@ -111,7 +112,8 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
           const scrollPaddingLeft = Number.parseFloat(style.scrollPaddingLeft);
           const paddingLeft = Number.parseFloat(style.paddingLeft);
           const scrollInset = Number.isNaN(scrollPaddingLeft) ? (Number.isNaN(paddingLeft) ? 0 : paddingLeft) : scrollPaddingLeft;
-          const firstOffset = firstItem.getBoundingClientRect().left - row.getBoundingClientRect().left;
+          const rowLeft = row.getBoundingClientRect().left;
+          const firstOffset = firstItem.getBoundingClientRect().left - rowLeft;
           row.scrollLeft += firstOffset - scrollInset;
         }
       }
@@ -182,12 +184,14 @@ function AutoSlideRow({ children, className, intervalMs = 5000, highlightActive 
       const scrollPaddingLeft = Number.parseFloat(rowStyle.scrollPaddingLeft);
       const paddingLeft = Number.parseFloat(rowStyle.paddingLeft);
       const scrollInset = Number.isNaN(scrollPaddingLeft) ? (Number.isNaN(paddingLeft) ? 0 : paddingLeft) : scrollPaddingLeft;
-      const itemOffset = nextItem.getBoundingClientRect().left - row.getBoundingClientRect().left;
+      const rowLeft = row.getBoundingClientRect().left;
+      const itemOffset = nextItem.getBoundingClientRect().left - rowLeft;
       const target = row.scrollLeft + itemOffset - scrollInset;
       animateAutoScroll(row, target, isLoopClone ? () => {
         const firstItem = row.children[0] as HTMLElement | undefined;
         if (!firstItem) return;
-        const firstOffset = firstItem.getBoundingClientRect().left - row.getBoundingClientRect().left;
+        const rowLeft = row.getBoundingClientRect().left;
+        const firstOffset = firstItem.getBoundingClientRect().left - rowLeft;
         row.scrollLeft += firstOffset - scrollInset;
       } : undefined);
     }, intervalMs);
@@ -414,7 +418,7 @@ export function HomePage({ router }: Props) {
         <div className="hero-flag-glow hero-flag-glow-two" aria-hidden="true" />
         <div className="hero-flag-wave hero-flag-wave-one" aria-hidden="true" />
         <div className="hero-flag-wave hero-flag-wave-two" aria-hidden="true" />
-        <img src={settings.home_hero_watermark_url || settings.logo_url || '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt="" aria-hidden="true" width={640} height={859} loading="eager" fetchPriority="high" className="hero-watermark" />
+        <img src={settings.home_hero_watermark_url || settings.logo_url || '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt="" aria-hidden="true" width={640} height={859} loading="eager" fetchPriority="high" className="hero-watermark" />
 
         <div className="container-app relative z-10 py-7 sm:py-10 lg:py-16">
           <div className="max-w-2xl animate-fade-up">

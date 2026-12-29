@@ -244,7 +244,7 @@ export function TicketCheckInReportPage({ onBack }: { onBack: () => void }) {
             </section>}
         </>}
       <div className="print-sheet ticket-check-in-report-print">
-        <div className="print-brand"><img src={settings.logo_url ?? '/assets/images/Logo%20Standupindo%20Cilegon%20Biru.png'} alt="" /><div><h1>LAPORAN CHECK-IN</h1><p>{settings.site_name}</p></div></div>
+        <div className="print-brand"><img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt="" /><div><h1>LAPORAN CHECK-IN</h1><p>{settings.site_name}</p></div></div>
         <div className="ticket-check-in-report-meta">
           <p><strong>Nama Event:</strong> {printTitle}</p>
           {selectedEvent && <p><strong>Tanggal:</strong> {formatDate(selectedEvent.date)}{selectedEvent.venue ? ` · ${selectedEvent.venue}` : ''}</p>}
