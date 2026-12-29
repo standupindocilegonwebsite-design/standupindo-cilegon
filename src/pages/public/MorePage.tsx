@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Info, Handshake, MessageCircle, Users } from 'lucide-react';
+import { Info, Handshake, Share2, Users } from 'lucide-react';
 import { useRestoreScrollPosition, type Router } from '@/lib/router';
 import type { SiteSettings } from '@/lib/types';
 import { PageHeader } from '@/components/PageHeader';
@@ -10,7 +10,7 @@ const ITEMS = [
   { to: '/more/gabung', label: 'Gabung Komunitas', description: 'Jadi bagian dari komunitas Cilegon.', icon: Users },
   { to: '/more/tentang', label: 'Tentang Komunitas', description: 'Kenali Standupindo Cilegon.', icon: Info },
   { to: '/more/kerja-sama', label: 'Kerja Sama', description: 'Mari berkolaborasi bersama kami.', icon: Handshake },
-  { to: '/more/kontak', label: 'Kontak & Sosial Media', description: 'Hubungi dan ikuti kami.', icon: MessageCircle },
+  { to: '/more/kontak', label: 'Kontak & Sosial Media', description: 'Hubungi dan ikuti kami.', icon: Share2 },
 ];
 
 export function MorePage({ router, settings }: { router: Router; settings: SiteSettings }) {

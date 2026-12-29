@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, CircleX, Eye, EyeOff, KeyRound, Mail, Pencil, Phone, Save, ShieldCheck, UserRound, X } from 'lucide-react';
+import { CheckCircle2, CircleX, Eye, EyeOff, KeyRound, Mail, Pencil, Save, ShieldCheck, UserRound, X } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 import { ImageUpload } from '@/components/ui/ImageUpload';
@@ -152,7 +153,7 @@ export function AdminProfileSettingsPage({ onNotice, onBack }: { onNotice: (mess
               </div>
             </div>
             <div className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 p-3">
-              <Phone className="mt-0.5 h-4 w-4 shrink-0 text-blue-800" />
+              <WhatsAppIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#25D366]" />
               <div className="min-w-0 flex-1">
                 <label className="text-[11px] font-semibold text-slate-600" htmlFor="admin-profile-whatsapp">Nomor WhatsApp</label>
                 {profileEditing

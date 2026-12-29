@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, ChevronDown, Eye, EyeOff, KeyRound, Mail, Pencil, Phone, Power, Plus, Search, ScanLine, ShieldCheck, ShieldPlus, Ticket, Trash2, UserRound } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Eye, EyeOff, KeyRound, Mail, Pencil, Power, Plus, Search, ScanLine, ShieldCheck, ShieldPlus, Ticket, Trash2, UserRound } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { supabase } from '@/lib/supabase';
 import { AdminModal as Modal } from '@/components/admin/AdminModal';
 import { WorkspacePageHeader } from '@/components/admin/WorkspacePageHeader';
@@ -309,7 +310,7 @@ export function AdminAccountsPage({ onNotice, creatorRole = 'admin' }: { onNotic
                   return <article key={account.id} className="rounded-2xl border border-slate-200 bg-white p-4">
                     <div className="flex items-start gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><UserRound className="h-5 w-5" /></span>
-                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-extrabold text-slate-900">{account.full_name || 'Nama belum diisi'}</p><p className="mt-0.5 truncate text-xs text-slate-600">{account.email}</p><p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-slate-600"><Phone className="h-3.5 w-3.5" />{account.whatsapp || 'Nomor belum diisi'}</p></div>
+                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-extrabold text-slate-900">{account.full_name || 'Nama belum diisi'}</p><p className="mt-0.5 truncate text-xs text-slate-600">{account.email}</p><p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-slate-600"><WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" />{account.whatsapp || 'Nomor belum diisi'}</p></div>
                       <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${account.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{account.active ? 'Aktif' : 'Nonaktif'}</span>
                     </div>
                     <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2"><p className="text-xs font-bold text-blue-800">{ROLE_LABELS[account.role]}</p>{scopeLabel && <p className="mt-0.5 text-xs text-slate-600">Akses: {scopeLabel}</p>}</div>

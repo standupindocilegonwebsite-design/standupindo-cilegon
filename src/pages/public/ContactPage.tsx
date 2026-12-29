@@ -1,9 +1,10 @@
-import { Instagram, MapPin, MessageCircle, Youtube } from 'lucide-react';
+import { Instagram, MapPin, Youtube } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Router } from '@/lib/router';
 import type { SiteSettings } from '@/lib/types';
 import { PageHeader } from '@/components/PageHeader';
 import { waLink } from '@/lib/format';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 
 function TikTokIcon({ className }: { className?: string }) {
   return (
@@ -47,7 +48,7 @@ export function ContactPage({ router, settings }: { router: Router; settings: Si
           label: 'WhatsApp',
           href: waLink(settings.whatsapp_registration || settings.whatsapp_admin),
           ariaLabel: `Hubungi ${settings.site_name} melalui WhatsApp`,
-          icon: <MessageCircle className="h-8 w-8" strokeWidth={1.8} />,
+          icon: <WhatsAppIcon className="h-8 w-8 text-[#25D366]" />,
         }
       : null,
     settings.instagram_url

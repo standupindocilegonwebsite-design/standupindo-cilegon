@@ -1,4 +1,5 @@
-import { ArrowUpRight, MessageCircle } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import type { Router } from '@/lib/router';
 import type { SiteSettings } from '@/lib/types';
 import { PageHeader } from '@/components/PageHeader';
@@ -133,7 +134,7 @@ export function TicketLegalPage({ router, settings, document }: Props) {
           </div>
           <div className="mt-8 flex flex-col gap-2 border-t border-slate-100 pt-5 sm:flex-row">
             <a href="/more/kontak" className="btn-secondary min-h-11 flex-1">Halaman Kontak <ArrowUpRight className="h-4 w-4" /></a>
-            {whatsapp && <a href={waLink(whatsapp, `Halo Admin Standupindo Cilegon, saya ingin bertanya tentang ${title}.`)} target="_blank" rel="noopener noreferrer" className="btn-primary min-h-11 flex-1"><MessageCircle className="h-4 w-4" /> Hubungi Admin</a>}
+            {whatsapp && <a href={waLink(whatsapp, `Halo Admin Standupindo Cilegon, saya ingin bertanya tentang ${title}.`)} target="_blank" rel="noopener noreferrer" className="btn-primary min-h-11 flex-1"><WhatsAppIcon className="h-4 w-4" /> Hubungi Admin</a>}
           </div>
         </article>
       </main>

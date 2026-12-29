@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, CheckCheck, ChevronDown, ClipboardList, Eye, Info, MessageCircle, Mic, Search } from 'lucide-react';
+import { CalendarDays, CheckCheck, ChevronDown, ClipboardList, Eye, Info, Mic, Search } from 'lucide-react';
 import type { Router } from '@/lib/router';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { PageHeader } from '@/components/PageHeader';
 import { MemberModal } from '@/components/member/MemberModal';
 import { SearchableEventSelect } from '@/components/ui/SearchableEventSelect';
@@ -488,7 +489,7 @@ export function MemberEvaluationPage({ router }: { router: Router }) {
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
                             <span className="rounded-full bg-blue-700 px-2 py-1 text-[9px] font-bold text-white">Belum Kirim</span>
-                            {item.whatsapp && <a href={createWhatsAppUrl(item.whatsapp, item.evaluatorName, item.openMicTitle, item.openMicSlug, item.openMicDate)} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" aria-label={`Japri ${item.evaluatorName}`} title={`WhatsApp ${item.evaluatorName}`}><MessageCircle className="h-4 w-4" /></a>}
+                            {item.whatsapp && <a href={createWhatsAppUrl(item.whatsapp, item.evaluatorName, item.openMicTitle, item.openMicSlug, item.openMicDate)} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" aria-label={`Japri ${item.evaluatorName}`} title={`WhatsApp ${item.evaluatorName}`}><WhatsAppIcon className="h-4 w-4" /></a>}
                           </div>
                         </div>
                       ))}

@@ -8,6 +8,11 @@ import { getImageFileExtension, processImageForUpload, type ImageProcessingProfi
 import { useAppDialog } from '@/components/ui/AppDialogProvider';
 
 type CropArea = { x: number; y: number; width: number; height: number };
+type LogoPointer = { x: number; y: number };
+type LogoGesture =
+  | { type: 'drag'; pointerId: number; lastX: number; lastY: number }
+  | { type: 'pinch'; pointerIds: [number, number]; startDistance: number; startZoom: number }
+  | null;
 
 function loadCropImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -77,7 +82,8 @@ export function PhotoCropper({ src, originalFile, folder, bucket = 'standupindo-
   const [croppedArea, setCroppedArea] = useState<CropArea | null>(null);
   const [cropSize, setCropSize] = useState<{ width: number; height: number } | null>(null);
   const cropViewportRef = useRef<HTMLDivElement>(null);
-  const logoDragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const logoPointersRef = useRef(new Map<number, LogoPointer>());
+  const logoGestureRef = useRef<LogoGesture>(null);
 
   useEffect(() => {
     const viewport = cropViewportRef.current;
@@ -133,13 +139,83 @@ export function PhotoCropper({ src, originalFile, folder, bucket = 'standupindo-
     }
   }
 
+  function handleLogoPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const pointers = logoPointersRef.current;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const active = [...pointers.entries()].slice(0, 2);
+
+    if (active.length === 2) {
+      const [first, second] = active;
+      logoGestureRef.current = {
+        type: 'pinch',
+        pointerIds: [first[0], second[0]],
+        startDistance: Math.hypot(second[1].x - first[1].x, second[1].y - first[1].y),
+        startZoom: zoom,
+      };
+    } else {
+      logoGestureRef.current = { type: 'drag', pointerId: event.pointerId, lastX: event.clientX, lastY: event.clientY };
+    }
+  }
+
+  function handleLogoPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const pointers = logoPointersRef.current;
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const gesture = logoGestureRef.current;
+
+    if (gesture?.type === 'drag' && gesture.pointerId === event.pointerId) {
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const scaleToCanvas = 640 / bounds.width;
+      const deltaX = (event.clientX - gesture.lastX) * scaleToCanvas;
+      const deltaY = (event.clientY - gesture.lastY) * scaleToCanvas;
+      logoGestureRef.current = { ...gesture, lastX: event.clientX, lastY: event.clientY };
+      setLogoPosition((position) => ({
+        x: Math.max(-240, Math.min(240, position.x + deltaX)),
+        y: Math.max(-240, Math.min(240, position.y + deltaY)),
+      }));
+      return;
+    }
+
+    if (gesture?.type === 'pinch' && gesture.pointerIds.includes(event.pointerId)) {
+      const first = pointers.get(gesture.pointerIds[0]);
+      const second = pointers.get(gesture.pointerIds[1]);
+      if (!first || !second) return;
+      const distance = Math.hypot(second.x - first.x, second.y - first.y);
+      const zoomFromGesture = gesture.startZoom * distance / Math.max(gesture.startDistance, 1);
+      setZoom(Math.max(0.7, Math.min(1.8, zoomFromGesture)));
+    }
+  }
+
+  function handleLogoPointerEnd(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    const pointers = logoPointersRef.current;
+    pointers.delete(event.pointerId);
+    const remaining = [...pointers.entries()];
+
+    if (remaining.length >= 2) {
+      const [first, second] = remaining;
+      logoGestureRef.current = {
+        type: 'pinch',
+        pointerIds: [first[0], second[0]],
+        startDistance: Math.hypot(second[1].x - first[1].x, second[1].y - first[1].y),
+        startZoom: zoom,
+      };
+    } else if (remaining.length === 1) {
+      const [pointerId, point] = remaining[0];
+      logoGestureRef.current = { type: 'drag', pointerId, lastX: point.x, lastY: point.y };
+    } else {
+      logoGestureRef.current = null;
+    }
+  }
+
   return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-center justify-center overflow-hidden overscroll-contain md:p-4" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm" onClick={() => { if (!saving) onCancel(); }} />
       <div className="relative z-10 flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden border-slate-200 bg-white shadow-[0_24px_60px_rgba(15,23,42,0.3)] md:h-auto md:max-h-[min(94dvh,900px)] md:max-w-3xl md:rounded-[28px] md:border">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-5 md:pt-3">
           <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-blue-700">{adjustLogo ? 'Logo Partner' : cropAspect ? 'Gambar Banner' : 'Foto Profil'}</p>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-blue-700">{adjustLogo ? 'Logo' : cropAspect ? 'Gambar Banner' : 'Foto Profil'}</p>
             <h3 className="mt-0.5 text-base font-black text-slate-900 sm:text-lg">{adjustLogo ? 'Sesuaikan tampilan logo' : cropAspect ? 'Atur Posisi Foto Banner' : cropToFrame ? 'Atur foto Komika' : 'Atur foto'}</h3>
           </div>
           <button type="button" onClick={onCancel} disabled={saving} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 active:scale-95 disabled:opacity-50" aria-label="Tutup crop foto">
@@ -149,71 +225,36 @@ export function PhotoCropper({ src, originalFile, folder, bucket = 'standupindo-
 
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden overscroll-contain bg-slate-50 px-2 py-2 sm:px-4">
           {adjustLogo ? (
-            <>
-              <div
-                ref={cropViewportRef}
-                className="relative flex min-h-0 w-full flex-1 touch-none items-center justify-center overflow-hidden md:max-h-[min(58dvh,520px)]"
-              >
-                {cropSize && (
-                  <div
-                    className="relative aspect-square max-h-full max-w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
-                    style={{ width: cropSize.width, height: cropSize.height }}
-                    onPointerDown={(event) => {
-                      if (!event.isPrimary) return;
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                      logoDragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+            <div
+              ref={cropViewportRef}
+              className="relative flex min-h-0 w-full flex-1 touch-none items-center justify-center overflow-hidden md:max-h-[min(58dvh,520px)]"
+            >
+              {cropSize && (
+                <div
+                  className="relative aspect-square max-h-full max-w-full overflow-hidden border-2 border-white bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] ring-1 ring-blue-500"
+                  style={{ width: cropSize.width, height: cropSize.height }}
+                  onPointerDown={handleLogoPointerDown}
+                  onPointerMove={handleLogoPointerMove}
+                  onPointerUp={handleLogoPointerEnd}
+                  onPointerCancel={handleLogoPointerEnd}
+                  onWheel={(event) => {
+                    event.preventDefault();
+                    setZoom((current) => Math.max(0.7, Math.min(1.8, current - event.deltaY * 0.001)));
+                  }}
+                  aria-label="Area logo yang akan disimpan"
+                >
+                  <img
+                    src={src}
+                    alt="Pratinjau logo"
+                    className="pointer-events-none h-full w-full select-none object-contain"
+                    draggable={false}
+                    style={{
+                      transform: `translate(${(logoPosition.x / 640) * 100}%, ${(logoPosition.y / 640) * 100}%) scale(${0.92 * zoom})`,
                     }}
-                    onPointerMove={(event) => {
-                      const drag = logoDragRef.current;
-                      if (!drag || drag.pointerId !== event.pointerId || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-                      const bounds = event.currentTarget.getBoundingClientRect();
-                      const scaleToCanvas = 640 / bounds.width;
-                      const deltaX = (event.clientX - drag.x) * scaleToCanvas;
-                      const deltaY = (event.clientY - drag.y) * scaleToCanvas;
-                      logoDragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-                      setLogoPosition((position) => ({
-                        x: Math.max(-240, Math.min(240, position.x + deltaX)),
-                        y: Math.max(-240, Math.min(240, position.y + deltaY)),
-                      }));
-                    }}
-                    onPointerUp={(event) => {
-                      if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-                      logoDragRef.current = null;
-                    }}
-                    onPointerCancel={() => { logoDragRef.current = null; }}
-                    aria-label="Pratinjau logo, geser untuk mengatur posisi"
-                  >
-                    <img
-                      src={src}
-                      alt="Pratinjau logo Partner"
-                      className="pointer-events-none h-full w-full select-none object-contain"
-                      draggable={false}
-                      style={{
-                        transform: `translate(${(logoPosition.x / 640) * 100}%, ${(logoPosition.y / 640) * 100}%) scale(${0.92 * zoom})`,
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="w-full max-w-sm shrink-0 rounded-2xl border border-slate-200 bg-white px-4 py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="partner-logo-size" className="text-sm font-bold text-slate-800">Ukuran logo</label>
-                  <span className="min-w-12 rounded-lg bg-blue-50 px-2 py-1 text-center text-xs font-extrabold text-blue-700">{Math.round(zoom * 100)}%</span>
+                  />
                 </div>
-                <input
-                  id="partner-logo-size"
-                  type="range"
-                  min="70"
-                  max="180"
-                  step="1"
-                  value={Math.round(zoom * 100)}
-                  onChange={(event) => setZoom(Number(event.target.value) / 100)}
-                  className="mt-2 h-8 w-full touch-pan-y accent-blue-600"
-                  aria-describedby="partner-logo-adjustment-hint"
-                />
-                <p id="partner-logo-adjustment-hint" className="text-xs leading-relaxed text-slate-500">Geser logo untuk mengatur posisinya. Rasio logo tetap terjaga.</p>
-              </div>
-            </>
+              )}
+            </div>
           ) : cropToFrame || cropAspect ? (
             <>
               <div ref={cropViewportRef} className="relative min-h-0 w-full max-w-[520px] flex-1 overflow-hidden rounded-[22px] bg-slate-950 shadow-lg md:max-h-[min(76dvh,720px)]">

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { ArrowLeft, ArrowRight, Banknote, Building2, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, Copy, Download, Eye, Gift, Mail, MessageCircle, Plus, QrCode, Search, Share2, Store, Ticket } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Banknote, Building2, Check, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, Copy, Download, Eye, Gift, Mail, Plus, QrCode, Search, Share2, Store, Ticket } from 'lucide-react';
 import { formatDate, getEventStatus } from '@/lib/format';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import type { EventStatus } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { TicketPagination } from '@/components/TicketPagination';
@@ -1064,7 +1065,7 @@ export function TicketAdminTicketsPage() {
             Setiap tiket dibuat sebagai satu halaman PDF dengan QR unik. Tombol kirim akan mengunduh PDF dan langsung membuka chat WhatsApp ke nomor penerima; lampirkan PDF di chat sebelum mengirim.
           </div>
           {otsPdfMessage && <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700">{otsPdfMessage}</p>}
-          {otsPdfFallbackReady && otsResult.whatsapp_url && <a href={otsResult.whatsapp_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-800"><MessageCircle className="h-4 w-4" />Buka WhatsApp untuk mengirim</a>}
+          {otsPdfFallbackReady && otsResult.whatsapp_url && <a href={otsResult.whatsapp_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-800"><WhatsAppIcon className="h-4 w-4" />Buka WhatsApp untuk mengirim</a>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" disabled={otsPdfBusy} onClick={() => { setOtsOpen(false); setOtsResult(null); }} className="btn-secondary min-h-11 w-full sm:w-auto">Selesai</button>
             <button type="button" onClick={downloadOtsPdf} disabled={otsPdfBusy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-extrabold text-blue-800 shadow-sm transition hover:bg-blue-50 disabled:cursor-wait disabled:opacity-60 sm:w-auto"><Download className="h-4 w-4" />Unduh PDF Tiket</button>
@@ -1313,7 +1314,7 @@ export function TicketAdminTicketsPage() {
           </div>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => { setFreePassOpen(false); setFreePassResult(null); }} className="btn-secondary min-h-11 w-full sm:w-auto">Selesai</button>
-            {freePassResult.whatsapp_url && <a href={freePassResult.whatsapp_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-800 sm:w-auto"><MessageCircle className="h-4 w-4" />Kirim akses via WhatsApp</a>}
+            {freePassResult.whatsapp_url && <a href={freePassResult.whatsapp_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-800 sm:w-auto"><WhatsAppIcon className="h-4 w-4" />Kirim akses via WhatsApp</a>}
           </div>
         </div> : <form noValidate onSubmit={(event) => void issueFreePass(event)} className="space-y-4">
           <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900">

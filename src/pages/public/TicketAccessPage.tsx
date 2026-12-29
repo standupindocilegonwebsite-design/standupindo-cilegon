@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Download, History, KeyRound, LoaderCircle, LogOut, Maximize2, MessageCircle, Send, Ticket, X, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Download, History, KeyRound, LoaderCircle, LogOut, Maximize2, Send, Ticket, X, XCircle } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import type { Router } from '@/lib/router';
 import { AnimatedBottomNav } from '@/components/nav/AnimatedBottomNav';
@@ -398,7 +399,7 @@ export function TicketAccessPage({ router }: { router: Router }) {
                 <div>
                   <label htmlFor="ticket-access-whatsapp" className="mb-2 block text-sm font-bold text-slate-600">Nomor WhatsApp</label>
                   <div className="relative">
-                    <MessageCircle className="pointer-events-none absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-slate-500" />
+                    <WhatsAppIcon className="pointer-events-none absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-[#25D366]" />
                     <input id="ticket-access-whatsapp" type="tel" inputMode="numeric" autoComplete="tel" required value={whatsapp} onChange={(event) => setWhatsapp(event.target.value)} className="min-h-16 w-full rounded-2xl border border-blue-200 bg-white/60 py-4 pl-14 pr-4 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-base" placeholder="Contoh: 081234567890" />
                   </div>
                 </div>

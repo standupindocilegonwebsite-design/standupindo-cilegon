@@ -3,8 +3,9 @@ import type { Router } from '@/lib/router';
 import { DesktopNavbar } from './nav/DesktopNavbar';
 import { MobileBottomNav } from './nav/MobileBottomNav';
 import type { SiteSettings } from '@/lib/types';
-import { MapPin, MessageCircle } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { waLink } from '@/lib/format';
+import { WhatsAppIcon } from './ui/WhatsAppIcon';
 import { SocialIconButton } from './ui/SocialIconButton';
 import { AppCredit } from './AppCredit';
 import { FollowInstagramPopup } from './FollowInstagramPopup';
@@ -153,8 +154,8 @@ export function AppShell({ router, settings, children }: AppShellProps) {
               <p className="mt-2 max-w-xl text-sm font-semibold leading-6 text-slate-700">{settings.footer_description?.trim() || settings.short_description}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <SocialIconButton instagram={settings.instagram_url} tiktok={settings.tiktok_url} youtube={settings.youtube_url} size="md" />
-                <a href={waLink(settings.whatsapp_admin)} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-blue-600 hover:text-white">
-                  <MessageCircle className="h-4 w-4" />
+                <a href={waLink(settings.whatsapp_admin)} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-[#25D366] transition hover:bg-[#25D366] hover:text-white">
+                  <WhatsAppIcon className="h-4 w-4" />
                 </a>
                 {settings.affiliation_name && settings.affiliation_website && settings.affiliation_logo_url && (
                   <div className="ml-2 flex items-center gap-2.5">
