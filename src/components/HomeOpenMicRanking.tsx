@@ -333,8 +333,10 @@ export function HomeOpenMicRanking({ adminPublished, publishing = false, onPubli
               <button
                 key={value}
                 type="button"
+                id={`ranking-tab-${value}`}
                 role="tab"
                 aria-selected={category === value}
+                aria-controls="ranking-panel"
                 data-sliding-tab={value}
                 onClick={() => setCategory(value)}
                 className={`relative z-10 min-h-10 rounded-lg px-2 text-xs font-semibold transition-colors duration-200 sm:px-3 sm:text-sm ${category === value ? 'text-white' : 'text-slate-700 hover:text-slate-900'}`}
@@ -346,16 +348,17 @@ export function HomeOpenMicRanking({ adminPublished, publishing = false, onPubli
           <p className="mt-3 text-xs font-semibold text-slate-600" aria-live="polite">
             Ranking {category === 'member' ? 'Komika Member' : 'Komika Lainnya'}
           </p>
-          {error ? (
-            <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">{error}</p>
-          ) : loading ? (
-            <div className="mt-3 space-y-2" aria-label="Memuat ranking Open Mic">
-              {[1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded-xl bg-slate-100" />)}
-            </div>
-          ) : entries.length === 0 ? (
-            <p className="mt-3 rounded-xl bg-slate-50 px-3 py-5 text-center text-sm font-medium text-slate-600">Belum ada kehadiran Open Mic yang tercatat untuk kategori ini pada tahun {year}.</p>
-          ) : (
-            <ol className="mt-3 space-y-2" role="tabpanel">
+          <div id="ranking-panel" role="tabpanel" aria-labelledby={`ranking-tab-${category}`}>
+            {error ? (
+              <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">{error}</p>
+            ) : loading ? (
+              <div className="mt-3 space-y-2" aria-label="Memuat ranking Open Mic">
+                {[1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded-xl bg-slate-100" />)}
+              </div>
+            ) : entries.length === 0 ? (
+              <p className="mt-3 rounded-xl bg-slate-50 px-3 py-5 text-center text-sm font-medium text-slate-600">Belum ada kehadiran Open Mic yang tercatat untuk kategori ini pada tahun {year}.</p>
+            ) : (
+              <ol className="mt-3 space-y-2">
               {entries.map((entry, index) => {
                 const instagramProfile = category === 'non-member' ? getInstagramProfile(entry.instagram) : null;
                 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
@@ -373,10 +376,10 @@ export function HomeOpenMicRanking({ adminPublished, publishing = false, onPubli
                         return <span className="rounded-full bg-slate-100 px-1 py-0.5 text-[7px] font-bold text-slate-500">BARU</span>;
                       }
                       if (currentRank < previousRank) {
-                        return <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-extrabold text-green-700" aria-label={`Naik ${previousRank - currentRank} peringkat`}><ArrowUp className="h-3.5 w-3.5" />{previousRank - currentRank}</span>;
+                        return <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-extrabold text-green-700" aria-label={`Naik ${previousRank - currentRank} peringkat`}><ArrowUp aria-hidden="true" className="h-3.5 w-3.5" />{previousRank - currentRank}</span>;
                       }
                       if (currentRank > previousRank) {
-                        return <span className="inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[9px] font-extrabold text-red-700" aria-label={`Turun ${currentRank - previousRank} peringkat`}><ArrowDown className="h-3.5 w-3.5" />{currentRank - previousRank}</span>;
+                        return <span className="inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[9px] font-extrabold text-red-700" aria-label={`Turun ${currentRank - previousRank} peringkat`}><ArrowDown aria-hidden="true" className="h-3.5 w-3.5" />{currentRank - previousRank}</span>;
                       }
                       return <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[7px] font-extrabold text-slate-500" aria-label="Peringkat tetap">TETAP</span>;
                     })()}
@@ -419,8 +422,9 @@ export function HomeOpenMicRanking({ adminPublished, publishing = false, onPubli
                 </li>
                 );
               })}
-            </ol>
-          )}
+              </ol>
+            )}
+          </div>
         </div>
         {onPublicationChange && adminPublished !== undefined && (
           <label className="flex cursor-pointer items-center gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-3.5 sm:px-5">

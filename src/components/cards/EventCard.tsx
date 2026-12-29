@@ -25,6 +25,18 @@ export function EventCard({ event, router, price, originalPrice }: { event: Pick
     ? displayOriginalPrice - displayPrice
     : null;
   const isCompleted = currentStatus === 'completed';
+  const posterImage = event.poster && !posterFailed ? (
+    <img
+      src={event.poster}
+      alt={`${event.title} poster`}
+      width={800}
+      height={1000}
+      loading="lazy"
+      onError={() => setPosterFailed(true)}
+      className={`h-full w-full transition-transform duration-500 ${isCompleted ? 'object-cover grayscale group-hover:scale-105' : 'aspect-[4/5] object-contain group-hover:scale-[1.03]'}`}
+    />
+  ) : null;
+
   return (
     <>
       <article
@@ -32,35 +44,20 @@ export function EventCard({ event, router, price, originalPrice }: { event: Pick
           if ((clickEvent.target as HTMLElement).closest('a,button')) return;
           router.navigate(`/event/${event.slug}`);
         }}
-        onKeyDown={(keyEvent) => {
-          if ((keyEvent.target as HTMLElement).closest('a,button')) return;
-          if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
-            keyEvent.preventDefault();
-            router.navigate(`/event/${event.slug}`);
-          }
-        }}
         className={`group w-full min-w-0 max-w-full cursor-pointer overflow-hidden ${isCompleted ? 'rounded-2xl border-2 border-slate-400 bg-white shadow-[0_10px_24px_rgba(15,23,42,0.16)]' : 'card card-hover flex h-full flex-1 flex-col rounded-[22px] border-[3px] border-blue-600 bg-white ring-1 ring-blue-500/80'}`}
-        role="button"
-        tabIndex={0}
       >
         <div className={isCompleted ? 'flex w-full min-w-0 items-stretch' : 'flex min-h-0 flex-1 flex-col'}>
         <div className={`relative overflow-hidden bg-slate-100 ${isCompleted ? 'aspect-[4/5] w-[30%] min-w-[88px] max-w-[150px] shrink-0 sm:aspect-[16/10] sm:w-[34%]' : 'aspect-[4/5] shrink-0 bg-slate-900'}`}>
-          {event.poster && !posterFailed ? (
-            <button
-              onClick={() => isCompleted ? router.navigate(`/event/${event.slug}`) : setLightbox(true)}
-              aria-label={isCompleted ? `Lihat Event ${event.title}` : `Lihat poster ${event.title}`}
-              className="absolute inset-0 z-0 block h-full w-full"
-            >
-              <img
-                src={event.poster}
-                alt={`${event.title} poster`}
-                width={800}
-                height={1000}
-                loading="lazy"
-                onError={() => setPosterFailed(true)}
-                className={`h-full w-full transition-transform duration-500 ${isCompleted ? 'object-cover grayscale group-hover:scale-105' : 'aspect-[4/5] object-contain group-hover:scale-[1.03]'}`}
-              />
-            </button>
+          {posterImage ? (
+            isCompleted ? (
+              <a href={`/event/${event.slug}`} onClick={(eventClick) => { eventClick.preventDefault(); router.navigate(`/event/${event.slug}`); }} aria-label={`Lihat Event ${event.title}`} className="absolute inset-0 z-0 block h-full w-full">
+                {posterImage}
+              </a>
+            ) : (
+              <button type="button" onClick={() => setLightbox(true)} aria-label={`Lihat poster ${event.title}`} className="absolute inset-0 z-0 block h-full w-full">
+                {posterImage}
+              </button>
+            )
           ) : (
             <EventPosterFallback label={isCompleted ? 'ARSIP EVENT' : 'EVENT STANDUPINDO'} />
           )}
@@ -73,11 +70,11 @@ export function EventCard({ event, router, price, originalPrice }: { event: Pick
               </h3>
               <div className="space-y-1.5 text-left text-xs font-semibold leading-4 text-white sm:text-sm">
                 <div className="flex w-fit max-w-full min-w-0 items-center gap-2 rounded-md border border-white/20 bg-slate-950/55 px-2 py-1 backdrop-blur-sm">
-                  <Calendar className="h-4 w-4 shrink-0 text-sky-200" />
+                  <Calendar aria-hidden="true" className="h-4 w-4 shrink-0 text-sky-200" />
                   <span className="truncate drop-shadow-sm">{formatDate(event.date)}</span>
                 </div>
                 <div className="flex w-fit max-w-full min-w-0 items-center gap-2 rounded-md border border-white/20 bg-slate-950/55 px-2 py-1 backdrop-blur-sm">
-                  <Clock className="h-4 w-4 shrink-0 text-sky-200" />
+                  <Clock aria-hidden="true" className="h-4 w-4 shrink-0 text-sky-200" />
                   <span className="truncate drop-shadow-sm">{event.time} WIB</span>
                 </div>
               </div>
@@ -97,8 +94,8 @@ export function EventCard({ event, router, price, originalPrice }: { event: Pick
           </>}
 
           {isCompleted && <div className="mt-2 space-y-1.5 text-sm text-slate-600">
-            <div className="flex min-w-0 items-center gap-2"><Calendar className="h-4 w-4 shrink-0 text-blue-600" /><span className="min-w-0 truncate">{formatDate(event.date)}</span></div>
-            <div className="flex min-w-0 items-center gap-2"><Clock className="h-4 w-4 shrink-0 text-blue-600" /><span className="min-w-0 truncate">{event.time} WIB</span></div>
+            <div className="flex min-w-0 items-center gap-2"><Calendar aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-600" /><span className="min-w-0 truncate">{formatDate(event.date)}</span></div>
+            <div className="flex min-w-0 items-center gap-2"><Clock aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-600" /><span className="min-w-0 truncate">{event.time} WIB</span></div>
             <LocationLink venue={event.venue} location={event.location} mapsUrl={event.maps_url} className="mt-0.5 w-full min-w-0" />
           </div>}
           {!isCompleted && <LocationLink venue={event.venue} location={event.location} mapsUrl={event.maps_url} className="mb-2 w-full min-w-0" />}
@@ -106,7 +103,7 @@ export function EventCard({ event, router, price, originalPrice }: { event: Pick
             <div className="flex flex-wrap items-center justify-between gap-2">
               {displayPrice !== null && (
                 <div className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2">
-                  <Ticket className="h-4 w-4 shrink-0 text-blue-700" />
+                  <Ticket aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-700" />
                   <span className="flex flex-col leading-tight">
                     {displayOriginalPrice !== null && <>
                       <span className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Harga Normal</span>
@@ -122,7 +119,7 @@ export function EventCard({ event, router, price, originalPrice }: { event: Pick
                   )}
                 </div>
               )}
-              {displayPrice === null && event.ticket_sales_mode === 'paid' && <div className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5"><Ticket className="h-4 w-4 shrink-0 text-amber-800" /><span className="text-xs font-bold leading-none text-amber-900">PENJUALAN TIKET BELUM DIBUKA</span></div>}
+              {displayPrice === null && event.ticket_sales_mode === 'paid' && <div className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5"><Ticket aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-800" /><span className="text-xs font-bold leading-none text-amber-900">PENJUALAN TIKET BELUM DIBUKA</span></div>}
               <NoSmokeAreaNotice />
             </div>
           ) : (
@@ -132,9 +129,9 @@ export function EventCard({ event, router, price, originalPrice }: { event: Pick
           )}
 
           <div className={`${isCompleted ? 'mt-auto pt-3' : 'mt-auto border-t border-slate-100 pt-2'}`}>
-            <button onClick={() => router.navigate(`/event/${event.slug}`)} className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold text-white shadow-[0_7px_16px_rgba(29,78,216,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_20px_rgba(29,78,216,0.36)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:text-sm ${isCompleted ? '!rounded-lg bg-slate-800 hover:bg-slate-700' : 'bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700'}`}>
-              Lihat Event <ArrowRight className="h-4 w-4" />
-            </button>
+            <a href={`/event/${event.slug}`} onClick={(eventClick) => { eventClick.preventDefault(); router.navigate(`/event/${event.slug}`); }} className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold text-white shadow-[0_7px_16px_rgba(29,78,216,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_20px_rgba(29,78,216,0.36)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:text-sm ${isCompleted ? '!rounded-lg bg-slate-800 hover:bg-slate-700' : 'bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700'}`}>
+              Lihat Event <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </a>
           </div>
         </div>
         </div>
