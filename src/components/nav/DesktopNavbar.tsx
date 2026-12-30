@@ -1,8 +1,10 @@
+import { useRef } from 'react';
 import { Home, Mic, CalendarDays, Drama, CircleHelp, Menu, Store } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import type { SiteSettings } from '@/lib/types';
 import { getPublicMerchConfig } from '@/lib/merch';
 import { SiteBrand } from '@/components/nav/SiteBrand';
+import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 
 const LINKS = [
   { to: '/', label: 'Home', icon: Home },
@@ -13,31 +15,42 @@ const LINKS = [
 ];
 
 export function DesktopNavbar({ router, settings }: { router: Router; settings: SiteSettings }) {
+  const navRef = useRef<HTMLDivElement>(null);
   const isActive = (to: string) =>
     to === '/' ? router.path === '/' : router.path.startsWith(to);
+  const activeLink = LINKS.find((link) => isActive(link.to));
   const isGuideActive = router.path === '/panduan';
   const merchConfig = getPublicMerchConfig(settings);
 
   return (
-    <header className="relative sticky top-0 z-40 overflow-hidden border-b border-blue-900/40 bg-blue-700/95 text-white shadow-[0_4px_20px_rgba(15,23,42,0.16)] backdrop-blur-md before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-gradient-to-r before:from-sky-300 before:via-white before:to-yellow-300">
+    <header data-home-entrance="header" className="relative sticky top-0 z-40 overflow-hidden border-b border-blue-900/40 bg-blue-700/95 text-white shadow-[0_4px_20px_rgba(15,23,42,0.16)] backdrop-blur-md before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-gradient-to-r before:from-sky-300 before:via-white before:to-yellow-300">
       <div className="container-app flex h-16 items-center justify-between md:h-[4.5rem]">
         <SiteBrand settings={settings} onClick={() => router.navigate('/')} />
 
-        <nav className="hidden items-center gap-1 rounded-2xl border border-white/20 bg-blue-800/50 p-1 md:flex">
+        <div ref={navRef} role="navigation" aria-label="Navigasi utama" className="relative hidden items-center gap-1 rounded-2xl border border-white/20 bg-blue-800/50 p-1 md:flex">
+          {activeLink && (
+            <SlidingTabIndicator
+              trackRef={navRef}
+              activeId={activeLink.to}
+              className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70"
+            />
+          )}
           {LINKS.map((l) => (
             <button
               key={l.to}
               onClick={() => router.navigate(l.to)}
-              className={`rounded-xl px-3.5 py-2 text-sm font-semibold transition-all duration-200 ${
+              data-sliding-tab={l.to}
+              aria-current={isActive(l.to) ? 'page' : undefined}
+              className={`relative z-10 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors duration-200 ${
                 isActive(l.to)
-                  ? 'bg-white text-blue-700 shadow-sm ring-1 ring-slate-200/70'
+                  ? 'text-blue-700'
                   : 'text-blue-50 hover:bg-white/15 hover:text-white'
               }`}
             >
               {l.label}
             </button>
           ))}
-        </nav>
+        </div>
 
         <button onClick={() => router.navigate('/open-mic')} className="btn-primary hidden md:inline-flex !rounded-xl !px-4 !py-2.5">
           <Mic className="h-4 w-4" /> Daftar Open Mic

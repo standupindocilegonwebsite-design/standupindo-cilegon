@@ -411,14 +411,14 @@ export function HomePage({ router }: Props) {
   }, []);
 
   return (
-    <div ref={revealRootRef} className="animate-fade-in">
+    <div ref={revealRootRef} data-homepage-root="true" className="animate-fade-in">
       {/* HERO */}
-      <section className="hero-flag relative overflow-hidden text-white">
+      <section data-home-entrance="hero" className="hero-flag relative overflow-hidden text-white">
         <div className="hero-flag-glow hero-flag-glow-one" aria-hidden="true" />
         <div className="hero-flag-glow hero-flag-glow-two" aria-hidden="true" />
         <div className="hero-flag-wave hero-flag-wave-one" aria-hidden="true" />
         <div className="hero-flag-wave hero-flag-wave-two" aria-hidden="true" />
-        <img src={settings.home_hero_watermark_url || settings.logo_url || '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt="" aria-hidden="true" width={640} height={859} loading="eager" fetchPriority="high" className="hero-watermark" />
+        <img src={settings.home_hero_watermark_url || settings.logo_url || '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt="" aria-hidden="true" data-home-entrance="hero-image" width={640} height={859} loading="eager" fetchPriority="high" className="hero-watermark" />
 
         <div className="container-app relative z-10 py-7 sm:py-10 lg:py-16">
           <div className="max-w-2xl animate-fade-up">
@@ -453,7 +453,7 @@ export function HomePage({ router }: Props) {
 
       <div className="container-app py-8 space-y-10 sm:py-12 sm:space-y-14">
         {publishedRecap && (
-          <section data-home-reveal className="home-reveal">
+          <section data-home-reveal data-home-entrance="recap" className="home-reveal">
             <button
               type="button"
               onClick={() => router.navigate(`/recap/${publishedRecap.year}`)}
@@ -473,7 +473,7 @@ export function HomePage({ router }: Props) {
         )}
 
         {/* EVENT MENDATANG */}
-        <section data-home-reveal className={`home-reveal ${!loading && events.length === 0 ? 'home-empty-section' : ''}`}>
+        <section data-home-reveal data-home-entrance="event" className={`home-reveal ${!loading && events.length === 0 ? 'home-empty-section' : ''}`}>
           {loading || events.length > 0 ? (
             <HomeSectionHeading
               eyebrow="Upcoming events"
@@ -522,7 +522,7 @@ export function HomePage({ router }: Props) {
         </section>
 
         {/* OPEN MIC TERDEKAT */}
-        <section data-home-reveal className={`home-reveal ${!loading && mics.length === 0 ? 'home-empty-section' : ''}`}>
+        <section data-home-reveal data-home-entrance="open-mic" className={`home-reveal ${!loading && mics.length === 0 ? 'home-empty-section' : ''}`}>
           {loading || mics.length > 0 ? (
             <HomeSectionHeading
               eyebrow="Open mic"
@@ -575,7 +575,7 @@ export function HomePage({ router }: Props) {
         </section>
 
         {/* KOMIKA */}
-        <section data-home-reveal className="home-reveal">
+        <section data-home-reveal data-home-entrance="komika" className="home-reveal">
           <HomeSectionHeading
             eyebrow="Meet the talents"
             title="Komika"
@@ -602,13 +602,13 @@ export function HomePage({ router }: Props) {
 
         {settings.home_open_mic_ranking_enabled && <HomeOpenMicRanking />}
 
-        <section data-home-reveal className="home-reveal">
+        <section data-home-reveal data-home-entrance="ccs" className="home-reveal">
           <CcsScheduleHighlights />
         </section>
 
         {/* PARTNERS */}
         {(partnersByCategory.sponsor.length > 0 || partnersByCategory.support.length > 0 || partnersByCategory.media_partner.length > 0) && (
-          <section data-home-reveal className="home-reveal">
+          <section data-home-reveal data-home-entrance="partners" className="home-reveal">
             <div className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-[0_12px_28px_rgba(2,12,32,0.12)] sm:rounded-3xl sm:p-7">
               <SectionHeader title="Our Beloved Partner" subtitle="Mereka yang turut mendukung komitmen kami." align="center" />
               <div className="mt-4 border-t border-slate-100 pt-3 sm:mt-5 sm:pt-4">
@@ -619,7 +619,7 @@ export function HomePage({ router }: Props) {
         )}
 
         {/* CTA COLLABORATION */}
-        <section data-home-reveal className="home-reveal">
+        <section data-home-reveal data-home-entrance="collaboration" className="home-reveal">
           <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 to-brand-800 px-6 py-12 text-center text-white sm:px-12 sm:py-16">
             <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.3) 0, transparent 40%)' }} />
             <div className="relative mx-auto max-w-xl">

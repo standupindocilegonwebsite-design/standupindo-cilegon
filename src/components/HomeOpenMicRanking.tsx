@@ -289,7 +289,7 @@ export function HomeOpenMicRanking({ adminPublished, publishing = false, onPubli
 
   const entries = rankings[category];
   return (
-    <section data-home-reveal={adminPublished === undefined ? true : undefined} className={`home-reveal ${adminPublished === undefined ? '' : 'is-visible'}`}>
+    <section data-home-reveal={adminPublished === undefined ? true : undefined} data-home-entrance={adminPublished === undefined ? 'ranking' : undefined} className={`home-reveal ${adminPublished === undefined ? '' : 'is-visible'}`}>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="relative flex items-center gap-2 border-b border-white/20 bg-gradient-to-br from-blue-600 via-blue-700 to-blue-800 px-3 py-2.5 text-white sm:gap-3 sm:px-5 sm:py-4 lg:justify-center lg:px-10 lg:py-5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/15 text-white sm:h-10 sm:w-10 lg:absolute lg:left-5">

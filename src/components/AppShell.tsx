@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Router } from '@/lib/router';
 import { DesktopNavbar } from './nav/DesktopNavbar';
 import { MobileBottomNav } from './nav/MobileBottomNav';
@@ -30,6 +30,7 @@ const NAV = [
 const MERCH_DISMISSED_STORAGE_KEY = 'standupindo-merch-banner-dismissed';
 const MERCH_BANNER_DELAY_MS = 17_000;
 const MERCH_BANNER_VISIBLE_MS = 7_000;
+const HOMEPAGE_ENTRANCE_SESSION_KEY = 'standupindo-homepage-entrance-played';
 
 function readDismissedMerchSignature(): string {
   try {
@@ -42,6 +43,9 @@ function readDismissedMerchSignature(): string {
 
 export function AppShell({ router, settings, children }: AppShellProps) {
   const shellRef = useRef<HTMLDivElement>(null);
+  const homepageEntranceInitializedRef = useRef(false);
+  const [homepageEntranceActive, setHomepageEntranceActive] = useState(false);
+  const [homepageEntranceSeen, setHomepageEntranceSeen] = useState(false);
   const [dismissedMerchSignature, setDismissedMerchSignature] = useState(readDismissedMerchSignature);
   const [readyMerchSignature, setReadyMerchSignature] = useState('');
   const [timedOutMerchSignature, setTimedOutMerchSignature] = useState('');
@@ -63,6 +67,26 @@ export function AppShell({ router, settings, children }: AppShellProps) {
     && readyMerchSignature === merchSignature
     && timedOutMerchSignature !== merchSignature,
   );
+
+  useLayoutEffect(() => {
+    if (router.path !== '/') {
+      setHomepageEntranceActive(false);
+      return;
+    }
+    if (homepageEntranceInitializedRef.current) return;
+    homepageEntranceInitializedRef.current = true;
+
+    let alreadyPlayed = false;
+    try {
+      alreadyPlayed = window.sessionStorage.getItem(HOMEPAGE_ENTRANCE_SESSION_KEY) === 'true';
+      if (!alreadyPlayed) window.sessionStorage.setItem(HOMEPAGE_ENTRANCE_SESSION_KEY, 'true');
+    } catch (error) {
+      console.warn('Status animasi entrance Home tidak dapat disimpan di sesi browser.', error);
+    }
+
+    setHomepageEntranceSeen(true);
+    setHomepageEntranceActive(!alreadyPlayed);
+  }, [router.path]);
 
   useEffect(() => {
     if (!merchSignature || !merchBannerEligible || dismissedMerchSignature === merchSignature || timedOutMerchSignature === merchSignature) return;
@@ -117,7 +141,12 @@ export function AppShell({ router, settings, children }: AppShellProps) {
   }, [router.path]);
 
   return (
-    <div ref={shellRef} className={`flex min-h-screen flex-col ${isTicketAccessPage ? 'bg-slate-200' : isEventDocumentationPage ? 'bg-[#030712]' : isPublicNavyPage ? 'public-navy-background' : 'bg-slate-50'}`}>
+    <div
+      ref={shellRef}
+      data-home-entrance-active={homepageEntranceActive ? 'true' : undefined}
+      data-home-entrance-seen={homepageEntranceSeen ? 'true' : undefined}
+      className={`flex min-h-screen flex-col ${isTicketAccessPage ? 'bg-slate-200' : isEventDocumentationPage ? 'bg-[#030712]' : isPublicNavyPage ? 'public-navy-background' : 'bg-slate-50'}`}
+    >
       {!isTicketAccessPage && !isEventDocumentationPage && <DesktopNavbar router={router} settings={settings} />}
       {showMerchBanner && merchConfig && (
         <div className="pointer-events-none fixed inset-x-0 top-16 z-[35] md:top-[4.5rem]">
