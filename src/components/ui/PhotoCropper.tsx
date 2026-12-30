@@ -231,7 +231,7 @@ export function PhotoCropper({ src, originalFile, folder, bucket = 'standupindo-
             >
               {cropSize && (
                 <div
-                  className="relative aspect-square max-h-full max-w-full overflow-hidden border-2 border-white bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] ring-1 ring-blue-500"
+                  className="relative aspect-square max-h-full max-w-full overflow-hidden border-2 border-white bg-[#000000] shadow-[0_8px_24px_rgba(15,23,42,0.12)] ring-1 ring-blue-500"
                   style={{ width: cropSize.width, height: cropSize.height }}
                   onPointerDown={handleLogoPointerDown}
                   onPointerMove={handleLogoPointerMove}
@@ -257,7 +257,7 @@ export function PhotoCropper({ src, originalFile, folder, bucket = 'standupindo-
             </div>
           ) : cropToFrame || cropAspect ? (
             <>
-              <div ref={cropViewportRef} className="relative min-h-0 w-full max-w-[520px] flex-1 overflow-hidden rounded-[22px] bg-slate-950 shadow-lg md:max-h-[min(76dvh,720px)]">
+              <div ref={cropViewportRef} className="relative min-h-0 w-full max-w-[520px] flex-1 overflow-hidden rounded-[22px] bg-[#000000] shadow-lg md:max-h-[min(76dvh,720px)]">
                 {cropSize && <Cropper
                   image={src}
                   crop={crop}
@@ -297,7 +297,7 @@ export function PhotoCropper({ src, originalFile, folder, bucket = 'standupindo-
               )}
             </>
           ) : (
-            <div className="flex h-[min(52dvh,460px)] w-full items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div className="flex h-[min(52dvh,460px)] w-full items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-[#000000]">
               <img src={src} alt="Pratinjau foto profil utuh" className="h-full w-full object-contain" />
             </div>
           )}

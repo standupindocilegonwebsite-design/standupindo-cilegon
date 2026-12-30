@@ -93,7 +93,7 @@ export function MultiImageUpload({ label, folder, value, onChange, maxFiles = 15
       {value.length > 0 && (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {value.map((url, index) => (
-            <div key={`${url}-${index}`} className="relative aspect-square overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">
+            <div key={`${url}-${index}`} className="relative aspect-square overflow-hidden rounded-lg bg-[#000000] ring-1 ring-slate-200">
               <img src={url} alt={`Foto dokumentasi ${index + 1}`} loading="lazy" className="h-full w-full object-cover" />
               <button
                 type="button"

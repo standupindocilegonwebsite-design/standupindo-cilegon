@@ -11,6 +11,7 @@ import { useSiteSettings } from '@/lib/useSiteSettings';
 import { formatDate, formatPrice, getEventStatus } from '@/lib/format';
 import { createETicketPdfFile, downloadETicketPdf } from '@/lib/ticket-pdf';
 import { useAppDialog } from '@/components/ui/AppDialogProvider';
+import { LogoWithLightLeak } from '@/components/ui/LogoWithLightLeak';
 
 const ORDER_PAGE_SIZE = 10;
 
@@ -385,9 +386,13 @@ export function TicketAccessPage({ router }: { router: Router }) {
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-[18%] -right-[14%] h-[45%] w-[62%] -skew-x-[38deg] bg-gradient-to-tl from-blue-600/40 via-blue-500/15 to-transparent" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-[23%] -right-[20%] h-[34%] w-[68%] -skew-x-[38deg] border-t border-blue-400/15 bg-blue-500/10" />
           <div className="relative z-10 flex w-full flex-col items-center">
-            <span className="ticket-access-logo mb-6 inline-block h-[4.5rem] w-fit sm:mb-7">
-              <img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt={settings.site_name} className="relative z-0 h-full w-auto object-contain" />
-            </span>
+            <LogoWithLightLeak
+              src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'}
+              alt={settings.site_name}
+              imageClassName="h-full w-auto object-contain"
+              variant="ticket"
+              className="ticket-access-logo mb-6 inline-block h-[4.5rem] w-fit sm:mb-7"
+            />
             <section className="relative w-full max-w-[580px] overflow-hidden rounded-[22px] bg-gradient-to-br from-white via-[#f8fbff] to-[#edf5ff] px-6 py-7 shadow-[0_24px_60px_rgba(0,10,28,0.35)] sm:rounded-[24px] sm:px-11 sm:py-11">
               <div aria-hidden="true" className="pointer-events-none absolute -left-1 top-0 h-[68px] w-[68px] bg-gradient-to-br from-blue-500 to-blue-400 [clip-path:polygon(0_0,100%_0,0_100%)]" />
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-1 -right-1 h-[68px] w-[68px] bg-gradient-to-tl from-blue-600 to-blue-400 [clip-path:polygon(100%_0,100%_100%,0_100%)]" />

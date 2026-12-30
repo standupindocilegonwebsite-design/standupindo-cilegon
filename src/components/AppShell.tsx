@@ -7,6 +7,7 @@ import { MapPin } from 'lucide-react';
 import { waLink } from '@/lib/format';
 import { WhatsAppIcon } from './ui/WhatsAppIcon';
 import { SocialIconButton } from './ui/SocialIconButton';
+import { LogoWithLightLeak } from './ui/LogoWithLightLeak';
 import { AppCredit } from './AppCredit';
 import { FollowInstagramPopup } from './FollowInstagramPopup';
 import { UpcomingEventPopup } from './UpcomingEventPopup';
@@ -52,6 +53,7 @@ export function AppShell({ router, settings, children }: AppShellProps) {
   const year = new Date().getFullYear();
   const [footerBrandFirst, ...footerBrandRest] = settings.site_short_name.trim().split(/\s+/);
   const footerBrandSecond = footerBrandRest.join(' ');
+  const logoSrc = settings.logo_url?.trim() || '/assets/images/Logo-Standupindo-Cilegon-Biru.webp';
   const isTicketAccessPage = router.path === '/tiket';
   const isEventDocumentationPage = /^\/event\/[^/]+\/dokumentasi$/.test(router.path);
   const isPublicMainPage = ['/', '/open-mic', '/event', '/komika', '/more'].includes(router.path);
@@ -169,9 +171,11 @@ export function AppShell({ router, settings, children }: AppShellProps) {
           <div className="grid gap-5 md:grid-cols-4 md:gap-6">
             <div className="md:col-span-2">
               <div className="flex items-center gap-2.5">
-                <span className="site-brand-logo-light-leak relative isolate block h-12 w-auto shrink-0 overflow-hidden sm:h-14">
-                  <img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt={settings.site_name} width={640} height={859} className="block h-full w-auto object-contain" />
-                </span>
+                <LogoWithLightLeak
+                  src={logoSrc}
+                  alt={settings.site_name}
+                  className="site-brand-logo-light-leak relative isolate block h-12 w-auto shrink-0 overflow-hidden sm:h-14"
+                />
                 <span className="max-w-[14rem] truncate text-sm font-extrabold leading-tight tracking-tight text-slate-900">
                   <span className="sm:hidden">
                     <span className="block">{footerBrandFirst || settings.site_short_name}</span>

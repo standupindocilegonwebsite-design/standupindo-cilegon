@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LogoWithLightLeak } from '@/components/ui/LogoWithLightLeak';
 
 const CORD_VIEWBOX_WIDTH = 56;
 const CORD_VIEWBOX_HEIGHT = 160;
@@ -159,9 +160,11 @@ export function LoginIntro({
     <section className={`member-login-intro ${introTone}${transitioning ? ' is-transitioning' : ''}`} aria-label={`Pembuka ${areaName}`}>
       <div className="member-login-intro-brand">
         <div className="member-login-intro-logo">
-          <span className="site-brand-logo-light-leak relative isolate block h-16 w-fit overflow-hidden sm:h-20">
-            <img src={logoUrl} alt={`Logo ${siteName}`} className="block h-full w-auto object-contain" />
-          </span>
+          <LogoWithLightLeak
+            src={logoUrl}
+            alt={`Logo ${siteName}`}
+            className="site-brand-logo-light-leak relative isolate block h-16 w-fit overflow-hidden sm:h-20"
+          />
         </div>
         <p className="member-login-intro-eyebrow mt-4 text-xs font-extrabold uppercase tracking-[0.2em] text-blue-100">{areaName}</p>
         <h1 className="mt-2 text-2xl font-black text-white sm:text-3xl">{heading}</h1>

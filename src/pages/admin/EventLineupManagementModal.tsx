@@ -367,7 +367,7 @@ export function EventLineupManagementModal({ event, onClose }: { event: EventIte
                 processingProfile="avatar"
               />
               {uploadedPhotoUrl && <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-2.5">
-                <img src={uploadedPhotoUrl} alt={`Preview foto ${form.performer_name || 'pengisi acara'}`} className="h-28 w-20 shrink-0 rounded-lg bg-slate-100 object-cover object-top shadow-sm" />
+                <img src={uploadedPhotoUrl} alt={`Preview foto ${form.performer_name || 'pengisi acara'}`} className="h-28 w-20 shrink-0 rounded-lg bg-[#000000] object-cover object-top shadow-sm" />
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-slate-800">Preview Foto Lineup</p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">Foto ini akan tampil pada kartu pengisi acara publik.</p>

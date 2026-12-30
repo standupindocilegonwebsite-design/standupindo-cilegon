@@ -129,7 +129,7 @@ export function ImageUpload({ label, folder, bucket = 'standupindo-media', value
 
       {avatar ? (
         <div className="relative h-20 w-20">
-          <button type="button" onClick={() => value && onPreview ? onPreview() : inputRef.current?.click()} disabled={uploading} className="group flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-blue-50 text-blue-600 ring-2 ring-blue-100 transition hover:ring-blue-300 disabled:opacity-60" aria-label={value ? 'Lihat foto profil' : 'Pilih foto profil'}>
+          <button type="button" onClick={() => value && onPreview ? onPreview() : inputRef.current?.click()} disabled={uploading} className="group flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-[#000000] text-blue-600 ring-2 ring-blue-100 transition hover:ring-blue-300 disabled:opacity-60" aria-label={value ? 'Lihat foto profil' : 'Pilih foto profil'}>
             {value ? <img src={value} alt="Foto profil" className="h-full w-full object-contain" /> : <ImageIcon className="h-8 w-8" />}
           </button>
           <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading} className="absolute -bottom-1 -right-1 flex h-9 w-9 touch-manipulation items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-lg transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60" aria-label={value ? 'Ganti foto profil' : 'Pilih foto profil'} title={value ? 'Ganti foto profil' : 'Pilih foto profil'}><Upload className="h-4 w-4" /></button>
@@ -138,7 +138,7 @@ export function ImageUpload({ label, folder, bucket = 'standupindo-media', value
         </div>
       ) : compact ? (
         <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#000000] ring-1 ring-slate-200">
             {value ? <img src={value} alt={`Preview ${label}`} className={`h-full w-full ${objectFitClass}`} /> : <ImageIcon className="h-6 w-6 text-slate-300" />}
           </div>
           <div className="min-w-0 flex-1">
@@ -152,7 +152,7 @@ export function ImageUpload({ label, folder, bucket = 'standupindo-media', value
         </div>
       ) : value ? (
         <div className="space-y-3">
-          <div className={`relative overflow-hidden ${seamlessPreview ? '' : 'rounded-xl ring-1 ring-slate-200 bg-slate-50'} ${aspectClass}`}>
+          <div className={`relative overflow-hidden bg-[#000000] ${seamlessPreview ? '' : 'rounded-xl ring-1 ring-slate-200'} ${aspectClass}`}>
             <img src={value} alt="Preview" className={`h-full w-full ${objectFitClass}`} />
           </div>
           <div className="flex gap-2">

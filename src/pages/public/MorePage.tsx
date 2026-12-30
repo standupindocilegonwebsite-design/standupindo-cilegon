@@ -5,6 +5,7 @@ import type { SiteSettings } from '@/lib/types';
 import { PageHeader } from '@/components/PageHeader';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
 import { PushNotificationSettings } from '@/components/PushNotificationSettings';
+import { LogoWithLightLeak } from '@/components/ui/LogoWithLightLeak';
 
 const ITEMS = [
   { to: '/more/gabung', label: 'Gabung Komunitas', description: 'Jadi bagian dari komunitas Cilegon.', icon: Users },
@@ -31,9 +32,11 @@ export function MorePage({ router, settings }: { router: Router; settings: SiteS
             <div className="mb-5 rounded-[24px] border border-blue-100 bg-white/80 p-4 shadow-[0_10px_25px_rgba(37,99,235,0.06)] backdrop-blur-sm sm:p-5">
               <div className="flex items-center gap-4">
                 <button onClick={() => setLogoLightbox(true)} aria-label="Lihat logo Standupindo Cilegon" className="group relative block h-16 w-auto shrink-0 transition-transform duration-200 hover:scale-[1.03] sm:h-[4.5rem]">
-                  <span className="site-brand-logo-light-leak relative isolate block h-full w-auto overflow-hidden">
-                    <img src={logoSrc} alt={`Logo ${settings.site_name}`} className="block h-full w-auto object-contain" />
-                  </span>
+                  <LogoWithLightLeak
+                    src={logoSrc}
+                    alt={`Logo ${settings.site_name}`}
+                    className="site-brand-logo-light-leak relative isolate block h-full w-auto overflow-hidden"
+                  />
                 </button>
 
                 <div className="min-w-0 flex-1">

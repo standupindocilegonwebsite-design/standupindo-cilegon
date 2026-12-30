@@ -15,6 +15,7 @@ import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ImageUpload } from '@/components/ui/ImageUpload';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
+import { LogoWithLightLeak } from '@/components/ui/LogoWithLightLeak';
 import { MultiImageUpload } from '@/components/ui/MultiImageUpload';
 import { SocialIconButton } from '@/components/ui/SocialIconButton';
 import { NotificationInbox } from '@/components/nav/NotificationInbox';
@@ -1246,9 +1247,11 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
       <header className="sticky top-0 z-40 hidden border-b border-blue-800 bg-blue-700 text-white lg:block">
         <div className="flex h-16 items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <span className="site-brand-logo-light-leak relative isolate block h-10 w-auto shrink-0 overflow-hidden lg:h-12">
-              <img src={settings.logo_url ?? LOGO_URL} alt={settings.site_name} className="block h-full w-auto object-contain" />
-            </span>
+            <LogoWithLightLeak
+              src={settings.logo_url ?? LOGO_URL}
+              alt={settings.site_name}
+              className="site-brand-logo-light-leak relative isolate block h-10 w-auto shrink-0 overflow-hidden lg:h-12"
+            />
             <span className="text-sm font-extrabold text-white">{isAdmin && !isOpenMicWorkspaceSection ? <>ADMIN <span className="text-amber-300">PANEL</span></> : workspaceTitle}</span>
           </div>
           <div className="flex items-center gap-3">
@@ -1266,9 +1269,11 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
       <header className="sticky top-0 z-40 border-b border-blue-800 bg-blue-700 text-white lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="site-brand-logo-light-leak relative isolate block h-10 w-auto shrink-0 overflow-hidden">
-              <img src={settings.logo_url ?? LOGO_URL} alt={settings.site_name} className="block h-full w-auto object-contain" />
-            </span>
+            <LogoWithLightLeak
+              src={settings.logo_url ?? LOGO_URL}
+              alt={settings.site_name}
+              className="site-brand-logo-light-leak relative isolate block h-10 w-auto shrink-0 overflow-hidden"
+            />
             <span className="truncate text-sm font-extrabold tracking-tight text-white">{isAdmin && !isOpenMicWorkspaceSection ? 'ADMIN PANEL' : workspaceTitle}</span>
           </div>
           <div className="flex items-center gap-2">
@@ -4061,7 +4066,7 @@ function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit,
                     type="button"
                     onClick={() => partner.logo_url && setViewImage(partner.logo_url)}
                     disabled={!partner.logo_url}
-                    className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200 transition hover:ring-blue-300 disabled:cursor-default disabled:hover:ring-slate-200"
+                    className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#000000] ring-1 ring-slate-200 transition hover:ring-blue-300 disabled:cursor-default disabled:hover:ring-slate-200"
                     aria-label={`Lihat logo ${partner.name}`}
                   >
                     {partner.logo_url ? <img src={partner.logo_url} alt={partner.name} className="h-full w-full object-contain p-1.5" /> : <Users className="h-8 w-8 text-slate-400" />}
@@ -4144,7 +4149,7 @@ function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit,
       {viewImage && (
         <Modal open onClose={() => setViewImage(null)} title="Logo Partner" size="lg">
           <div className="space-y-4">
-            <div className="flex max-h-[70vh] items-center justify-center overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-slate-200">
+            <div className="flex max-h-[70vh] items-center justify-center overflow-hidden rounded-2xl bg-[#000000] ring-1 ring-slate-200">
               <img src={viewImage} alt="Preview logo partner" className="max-h-[70vh] w-full object-contain" />
             </div>
             <div className="flex justify-end">
@@ -4313,6 +4318,20 @@ function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit,
       )}
     </div>
   );
+}
+
+function getKomikaTenure(joinedAt: string | null): { label: string; description: string } | null {
+  const yearMatch = joinedAt?.trim().match(/(?:^|[\s/-])(\d{4})(?=$|[\s/-])/);
+  if (!yearMatch) return null;
+
+  const joinedYear = Number(yearMatch[1]);
+  const currentYear = new Date().getFullYear();
+  if (!Number.isInteger(joinedYear) || joinedYear < 1 || joinedYear > currentYear) return null;
+
+  const years = currentYear - joinedYear;
+  return years === 0
+    ? { label: '<1 Tahun', description: 'Bergabung kurang dari 1 tahun' }
+    : { label: `±${years} Tahun`, description: `Bergabung sekitar ${years} tahun` };
 }
 
 function KomikaManagement({ isAdmin, rows, attendanceCounts, externalOpenMicCounts, loading, onReload, onNotice, onAdd, onEdit, onDelete }: { isAdmin: boolean; rows: Komika[]; attendanceCounts: Record<string, number>; externalOpenMicCounts: Record<string, number>; loading: boolean; onReload: () => Promise<void>; onNotice: AdminNoticeHandler; onAdd: () => void; onEdit: (row: Komika) => void; onDelete: (id: string) => void }) {
@@ -4563,26 +4582,30 @@ function KomikaManagement({ isAdmin, rows, attendanceCounts, externalOpenMicCoun
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-              <tr><th className="px-5 py-4">Nama Lengkap / Stage Name</th><th className="px-5 py-4">Specialties</th><th className="px-5 py-4">Status</th><th className="px-5 py-4">Akun Login</th><th className="px-5 py-4 text-right">Actions</th></tr>
+              <tr><th className="px-5 py-4">Nama Lengkap / Stage Name</th><th className="px-5 py-4">Specialties</th><th className="px-5 py-4">Lama Bergabung</th><th className="px-5 py-4">Status</th><th className="px-5 py-4">Akun Login</th><th className="px-5 py-4 text-right">Actions</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {loading ? <tr><td colSpan={5} className="px-5 py-10 text-center text-slate-400">Memuat data...</td></tr> : filteredRows.map((k) => (
-                <tr key={k.id} onClick={() => setViewKomika(k)} className="cursor-pointer hover:bg-slate-50/70">
-                  <td className="px-5 py-4"><div className="flex items-center gap-3">{k.photo ? <img src={k.photo} alt={k.stage_name} className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-slate-200" /> : <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 ring-1 ring-blue-100"><Users className="h-5 w-5" /></div>}<div><p className="font-semibold text-slate-800">{k.full_name}</p><p className="text-xs text-slate-500">{k.stage_name}</p></div></div></td>
-                  <td className="px-5 py-4 text-slate-500"><span>{k.specialties.join(', ') || '—'}</span><span className="mt-1 block text-xs font-semibold text-slate-400">{attendanceCounts[k.id] ?? 0}x Tampil</span></td>
-                  <td className="px-5 py-4"><StatusBadge status={k.status} /></td>
-                  <td className="px-5 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${k.user_id ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}><Link2 className="h-3.5 w-3.5" />{k.user_id ? 'Terhubung' : 'Belum terhubung'}</span></td>
-                  <td className="px-5 py-4">
-                    <div className="flex justify-end gap-1">
-                      {k.whatsapp && <a href={waLink(k.whatsapp)} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} className="rounded-lg p-2 text-green-600 hover:bg-green-50 hover:text-green-700" title="Hubungi via WhatsApp" aria-label={`Hubungi ${k.stage_name} via WhatsApp`}><WhatsAppIcon className="h-4 w-4" /></a>}
-                      <button type="button" onClick={(event) => { event.stopPropagation(); openAccountAction(k.user_id ? 'manage' : 'create', k); }} className={`rounded-lg p-2 ${k.user_id ? 'text-emerald-700 hover:bg-emerald-50' : 'text-blue-600 hover:bg-blue-50'}`} title={k.user_id ? 'Kelola akun login' : 'Buat akun login'} aria-label={k.user_id ? `Kelola akun login ${k.stage_name}` : `Buat akun login untuk ${k.stage_name}`}>{k.user_id ? <KeyRound className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}</button>
-                      <button onClick={(event) => { event.stopPropagation(); onEdit(k); }} className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="Edit"><Pencil className="h-4 w-4" /></button>
-                      <button onClick={(event) => { event.stopPropagation(); onDelete(k.id); }} className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-700" title="Hapus"><Trash2 className="h-4 w-4" /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {!loading && filteredRows.length === 0 && <tr><td colSpan={4} className="px-5 py-10 text-center text-slate-400">{search ? 'Komika tidak ditemukan.' : 'Belum ada data.'}</td></tr>}
+              {loading ? <tr><td colSpan={6} className="px-5 py-10 text-center text-slate-400">Memuat data...</td></tr> : filteredRows.map((k) => {
+                const tenure = getKomikaTenure(k.joined_at);
+                return (
+                  <tr key={k.id} onClick={() => setViewKomika(k)} className="cursor-pointer hover:bg-slate-50/70">
+                    <td className="px-5 py-4"><div className="flex items-center gap-3">{k.photo ? <img src={k.photo} alt={k.stage_name} className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-slate-200" /> : <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 ring-1 ring-blue-100"><Users className="h-5 w-5" /></div>}<div><p className="font-semibold text-slate-800">{k.full_name}</p><p className="text-xs text-slate-500">{k.stage_name}</p></div></div></td>
+                    <td className="px-5 py-4 text-slate-500"><span>{k.specialties.join(', ') || '—'}</span><span className="mt-1 block text-xs font-semibold text-slate-400">{attendanceCounts[k.id] ?? 0}x Tampil</span></td>
+                    <td className="px-5 py-4">{tenure && <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600" title={tenure.description} aria-label={tenure.description}><CalendarDays className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />{tenure.label}</span>}</td>
+                    <td className="px-5 py-4"><StatusBadge status={k.status} /></td>
+                    <td className="px-5 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${k.user_id ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}><Link2 className="h-3.5 w-3.5" />{k.user_id ? 'Akun Terhubung' : 'Belum Terhubung'}</span></td>
+                    <td className="px-5 py-4">
+                      <div className="flex justify-end gap-1">
+                        {k.whatsapp && <a href={waLink(k.whatsapp)} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} className="rounded-lg p-2 text-green-600 hover:bg-green-50 hover:text-green-700" title="Hubungi via WhatsApp" aria-label={`Hubungi ${k.stage_name} via WhatsApp`}><WhatsAppIcon className="h-4 w-4" /></a>}
+                        <button type="button" onClick={(event) => { event.stopPropagation(); openAccountAction(k.user_id ? 'manage' : 'create', k); }} className={`rounded-lg p-2 ${k.user_id ? 'text-emerald-700 hover:bg-emerald-50' : 'text-blue-600 hover:bg-blue-50'}`} title={k.user_id ? 'Kelola akun login' : 'Buat akun login'} aria-label={k.user_id ? `Kelola akun login ${k.stage_name}` : `Buat akun login untuk ${k.stage_name}`}>{k.user_id ? <KeyRound className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}</button>
+                        <button onClick={(event) => { event.stopPropagation(); onEdit(k); }} className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="Edit"><Pencil className="h-4 w-4" /></button>
+                        <button onClick={(event) => { event.stopPropagation(); onDelete(k.id); }} className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-700" title="Hapus"><Trash2 className="h-4 w-4" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {!loading && filteredRows.length === 0 && <tr><td colSpan={6} className="px-5 py-10 text-center text-slate-400">{search ? 'Komika tidak ditemukan.' : 'Belum ada data.'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -4594,31 +4617,35 @@ function KomikaManagement({ isAdmin, rows, attendanceCounts, externalOpenMicCoun
           <>{[1,2,3,4].map((n) => <div key={n} className="h-48 skeleton" />)}</>
         ) : filteredRows.length === 0 ? (
           <div className="col-span-full"><AdminEmptyState title={search ? 'Komika tidak ditemukan.' : folder === 'archived' ? 'Belum ada Komika Archived.' : 'Belum ada Komika Aktif.'} /></div>
-        ) : filteredRows.map((k) => (
-          <div key={k.id} onClick={() => setViewKomika(k)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setViewKomika(k); }} role="button" tabIndex={0} aria-label={`Lihat detail ${k.stage_name}`} className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_16px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:shadow-md">
-            {k.photo ? (
-              <img src={k.photo} alt={k.stage_name} className="aspect-[4/3] w-full bg-slate-100 object-cover" />
-            ) : (
-              <div className="flex aspect-[4/3] w-full items-center justify-center bg-slate-100"><Users className="h-8 w-8 text-slate-400" /></div>
-            )}
-            <div className="flex flex-1 flex-col gap-2.5 p-3">
-              <div className="min-w-0">
-                <p className="line-clamp-2 break-words text-sm font-bold leading-snug text-slate-900">{k.full_name}</p>
-                <p className="mt-0.5 line-clamp-2 break-words text-xs font-medium text-blue-700">{k.stage_name}</p>
-                <span className={`mt-1 inline-flex items-center gap-1 text-[10px] font-semibold ${k.user_id ? 'text-emerald-700' : 'text-slate-500'}`}><Link2 className="h-3 w-3" />{k.user_id ? 'Akun terhubung' : 'Belum terhubung'}</span>
-              </div>
-              <div className="mt-auto border-t border-slate-100 pt-2.5">
-                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${k.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}><span className={`h-1.5 w-1.5 rounded-full ${k.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400'}`} />{k.status === 'active' ? 'Aktif' : 'Nonaktif'}</span>
-                <div className="mt-2 grid grid-cols-4 gap-1.5">
-                  {k.whatsapp ? <a href={waLink(k.whatsapp)} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-emerald-700 text-white transition hover:bg-emerald-800" title="Hubungi via WhatsApp" aria-label={`Hubungi ${k.stage_name} via WhatsApp`}><WhatsAppIcon className="h-4 w-4" /></a> : <button type="button" disabled className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-slate-200 text-slate-500" title="Nomor WhatsApp belum diisi" aria-label="Nomor WhatsApp belum diisi"><WhatsAppIcon className="h-4 w-4" /></button>}
-                  <button type="button" onClick={(event) => { event.stopPropagation(); openAccountAction(k.user_id ? 'manage' : 'create', k); }} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-slate-700 text-white transition hover:bg-slate-800" title={k.user_id ? 'Kelola akun login' : 'Buat akun login'} aria-label={k.user_id ? `Kelola akun login ${k.stage_name}` : `Buat akun login untuk ${k.stage_name}`}>{k.user_id ? <KeyRound className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}</button>
-                  <button type="button" onClick={(event) => { event.stopPropagation(); onEdit(k); }} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-blue-700 text-white transition hover:bg-blue-800" title="Edit Komika" aria-label={`Edit ${k.stage_name}`}><Pencil className="h-4 w-4" /></button>
-                  <button type="button" onClick={(event) => { event.stopPropagation(); onDelete(k.id); }} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-rose-700 text-white transition hover:bg-rose-800" title="Hapus Komika" aria-label={`Hapus ${k.stage_name}`}><Trash2 className="h-4 w-4" /></button>
+        ) : filteredRows.map((k) => {
+          const tenure = getKomikaTenure(k.joined_at);
+          return (
+            <div key={k.id} onClick={() => setViewKomika(k)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setViewKomika(k); }} role="button" tabIndex={0} aria-label={`Lihat detail ${k.stage_name}${tenure ? `; ${tenure.description}` : ''}`} className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_16px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:shadow-md">
+              {k.photo ? (
+                <img src={k.photo} alt={k.stage_name} className="aspect-[4/3] w-full bg-slate-100 object-cover" />
+              ) : (
+                <div className="flex aspect-[4/3] w-full items-center justify-center bg-slate-100"><Users className="h-8 w-8 text-slate-400" /></div>
+              )}
+              <div className="flex flex-1 flex-col gap-2.5 p-3">
+                <div className="min-w-0">
+                  <p className="line-clamp-2 break-words text-sm font-bold leading-snug text-slate-900">{k.full_name}</p>
+                  <p className="mt-0.5 line-clamp-2 break-words text-xs font-medium text-blue-700">{k.stage_name}</p>
+                  <span className={`mt-1 inline-flex items-center gap-1 text-[10px] font-semibold ${k.user_id ? 'text-emerald-700' : 'text-slate-500'}`}><Link2 className="h-3 w-3" />{k.user_id ? 'Akun Terhubung' : 'Belum Terhubung'}</span>
+                  {tenure && <span className="mt-1 flex w-fit max-w-full items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold leading-tight text-blue-800 sm:text-xs" aria-hidden="true"><CalendarDays className="h-3 w-3 shrink-0 text-blue-700" aria-hidden="true" />{tenure.label}</span>}
+                </div>
+                <div className="mt-auto border-t border-slate-100 pt-2.5">
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${k.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}><span className={`h-1.5 w-1.5 rounded-full ${k.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400'}`} />{k.status === 'active' ? 'Aktif' : 'Nonaktif'}</span>
+                  <div className="mt-2 grid grid-cols-4 gap-1.5">
+                    {k.whatsapp ? <a href={waLink(k.whatsapp)} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-emerald-700 text-white transition hover:bg-emerald-800" title="Hubungi via WhatsApp" aria-label={`Hubungi ${k.stage_name} via WhatsApp`}><WhatsAppIcon className="h-4 w-4" /></a> : <button type="button" disabled className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-slate-200 text-slate-500" title="Nomor WhatsApp belum diisi" aria-label="Nomor WhatsApp belum diisi"><WhatsAppIcon className="h-4 w-4" /></button>}
+                    <button type="button" onClick={(event) => { event.stopPropagation(); openAccountAction(k.user_id ? 'manage' : 'create', k); }} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-slate-700 text-white transition hover:bg-slate-800" title={k.user_id ? 'Kelola akun login' : 'Buat akun login'} aria-label={k.user_id ? `Kelola akun login ${k.stage_name}` : `Buat akun login untuk ${k.stage_name}`}>{k.user_id ? <KeyRound className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}</button>
+                    <button onClick={(event) => { event.stopPropagation(); onEdit(k); }} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-blue-700 text-white transition hover:bg-blue-800" title="Edit Komika" aria-label={`Edit ${k.stage_name}`}><Pencil className="h-4 w-4" /></button>
+                    <button onClick={(event) => { event.stopPropagation(); onDelete(k.id); }} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-rose-700 text-white transition hover:bg-rose-800" title="Hapus Komika" aria-label={`Hapus ${k.stage_name}`}><Trash2 className="h-4 w-4" /></button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>}
 
       <Modal open={accountAction?.mode === 'create'} onClose={() => { if (!accountActionSaving) setAccountAction(null); }} title="Buat Akun Login" size="sm">
@@ -4631,7 +4658,7 @@ function KomikaManagement({ isAdmin, rows, attendanceCounts, externalOpenMicCoun
       </Modal>
       <Modal open={accountAction?.mode === 'manage'} onClose={() => { if (!accountActionSaving) setAccountAction(null); }} title="Kelola Akun Login" size="sm">
         {accountAction?.mode === 'manage' && <div className="space-y-4">
-          <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900"><p className="font-bold">{accountAction.komika.stage_name}</p><p className="mt-0.5 flex items-center gap-1.5 text-xs text-emerald-700"><Link2 className="h-3.5 w-3.5" />Akun login terhubung</p></div>
+          <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900"><p className="font-bold">{accountAction.komika.stage_name}</p><p className="mt-0.5 flex items-center gap-1.5 text-xs text-emerald-700"><Link2 className="h-3.5 w-3.5" />Akun Login Terhubung</p></div>
           <form onSubmit={submitAccountAction} className="space-y-3"><div><label className="label-field" htmlFor="komika-reset-password">Password baru</label><div className="relative"><input id="komika-reset-password" type={showAccountPassword ? 'text' : 'password'} required minLength={6} autoComplete="new-password" value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} className="input-field !pr-12" placeholder="Minimal 6 karakter" /><button type="button" onClick={() => setShowAccountPassword((visible) => !visible)} className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-blue-700" aria-label={showAccountPassword ? 'Sembunyikan password' : 'Tampilkan password'} title={showAccountPassword ? 'Sembunyikan password' : 'Tampilkan password'}>{showAccountPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div><button type="submit" disabled={accountActionSaving || accountPassword.length < 6} className="btn-primary w-full justify-center"><KeyRound className="h-4 w-4" />{accountActionSaving ? 'Menyimpan...' : 'Reset Password'}</button></form>
           <div className="flex gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => setAccountAction(null)} disabled={accountActionSaving} className="btn-secondary flex-1">Tutup</button><button type="button" onClick={() => void deleteLinkedLogin()} disabled={accountActionSaving} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"><Trash2 className="h-4 w-4" />Hapus Akun</button></div>
         </div>}
@@ -7093,7 +7120,7 @@ function SettingsPanel({ settings, onSaved, onNotice }: { settings: SiteSettings
               <p className="mb-1.5 text-[13px] font-semibold leading-5 text-slate-700">Logo Utama</p>
               <div className="flex min-h-20 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 {form.logo_url
-                  ? <img src={form.logo_url} alt={form.site_name} className="h-14 w-14 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-slate-200" />
+                  ? <img src={form.logo_url} alt={form.site_name} className="h-14 w-14 shrink-0 rounded-lg bg-[#000000] object-contain p-1 ring-1 ring-slate-200" />
                   : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-white text-xs text-slate-400 ring-1 ring-slate-200">Tidak ada logo</span>}
                 <span className="text-sm text-slate-600">{form.logo_url ? 'Logo komunitas yang digunakan di website.' : 'Logo belum diatur.'}</span>
               </div>
@@ -7177,14 +7204,14 @@ function SettingsPanel({ settings, onSaved, onNotice }: { settings: SiteSettings
                    <p className="text-xs leading-5 text-slate-500">Opsional. Jika gambar khusus belum diatur atau dihapus, banner mengikuti Logo Utama. Bisa memakai logo lain atau foto.</p>
                    {!form.home_hero_watermark_url && (
                      <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">
-                       <img src={form.logo_url || LOGO_URL} alt="" className="h-10 w-10 rounded bg-white object-contain p-1" />
+                       <img src={form.logo_url || LOGO_URL} alt="" className="h-10 w-10 rounded bg-[#000000] object-contain p-1" />
                        <span>Saat ini mengikuti Logo Utama.</span>
                      </div>
                    )}
                  </div>
                ) : (
                  <div className="flex min-h-20 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                   <img src={homeHeroWatermarkUrl} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-slate-200" />
+                   <img src={homeHeroWatermarkUrl} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-[#000000] object-contain p-1 ring-1 ring-slate-200" />
                    <span className="text-sm text-slate-600">{form.home_hero_watermark_url ? 'Menggunakan gambar khusus untuk dekorasi Banner Home.' : 'Mengikuti Logo Utama.'}</span>
                  </div>
                )}
