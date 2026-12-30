@@ -691,6 +691,11 @@
   color: #78350f !important;
 }
 
+[data-sliding-indicator-theme="desktop-navbar"]:not([data-sliding-indicator-ready="true"]) [data-sliding-tab][aria-current="page"] {
+  background-color: #fff !important;
+  color: #1d4ed8 !important;
+}
+
 @property --active-position {
   syntax: "<percentage>";
   inherits: true;

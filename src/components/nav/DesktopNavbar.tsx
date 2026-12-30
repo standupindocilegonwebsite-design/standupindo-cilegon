@@ -27,7 +27,7 @@ export function DesktopNavbar({ router, settings }: { router: Router; settings: 
       <div className="container-app flex h-16 items-center justify-between md:h-[4.5rem]">
         <SiteBrand settings={settings} onClick={() => router.navigate('/')} />
 
-        <div ref={navRef} role="navigation" aria-label="Navigasi utama" className="relative hidden items-center gap-1 rounded-2xl border border-white/20 bg-blue-800/50 p-1 md:flex">
+        <div ref={navRef} data-sliding-indicator-theme="desktop-navbar" role="navigation" aria-label="Navigasi utama" className="relative hidden items-center gap-1 rounded-2xl border border-white/20 bg-blue-800/50 p-1 md:flex">
           {activeLink && (
             <SlidingTabIndicator
               trackRef={navRef}
