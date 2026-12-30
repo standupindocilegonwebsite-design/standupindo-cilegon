@@ -78,6 +78,45 @@
     <meta property="og:title" content="Standupindo Cilegon | Komunitas Stand Up Comedy Cilegon" />
     <meta property="og:description" content="Komunitas stand up comedy di Cilegon, Banten. Temukan jadwal open mic dan event, profil komika, dokumentasi panggung, serta cara bergabung." />
     <meta property="og:url" content="https://www.standupindocilegon.id/" />
+    <script>
+      (() => {
+        const path = window.location.pathname.replace(/\/+$/, '') || '/';
+        const isNoIndex = /^\/(?:admin|member|evaluator)(?:\/|$)/.test(path)
+          || /^\/stage(?:\/|$)/.test(path)
+          || /^\/tiket(?:\/|$)/.test(path)
+          || /^\/open-mic\/[^/]+\/daftar(?:\/|$)/.test(path)
+          || /^\/event\/[^/]+\/(?:daftar|tiket)(?:\/|$)/.test(path);
+        const canonical = document.querySelector('link[rel="canonical"]');
+        const ogUrl = document.querySelector('meta[property="og:url"]');
+
+        if (isNoIndex) {
+          canonical?.remove();
+          ogUrl?.remove();
+          let robots = document.querySelector('meta[name="robots"]');
+          if (!robots) {
+            robots = document.createElement('meta');
+            robots.name = 'robots';
+            document.head.appendChild(robots);
+          }
+          robots.content = 'noindex, follow';
+        } else {
+          const canonicalUrl = new URL(path, 'https://www.standupindocilegon.id').toString();
+          if (canonical) canonical.href = canonicalUrl;
+          if (ogUrl) ogUrl.content = canonicalUrl;
+        }
+
+        if (path !== '/') {
+          const siteSchema = document.getElementById('site-schema');
+          if (siteSchema?.textContent) {
+            const schema = JSON.parse(siteSchema.textContent);
+            if (Array.isArray(schema['@graph'])) {
+              schema['@graph'] = schema['@graph'].filter((item) => item['@type'] !== 'WebPage');
+              siteSchema.textContent = JSON.stringify(schema);
+            }
+          }
+        }
+      })();
+    </script>
     <meta property="og:image" content="https://duwmxiacellndyswhipt.supabase.co/storage/v1/object/public/standupindo-media/branding/98d746d8-29ae-41bb-8749-6675d2d83b71.png" />
     <meta property="og:image:alt" content="Logo Standupindo Cilegon" />
     <meta name="twitter:card" content="summary_large_image" />
