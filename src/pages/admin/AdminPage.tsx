@@ -1767,8 +1767,19 @@ function Dashboard({ openMics, events, komika, registrations, memberHistory, tic
   const memberJoinTime = (member: Komika) => {
     const joinedAt = member.joined_at?.trim();
     if (joinedAt) {
-      const parsedDate = Date.parse(joinedAt);
-      if (Number.isFinite(parsedDate)) return parsedDate;
+      const dayMonthYear = joinedAt.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (dayMonthYear) {
+        const day = Number(dayMonthYear[1]);
+        const month = Number(dayMonthYear[2]);
+        const year = Number(dayMonthYear[3]);
+        const parsedDate = new Date(0);
+        parsedDate.setUTCFullYear(year, month - 1, day);
+        parsedDate.setUTCHours(0, 0, 0, 0);
+        if (parsedDate.getUTCFullYear() === year && parsedDate.getUTCMonth() === month - 1 && parsedDate.getUTCDate() === day) return parsedDate.getTime();
+      } else {
+        const parsedDate = Date.parse(joinedAt);
+        if (Number.isFinite(parsedDate)) return parsedDate;
+      }
 
       const monthNames: Record<string, number> = {
         januari: 0, jan: 0, january: 0,
@@ -3490,7 +3501,7 @@ function tiktokProfileUrl(value: string): string | null {
 
 function getAdminFieldPlaceholder(key: string): string | undefined {
   const placeholders: Record<string, string> = {
-    full_name: 'Nama Lengkap', stage_name: 'Nama Panggung', whatsapp: 'Contoh: 082212345678', joined_at: 'Tanggal Bergabung',
+    full_name: 'Nama Lengkap', stage_name: 'Nama Panggung', whatsapp: 'Contoh: 082212345678', joined_at: 'Contoh: 30/12/2026',
     instagram_url: 'Username Instagram', tiktok_url: 'Username TikTok', youtube_url: 'Tautan YouTube',
     bio: 'Tulis Bio Singkat', specialties: 'Keahlian, Pisahkan Dengan Koma', title: 'Nama Acara',
     venue: 'Tempat Acara', location: 'Kota Atau Lokasi', maps_url: 'Tautan Google Maps', capacity: 'Jumlah Peserta', time: 'Jam Acara',
@@ -5771,6 +5782,7 @@ const KOMIKA_BIO_MAX_LENGTH = 500;
 
 function AdminFormModal({ kind, editing, komika, venueHistory, eventVenueHistory, saving, onClose, onSaving, onNotice, onPhotoSaved, onSaved }: { kind: 'open-mic' | 'event' | 'komika' | 'partner' | null; editing: OpenMic | EventItem | Komika | Partner | null; komika: Komika[]; venueHistory: OpenMic[]; eventVenueHistory: EventItem[]; saving: boolean; onClose: () => void; onSaving: (v: boolean) => void; onNotice: AdminNoticeHandler; onPhotoSaved: () => Promise<void>; onSaved: () => void }) {
   const [form, setForm] = useState<Record<string, string>>({});
+  const [newSpecialty, setNewSpecialty] = useState('');
   const [uploading, setUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [previewKomikaPhoto, setPreviewKomikaPhoto] = useState(false);
@@ -5791,6 +5803,7 @@ function AdminFormModal({ kind, editing, komika, venueHistory, eventVenueHistory
     setPartnerCategoryOpen(false);
     setPartnerPicDropdownOpen(false);
     setPartnerPicSearch('');
+    setNewSpecialty('');
     stagedPosterUrls.current.clear();
     const row = editing as Record<string, unknown> | null;
     if (row) {
@@ -5800,7 +5813,9 @@ function AdminFormModal({ kind, editing, komika, venueHistory, eventVenueHistory
         setForm((current) => ({ ...current, documentation_photos: documentationPhotos.join('\n') }));
       }
     } else if (kind === 'komika') {
-      setForm({ full_name: '', whatsapp: '', stage_name: '', photo: '', photo_card: '', bio: '', instagram_url: '', tiktok_url: '', youtube_url: '', specialties: '', joined_at: '', status: 'active', published: 'true' });
+      const today = new Date();
+      const joinedAt = `${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}/${today.getFullYear()}`;
+      setForm({ full_name: '', whatsapp: '', stage_name: '', photo: '', photo_card: '', bio: '', instagram_url: '', tiktok_url: '', youtube_url: '', specialties: 'Komika', joined_at: joinedAt, status: 'active', published: 'true' });
     } else if (kind === 'open-mic') {
       const nextFriday = new Date();
       nextFriday.setDate(nextFriday.getDate() + ((5 - nextFriday.getDay() + 7) % 7 || 7));
@@ -5816,6 +5831,19 @@ function AdminFormModal({ kind, editing, komika, venueHistory, eventVenueHistory
   if (!kind) return null;
   const isEdit = Boolean(editing);
   const set = (key: string, value: string) => setForm((f) => ({ ...f, [key]: key === 'bio' ? value.slice(0, KOMIKA_BIO_MAX_LENGTH) : value }));
+  const formSpecialties = (form.specialties ?? '').split(',').map((specialty) => specialty.trim()).filter(Boolean);
+  function addSpecialty() {
+    const specialty = newSpecialty.trim();
+    if (!specialty || formSpecialties.some((item) => item.toLowerCase() === specialty.toLowerCase())) return;
+    set('specialties', [...formSpecialties, specialty].join(', '));
+    setNewSpecialty('');
+  }
+  function updateSpecialty(index: number, value: string) {
+    set('specialties', formSpecialties.map((specialty, specialtyIndex) => specialtyIndex === index ? value : specialty).join(', '));
+  }
+  function removeSpecialty(index: number) {
+    set('specialties', formSpecialties.filter((_, specialtyIndex) => specialtyIndex !== index).join(', '));
+  }
   async function cleanupStagedPosters(keepUrl?: string): Promise<string[]> {
     const failures: string[] = [];
     const folder = kind === 'event' ? 'events' : 'open-mic';
@@ -6264,6 +6292,19 @@ function AdminFormModal({ kind, editing, komika, venueHistory, eventVenueHistory
                         ))}
                       </ul>
                     )}
+                  </div>
+                ) : kind === 'komika' && key === 'specialties' ? (
+                  <div>
+                    <div className="flex gap-2">
+                      <input id={`admin-${key}`} value={newSpecialty} onChange={(event) => setNewSpecialty(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSpecialty(); } }} className="input-field" placeholder="Keahlian Kamu" />
+                      <button type="button" onClick={addSpecialty} className="btn-secondary shrink-0" aria-label="Tambah spesialisasi" title="Tambah spesialisasi"><Plus className="h-4 w-4" /></button>
+                    </div>
+                    {formSpecialties.length > 0 && <ul className="mt-3 space-y-2">
+                      {formSpecialties.map((specialty, index) => <li key={`${specialty}-${index}`} className="flex items-center gap-2">
+                        <input aria-label={`Spesialisasi ${index + 1}`} value={specialty} onChange={(event) => updateSpecialty(index, event.target.value)} className="input-field" />
+                        <button type="button" onClick={() => removeSpecialty(index)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 text-rose-600 transition hover:bg-rose-50" aria-label={`Hapus ${specialty || `spesialisasi ${index + 1}`}`} title="Hapus spesialisasi"><Trash2 className="h-4 w-4" /></button>
+                      </li>)}
+                    </ul>}
                   </div>
                 ) : type === 'textarea' ? (
                   <textarea id={`admin-${key}`} value={form[key] ?? ''} maxLength={kind === 'komika' && key === 'bio' ? KOMIKA_BIO_MAX_LENGTH : undefined} onChange={(e) => set(key, e.target.value)} placeholder={getAdminFieldPlaceholder(key)} className="input-field min-h-[88px]" />
