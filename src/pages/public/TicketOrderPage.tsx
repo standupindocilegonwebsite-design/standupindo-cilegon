@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { createOrderNumber, formatDate, formatPrice, getEventStatus } from '@/lib/format';
+import { isPublicTicketSaleOpen } from '@/lib/public-ticket-availability';
 
 interface PaymentSnapshot {
   recipient_name: string;
@@ -314,6 +315,238 @@ interface Props {
   ticketId: string;
 }
 
+interface FreeTicketClaimResult {
+  status: 'issued';
+  order_number: string;
+  access_code: string;
+  ticket_count: number;
+  email_message: string;
+}
+
+const MAX_FREE_ACCESS_TICKETS = 5;
+
+function FreeTicketClaimPage({ router, event, ticket, logoUrl }: { router: Router; event: EventItem; ticket: EventTicket; logoUrl: string | null }) {
+  const [form, setForm] = useState({ full_name: '', email: '', whatsapp: '', quantity: '1' });
+  const [claim, setClaim] = useState<FreeTicketClaimResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [copyMessage, setCopyMessage] = useState('');
+  const [buyerFieldsTouched, setBuyerFieldsTouched] = useState<BuyerFieldTouched>({ full_name: false, email: false, whatsapp: false });
+  const [buyerValidationSubmitted, setBuyerValidationSubmitted] = useState(false);
+  const requestId = useRef('');
+  const submitting = useRef(false);
+  const quantity = /^\d+$/.test(form.quantity) ? Number(form.quantity) : 0;
+  const buyerFieldStates = {
+    full_name: { error: buyerFieldsTouched.full_name || buyerValidationSubmitted ? getBuyerFieldError('full_name', form.full_name) : '', valid: (buyerFieldsTouched.full_name || buyerValidationSubmitted) && Boolean(form.full_name.trim()) && !getBuyerFieldError('full_name', form.full_name) },
+    email: { error: buyerFieldsTouched.email || buyerValidationSubmitted ? getBuyerFieldError('email', form.email) : '', valid: (buyerFieldsTouched.email || buyerValidationSubmitted) && Boolean(form.email.trim()) && !getBuyerFieldError('email', form.email) },
+    whatsapp: { error: buyerFieldsTouched.whatsapp || buyerValidationSubmitted ? getBuyerFieldError('whatsapp', form.whatsapp) : '', valid: (buyerFieldsTouched.whatsapp || buyerValidationSubmitted) && Boolean(form.whatsapp.trim()) && !getBuyerFieldError('whatsapp', form.whatsapp) },
+  };
+
+  function updateField(field: keyof typeof form, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+    requestId.current = '';
+  }
+
+  function touchBuyerField(field: BuyerField) {
+    setBuyerFieldsTouched((current) => ({ ...current, [field]: true }));
+  }
+
+  function markBuyerFieldsForValidation() {
+    setBuyerValidationSubmitted(true);
+    setBuyerFieldsTouched({ full_name: true, email: true, whatsapp: true });
+    const firstInvalidField = (['full_name', 'email', 'whatsapp'] as const)
+      .find((field) => getBuyerFieldError(field, form[field]));
+    if (firstInvalidField) {
+      const inputId = firstInvalidField === 'full_name' ? 'free-ticket-name' : `free-ticket-${firstInvalidField}`;
+      window.setTimeout(() => document.getElementById(inputId)?.focus(), 0);
+      return false;
+    }
+    return true;
+  }
+
+  function setQuantity(value: string) {
+    const digits = value.replace(/\D/g, '').slice(0, 2);
+    const parsedQuantity = Number.parseInt(digits, 10);
+    const nextQuantity = digits && parsedQuantity > MAX_FREE_ACCESS_TICKETS ? String(MAX_FREE_ACCESS_TICKETS) : digits;
+    setForm((current) => ({ ...current, quantity: nextQuantity }));
+    requestId.current = '';
+  }
+
+  function adjustQuantity(amount: number) {
+    setQuantity(String(Math.min(MAX_FREE_ACCESS_TICKETS, Math.max(1, quantity + amount))));
+  }
+
+  async function submit(eventSubmit: React.FormEvent<HTMLFormElement>) {
+    eventSubmit.preventDefault();
+    if (submitting.current) return;
+    if (!markBuyerFieldsForValidation()) return;
+    if (quantity < 1 || quantity > MAX_FREE_ACCESS_TICKETS) {
+      setError(`Jumlah tiket akses gratis harus antara 1 dan ${MAX_FREE_ACCESS_TICKETS}.`);
+      return;
+    }
+    submitting.current = true;
+    setLoading(true);
+    setError('');
+    try {
+      const activeRequestId = requestId.current || crypto.randomUUID();
+      requestId.current = activeRequestId;
+      const { data, error: invokeError } = await supabase.functions.invoke<FreeTicketClaimResult & { error?: string }>('ticketing-public', {
+        body: {
+          action: 'claim-free-ticket',
+          request_id: activeRequestId,
+          event_id: event.id,
+          ticket_id: ticket.id,
+          full_name: form.full_name.trim(),
+          email: form.email.trim().toLowerCase(),
+          whatsapp: form.whatsapp,
+          quantity,
+        },
+      });
+      if (invokeError || !data || data.error || data.status !== 'issued' || !data.access_code) {
+        let message = data?.error ?? invokeError?.message ?? 'Tiket akses gratis gagal diklaim.';
+        const context = (invokeError as (Error & { context?: Response }) | null)?.context;
+        if (context && typeof context.json === 'function') {
+          try {
+            const response = await context.json() as { error?: string };
+            if (response.error) message = response.error;
+          } catch {
+            message = invokeError?.message ?? message;
+          }
+        }
+        setError(message);
+        return;
+      }
+      setClaim(data);
+    } catch (claimError) {
+      setError(claimError instanceof Error ? claimError.message : 'Tiket akses gratis gagal diklaim.');
+    } finally {
+      setLoading(false);
+      submitting.current = false;
+    }
+  }
+
+  async function copyAccessCode() {
+    if (!claim) return;
+    try {
+      await navigator.clipboard.writeText(claim.access_code);
+      setCopyMessage('Kode Akses berhasil disalin.');
+    } catch {
+      setCopyMessage('Kode Akses gagal disalin. Salin kode secara manual.');
+    }
+  }
+
+  return (
+    <div className="animate-fade-in">
+      <PageHeader router={router} title="Tiket Akses Gratis" subtitle={event.title} backTo={`/event/${event.slug}/tiket`} />
+      <div className="container-app py-8 sm:py-10">
+        <div className="mx-auto max-w-2xl">
+          {claim ? (
+            <section className="overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-lg">
+              <div className="bg-gradient-to-br from-emerald-50 via-white to-blue-50 px-5 py-7 text-center sm:px-8">
+                <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
+                <h2 className="mt-3 text-2xl font-black text-slate-900">Tiket akses siap!</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Tunjukkan QR tiket saat masuk acara. Salin dan simpan Kode Akses untuk membuka tiket digitalmu.</p>
+              </div>
+              <div className="space-y-4 border-t border-slate-100 p-5 sm:p-6">
+                <div className="grid gap-3 text-sm sm:grid-cols-2">
+                  <p className="rounded-xl border border-slate-200 p-3"><span className="text-xs text-slate-500">Nomor order</span><br /><span className="font-mono font-bold text-slate-900">{claim.order_number}</span></p>
+                  <p className="rounded-xl border border-slate-200 p-3"><span className="text-xs text-slate-500">Tiket QR</span><br /><span className="font-bold text-slate-900">{claim.ticket_count}</span></p>
+                </div>
+                <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-blue-800">Kode Akses</p>
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <p className="font-mono text-xl font-black tracking-wider text-slate-950">{claim.access_code}</p>
+                    <button type="button" onClick={() => void copyAccessCode()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-white px-3 text-sm font-bold text-blue-800 ring-1 ring-blue-200">
+                      <Copy className="h-4 w-4" /> Salin
+                    </button>
+                  </div>
+                  {copyMessage && <p role="status" className="mt-2 text-xs font-semibold text-blue-800">{copyMessage}</p>}
+                </div>
+                <p className="text-xs leading-5 text-slate-600">{claim.email_message}</p>
+                <button type="button" onClick={() => router.navigate('/tiket')} className="btn-primary w-full">
+                  <Ticket className="h-4 w-4" /> Buka Tiket Saya
+                </button>
+                <p className="text-center text-xs leading-5 text-slate-500">Masuk menggunakan nomor WhatsApp yang didaftarkan dan Kode Akses di atas.</p>
+              </div>
+            </section>
+          ) : (
+            <form noValidate onSubmit={(eventSubmit) => void submit(eventSubmit)} className="card space-y-4 p-5 sm:p-7">
+              <div className="flex items-stretch gap-3 border-b border-slate-100 pb-5">
+                {event.poster ? (
+                  <img src={event.poster} alt={`Poster ${event.title}`} className="w-24 shrink-0 self-stretch rounded-xl bg-white object-contain ring-1 ring-slate-200 sm:w-28" />
+                ) : (
+                  <span className="flex w-24 shrink-0 items-center justify-center self-stretch overflow-hidden rounded-xl bg-white ring-1 ring-blue-100 sm:w-28">
+                    <img src={logoUrl ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt="Logo Standupindo Cilegon" className="h-9 w-9 object-contain" />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="mb-1 line-clamp-2 text-xs font-semibold leading-4 text-slate-500">{event.title}</p>
+                  <h2 className="font-extrabold text-slate-900">{ticket.name}</h2>
+                  <p className="mt-1 text-sm text-slate-500">{formatDate(event.date)} · {event.venue}</p>
+                  <p className="mt-1 text-sm font-bold text-emerald-700">Gratis</p>
+                </div>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Ticket className="h-5 w-5" /></span>
+              </div>
+              <div>
+                <label className="label-field" htmlFor="free-ticket-name">Nama Lengkap</label>
+                <div className="relative">
+                  <input id="free-ticket-name" value={form.full_name} onChange={(input) => updateField('full_name', input.target.value)} onBlur={(input) => { updateField('full_name', input.currentTarget.value); touchBuyerField('full_name'); }} aria-invalid={Boolean(buyerFieldStates.full_name.error)} aria-describedby={buyerFieldStates.full_name.error ? 'free-ticket-name-error' : undefined} className={`input-field pr-11 ${buyerFieldStates.full_name.error ? '!border-red-500 focus:!border-red-500 focus:!ring-red-500/20' : buyerFieldStates.full_name.valid ? '!border-emerald-500 focus:!border-emerald-500 focus:!ring-emerald-500/20' : ''}`} placeholder="Nama Lengkap Kamu" autoComplete="name" maxLength={160} required />
+                  {buyerFieldStates.full_name.error
+                    ? <CircleAlert aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-red-500" />
+                    : buyerFieldStates.full_name.valid && <CheckCircle2 aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-600" />}
+                </div>
+                {buyerFieldStates.full_name.error && <p id="free-ticket-name-error" role="alert" className="mt-1 text-xs font-medium text-red-600">{buyerFieldStates.full_name.error}</p>}
+              </div>
+              <div>
+                <label className="label-field mb-0" htmlFor="free-ticket-email">Email</label>
+                <p className="mb-2 text-xs text-slate-500">(Gunakan email aktif)</p>
+                <div className="relative">
+                  <input id="free-ticket-email" type="email" value={form.email} onChange={(input) => updateField('email', input.target.value)} onBlur={(input) => { updateField('email', input.currentTarget.value); touchBuyerField('email'); }} aria-invalid={Boolean(buyerFieldStates.email.error)} aria-describedby={buyerFieldStates.email.error ? 'free-ticket-email-error' : undefined} className={`input-field pr-11 ${buyerFieldStates.email.error ? '!border-red-500 focus:!border-red-500 focus:!ring-red-500/20' : buyerFieldStates.email.valid ? '!border-emerald-500 focus:!border-emerald-500 focus:!ring-emerald-500/20' : ''}`} placeholder="Email Kamu" autoComplete="email" maxLength={254} required />
+                  {buyerFieldStates.email.error
+                    ? <CircleAlert aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-red-500" />
+                    : buyerFieldStates.email.valid && <CheckCircle2 aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-600" />}
+                </div>
+                {buyerFieldStates.email.error && <p id="free-ticket-email-error" role="alert" className="mt-1 text-xs font-medium text-red-600">{buyerFieldStates.email.error}</p>}
+                <p className="mt-1 text-xs text-slate-500">Kode Akses dan detail tiket dikirim ke email ini.</p>
+              </div>
+              <div>
+                <label className="label-field mb-0" htmlFor="free-ticket-whatsapp">Nomor WhatsApp</label>
+                <p className="mb-2 text-xs text-slate-500">(Gunakan nomor WhatsApp aktif)</p>
+                <div className="relative">
+                  <input id="free-ticket-whatsapp" type="tel" inputMode="tel" value={form.whatsapp} onChange={(input) => updateField('whatsapp', input.target.value)} onBlur={(input) => { updateField('whatsapp', input.currentTarget.value); touchBuyerField('whatsapp'); }} aria-invalid={Boolean(buyerFieldStates.whatsapp.error)} aria-describedby={buyerFieldStates.whatsapp.error ? 'free-ticket-whatsapp-error' : undefined} className={`input-field pr-11 ${buyerFieldStates.whatsapp.error ? '!border-red-500 focus:!border-red-500 focus:!ring-red-500/20' : buyerFieldStates.whatsapp.valid ? '!border-emerald-500 focus:!border-emerald-500 focus:!ring-emerald-500/20' : ''}`} autoComplete="tel" placeholder="08xxxxxxxxxx" required />
+                  {buyerFieldStates.whatsapp.error
+                    ? <CircleAlert aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-red-500" />
+                    : buyerFieldStates.whatsapp.valid && <CheckCircle2 aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-600" />}
+                </div>
+                {buyerFieldStates.whatsapp.error && <p id="free-ticket-whatsapp-error" role="alert" className="mt-1 text-xs font-medium text-red-600">{buyerFieldStates.whatsapp.error}</p>}
+                <p className="mt-1 text-xs text-slate-500">Nomor ini digunakan untuk membuka Tiket Saya.</p>
+              </div>
+              <div>
+                <label className="label-field" htmlFor="free-ticket-quantity">Jumlah Tiket</label>
+                <div className="inline-flex h-11 items-center overflow-hidden rounded-xl border border-slate-300 bg-white">
+                  <button type="button" aria-label="Kurangi jumlah tiket" disabled={quantity <= 1} onClick={() => adjustQuantity(-1)} className="flex h-full w-11 items-center justify-center text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40">
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <input id="free-ticket-quantity" required type="text" inputMode="numeric" pattern="[1-5]" maxLength={1} value={form.quantity} onChange={(input) => setQuantity(input.target.value)} className="h-full w-10 border-x border-slate-200 bg-transparent p-0 text-center text-base font-semibold text-slate-900 outline-none" aria-label="Jumlah tiket" />
+                  <button type="button" aria-label="Tambah jumlah tiket" disabled={quantity >= MAX_FREE_ACCESS_TICKETS} onClick={() => adjustQuantity(1)} className="flex h-full w-11 items-center justify-center text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40">
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-slate-500">Maksimal {MAX_FREE_ACCESS_TICKETS} tiket akses gratis per klaim.</p>
+              </div>
+              {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
+              <button type="submit" disabled={loading} className="btn-primary w-full !py-3.5 text-base">
+                {loading ? 'Menerbitkan tiket...' : <><ArrowRight className="h-4 w-4" /> Ambil Tiket Gratis</>}
+              </button>
+              <p className="text-center text-xs leading-5 text-slate-500">Tiket diterbitkan sebagai akses masuk. Tidak ada pembayaran yang diminta.</p>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function TicketOrderPage({ router, slug, ticketId }: Props) {
   const { settings } = useSiteSettings();
   const [loading, setLoading] = useState(true);
@@ -366,6 +599,14 @@ export function TicketOrderPage({ router, slug, ticketId }: Props) {
   }, [savedOrder?.expires_at, savedOrder?.payment_channel, paymentStatus]);
 
   useEffect(() => {
+    if (!ticket?.public_sale_starts_at) return;
+    const startsAt = Date.parse(ticket.public_sale_starts_at);
+    if (!Number.isFinite(startsAt) || startsAt <= Date.now()) return;
+    const timer = window.setTimeout(() => setCountdownNow(Date.now()), startsAt - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [ticket?.public_sale_starts_at]);
+
+  useEffect(() => {
     if (!proofFile) {
       setProofPreviewUrl('');
       return;
@@ -386,9 +627,11 @@ export function TicketOrderPage({ router, slug, ticketId }: Props) {
       else setSelectedPaymentChannel('manual');
 
       if (eventRow) {
-        const { data: ticketData } = await supabase.from('event_tickets').select('*').eq('id', ticketId).eq('event_id', eventRow.id).eq('status', 'active').eq('available_public', true).maybeSingle();
+        const { data: ticketData } = await supabase.from('event_tickets')
+          .select('id, event_id, name, price, original_price, description, available_public, public_sale_starts_at, public_sale_override')
+          .eq('id', ticketId).eq('event_id', eventRow.id).eq('status', 'active').eq('available_public', true).maybeSingle();
         if (active) setTicket((ticketData as EventTicket) ?? null);
-        if ((eventRow.ticket_payment_mode ?? 'manual') !== 'midtrans') {
+        if (ticketData && ticketData.price > 0 && (eventRow.ticket_payment_mode ?? 'manual') !== 'midtrans') {
           const { data: paymentAssignment, error: assignmentError } = await supabase.from('event_payment_method_assignments')
             .select('payment_method_id')
             .eq('event_id', eventRow.id).eq('is_active', true).maybeSingle();
@@ -411,7 +654,7 @@ export function TicketOrderPage({ router, slug, ticketId }: Props) {
 
   useEffect(() => {
     const restoreKey = `${midtransReturnOrderId ?? ''}:${midtransReturnRetry}`;
-    if (!event || !ticket || !midtransReturnOrderId || processedMidtransReturnRef.current === restoreKey) return;
+    if (!event || !ticket || ticket.price === 0 || !midtransReturnOrderId || processedMidtransReturnRef.current === restoreKey) return;
     processedMidtransReturnRef.current = restoreKey;
     let active = true;
     void (async () => {
@@ -488,6 +731,12 @@ export function TicketOrderPage({ router, slug, ticketId }: Props) {
   useEffect(() => {
     let active = true;
     if (savedOrder) return () => { active = false; };
+    if (ticket?.price === 0) {
+      setPriceQuote(null);
+      setQuoteLoading(false);
+      setAppliedVoucherCode('');
+      return () => { active = false; };
+    }
     if (!event || !ticket || !buyerInfoReady) {
       setPriceQuote(null);
       setQuoteLoading(false);
@@ -971,6 +1220,50 @@ export function TicketOrderPage({ router, slug, ticketId }: Props) {
 
   if (!event || !ticket || currentStatus !== 'upcoming') {
     return <><PageHeader router={router} title="Tiket tidak tersedia" /><div className="container-app py-8"><div className="card p-8 text-center text-sm text-slate-500">Tiket ini tidak tersedia atau event sudah selesai.</div></div></>;
+  }
+
+  const saleStartsAt = ticket.public_sale_starts_at ? Date.parse(ticket.public_sale_starts_at) : Number.NaN;
+  const saleOpen = isPublicTicketSaleOpen(ticket, countdownNow);
+  if (!saleOpen && !midtransReturnOrderId && !submitted) {
+    const openingTime = Number.isFinite(saleStartsAt)
+      ? new Intl.DateTimeFormat('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Jakarta',
+      }).format(saleStartsAt)
+      : null;
+    const manuallyClosed = ticket.public_sale_override === 'closed';
+    return (
+      <>
+        <PageHeader router={router} title="Tiket belum dibuka" subtitle={event.title} backTo={`/event/${event.slug}/tiket`} />
+        <div className="container-app py-4 sm:py-6">
+          <section className="mx-auto flex max-w-lg items-start gap-3 rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700"><Clock3 className="h-4 w-4" /></span>
+            <div className="min-w-0">
+              <h2 className="text-sm font-extrabold text-slate-900">{manuallyClosed ? 'Penjualan tiket ditutup' : 'Belum bisa membeli tiket ini'}</h2>
+              <p className="mt-1 text-xs leading-5 text-slate-600">
+                {manuallyClosed
+                  ? `Admin menutup penjualan kategori ${ticket.name}. Pembelian tidak tersedia saat ini.`
+                  : openingTime
+                    ? `Penjualan ${ticket.name} dibuka ${openingTime} WIB. Form pembelian belum tersedia sebelum waktu tersebut.`
+                    : `Kategori ${ticket.name} belum tersedia untuk dibeli.`}
+              </p>
+              <button type="button" onClick={() => router.navigate(`/event/${event.slug}/tiket`)} className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-blue-200 px-3 text-xs font-bold text-blue-800 transition hover:bg-blue-50">
+                Kembali ke pilihan tiket
+              </button>
+            </div>
+          </section>
+        </div>
+      </>
+    );
+  }
+
+  if (ticket.price === 0) {
+    return <FreeTicketClaimPage router={router} event={event} ticket={ticket} logoUrl={settings.logo_url} />;
   }
 
   if (submitted) {

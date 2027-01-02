@@ -1490,7 +1490,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
         </aside>
 
         {/* Main Content */}
-        <main className="min-w-0 flex-1 p-4 lg:p-8">
+        <main data-pull-refresh-content className="min-w-0 flex-1 p-4 lg:p-8">
           {notice && (
             <StatusBanner message={notice.message} variant={notice.variant} onDismiss={() => setNotice(null)} floating />
           )}
@@ -3985,6 +3985,8 @@ function EventManagement({ rows, loading, pendingCounts, canManageTickets, initi
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'upcoming' | 'completed' | 'cancelled'>(initialStatus);
   const statusTabsRef = useRef<HTMLDivElement>(null);
+  const mobileActionClass = 'flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-700 hover:bg-blue-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2';
+  const mobileDeleteActionClass = 'flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg border border-slate-200 bg-white text-red-700 shadow-sm transition hover:border-red-700 hover:bg-red-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2';
   useEffect(() => { setStatusFilter(initialStatus); }, [initialStatus]);
   const filteredRows = rows.filter((row) => {
     const query = search.trim().toLowerCase();
@@ -4077,18 +4079,18 @@ function EventManagement({ rows, loading, pendingCounts, canManageTickets, initi
                 <StatusBadge status={getEventStatus(e.status, e.date)} />
               </div>
               <div className="mt-3 flex items-center gap-2 text-xs">
-                <button onClick={() => onTogglePublish(e.id, e.published)} className={`flex items-center gap-1 font-semibold ${e.published ? 'text-green-600' : 'text-slate-400'}`}>
+                <button onClick={() => onTogglePublish(e.id, e.published)} className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${e.published ? 'bg-emerald-700 hover:bg-emerald-800 focus-visible:ring-emerald-700' : 'bg-slate-700 hover:bg-slate-800 focus-visible:ring-slate-700'}`}>
                   {e.published ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />} {e.published ? 'Published' : 'Draft'}
                 </button>
               </div>
               <div className="mt-4 flex gap-2">
-                {!completed && e.registration_status === 'open' && <button onClick={() => onViewParticipants(e)} aria-label={`Lihat pendaftar ${e.title}`} title={`Pendaftar${pendingCounts[e.id] > 0 ? ` (${pendingCounts[e.id]} menunggu)` : ''}`} className="relative flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg bg-green-50 text-green-700 transition hover:bg-green-100"><UserPlus className="h-4 w-4" />{pendingCounts[e.id] > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold leading-none text-white">{pendingCounts[e.id]}</span>}</button>}
-                {!completed && canManageTickets && <button onClick={() => onManageTickets(e)} aria-label={`Kelola tiket ${e.title}`} title="Kelola tiket" className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg bg-amber-50 text-amber-700 transition hover:bg-amber-100"><TicketIcon className="h-4 w-4" /></button>}
-                <button onClick={() => onManagePartnerships(e)} aria-label={`Kelola partner ${e.title}`} title="Kelola partner" className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg bg-violet-50 text-violet-700 transition hover:bg-violet-100"><Users className="h-4 w-4" /></button>
-                <button onClick={() => onManageLineup(e)} aria-label={`Pengisi Acara ${e.title}`} title="Pengisi Acara" className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg bg-amber-50 text-amber-700 transition hover:bg-amber-100"><Mic className="h-4 w-4" /></button>
-                {completed && <button onClick={() => onManagePhotos(e)} aria-label={`Kelola foto dokumentasi ${e.title}`} title="Foto dokumentasi" className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"><ImagePlus className="h-4 w-4" /></button>}
-                <button onClick={() => onEdit(e)} aria-label={`Edit ${e.title}`} title="Edit" className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg bg-blue-50 text-blue-700 transition hover:bg-blue-100"><Pencil className="h-4 w-4" /></button>
-                <button onClick={() => onDelete(e.id)} aria-label={`Hapus ${e.title}`} title="Hapus" className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg bg-red-50 text-red-700 transition hover:bg-red-100"><Trash2 className="h-4 w-4" /></button>
+                {!completed && e.registration_status === 'open' && <button onClick={() => onViewParticipants(e)} aria-label={`Lihat pendaftar ${e.title}`} title={`Pendaftar${pendingCounts[e.id] > 0 ? ` (${pendingCounts[e.id]} menunggu)` : ''}`} className={`relative ${mobileActionClass}`}><UserPlus className="h-4 w-4" />{pendingCounts[e.id] > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[9px] font-extrabold leading-none text-white">{pendingCounts[e.id]}</span>}</button>}
+                {!completed && canManageTickets && <button onClick={() => onManageTickets(e)} aria-label={`Kelola tiket ${e.title}`} title="Kelola tiket" className={mobileActionClass}><TicketIcon className="h-4 w-4" /></button>}
+                <button onClick={() => onManagePartnerships(e)} aria-label={`Kelola partner ${e.title}`} title="Kelola partner" className={mobileActionClass}><Users className="h-4 w-4" /></button>
+                <button onClick={() => onManageLineup(e)} aria-label={`Pengisi Acara ${e.title}`} title="Pengisi Acara" className={mobileActionClass}><Mic className="h-4 w-4" /></button>
+                {completed && <button onClick={() => onManagePhotos(e)} aria-label={`Kelola foto dokumentasi ${e.title}`} title="Foto dokumentasi" className={mobileActionClass}><ImagePlus className="h-4 w-4" /></button>}
+                <button onClick={() => onEdit(e)} aria-label={`Edit ${e.title}`} title="Edit" className={mobileActionClass}><Pencil className="h-4 w-4" /></button>
+                <button onClick={() => onDelete(e.id)} aria-label={`Hapus ${e.title}`} title="Hapus" className={mobileDeleteActionClass}><Trash2 className="h-4 w-4" /></button>
               </div>
             </div>
           </div>;
@@ -6944,11 +6946,11 @@ function TicketManagementModal({ event, onClose, onNotice }: { event: EventItem 
 
   return (
     <>
-      <Modal open={Boolean(event) && !showForm && !ticketDeleteTarget} onClose={onClose} title={`Tiket — ${event?.title ?? ''}`} size="lg">
+      <Modal open={Boolean(event) && !showForm && !ticketDeleteTarget} onClose={onClose} title={`Tiket — ${event?.title ?? ''}`} size="lg" bodyClassName="!pt-3 sm:!pt-4">
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-slate-500">Isi link jika pembelian diarahkan ke pihak ketiga.</p>
-          <button onClick={() => { setEditingTicket(null); setShowForm(true); }} className="btn-primary !py-2 !text-sm"><Plus className="h-4 w-4" /> Tambah Tiket</button>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm leading-5 text-slate-500">Isi link jika pembelian diarahkan ke pihak ketiga.</p>
+          <button onClick={() => { setEditingTicket(null); setShowForm(true); }} className="btn-primary w-full !py-2 !text-sm sm:w-auto"><Plus className="h-4 w-4" /> Tambah Tiket</button>
         </div>
 
         {loading ? (
@@ -6957,8 +6959,40 @@ function TicketManagementModal({ event, onClose, onNotice }: { event: EventItem 
           <AdminEmptyState title="Belum ada tiket. Klik Tambah Tiket untuk membuat." />
         ) : (
           <div className="space-y-2.5">
-            {tickets.map((t) => (
-              <div key={t.id} className="rounded-xl border border-slate-200 bg-white p-4">
+            {tickets.map((t) => {
+              const scheduledStart = t.public_sale_starts_at ? Date.parse(t.public_sale_starts_at) : Number.NaN;
+              const scheduledStartLabel = Number.isFinite(scheduledStart)
+                ? new Intl.DateTimeFormat('id-ID', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  timeZone: 'Asia/Jakarta',
+                }).format(scheduledStart)
+                : null;
+              const daysUntilStart = scheduledStartLabel && scheduledStart > Date.now()
+                ? Math.ceil((scheduledStart - Date.now()) / (24 * 60 * 60 * 1000))
+                : 0;
+              const saleOverride = t.public_sale_override ?? 'auto';
+              const saleLabel = !t.available_public
+                ? 'Online Tidak Aktif'
+                : saleOverride === 'closed'
+                  ? 'Ditutup Manual'
+                  : saleOverride === 'open'
+                    ? 'Dibuka Manual'
+                    : daysUntilStart > 0
+                      ? `Dibuka dalam ${daysUntilStart} hari`
+                      : 'Dijual Otomatis';
+              const saleLabelClass = !t.available_public || saleOverride === 'closed'
+                ? 'text-slate-800'
+                : saleOverride === 'open'
+                  ? 'text-emerald-800'
+                  : daysUntilStart > 0
+                    ? 'text-amber-800'
+                    : 'text-blue-800';
+              return (
+              <div key={t.id} className="rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <button type="button" onClick={() => setExpandedTickets((current) => ({ ...current, [t.id]: !current[t.id] }))} className="flex items-center gap-2 text-left">
@@ -6974,6 +7008,16 @@ function TicketManagementModal({ event, onClose, onNotice }: { event: EventItem 
                       {t.original_price != null && t.price > 0 && t.original_price > t.price && (
                         <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-800">Hemat {formatPrice(t.original_price - t.price)}</span>
                       )}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] leading-4 sm:text-[11px]">
+                      <span className={`font-bold ${saleLabelClass}`}>{saleLabel}</span>
+                      {t.available_public && scheduledStartLabel && (
+                        <span className="inline-flex items-center gap-1 text-slate-600">
+                          <Clock3 className="h-3 w-3 shrink-0" />
+                          {saleOverride === 'open' && scheduledStart > Date.now() ? 'Jadwal awal' : 'Jadwal buka'}: {scheduledStartLabel} WIB
+                        </span>
+                      )}
+                      {t.quota != null && <span className="font-semibold text-slate-600">Kuota {t.quota}</span>}
                     </div>
                     {expandedTickets[t.id] && <>
                       {t.description && <p className="mt-1 text-sm text-slate-500">{t.description}</p>}
@@ -6994,7 +7038,8 @@ function TicketManagementModal({ event, onClose, onNotice }: { event: EventItem 
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -7035,7 +7080,21 @@ function parseTicketPriceInput(value: string): number {
   return Number(value.replace(/\D/g, ''));
 }
 
+function toWibDateTimeInput(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
+
+function fromWibDateTimeInput(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(`${value}:00+07:00`);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem; ticket: EventTicket | null; onClose: () => void; onSaved: () => void }) {
+  const initialPublicSaleStartsAt = toWibDateTimeInput(ticket?.public_sale_starts_at);
   const [name, setName] = useState(ticket?.name ?? '');
   const [price, setPrice] = useState(ticket ? formatTicketPriceInput(String(ticket.price)) : '0');
   const [originalPrice, setOriginalPrice] = useState(ticket?.original_price == null ? '' : formatTicketPriceInput(String(ticket.original_price)));
@@ -7046,6 +7105,9 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
   const [otsPrice, setOtsPrice] = useState(ticket?.ots_price == null ? '' : formatTicketPriceInput(String(ticket.ots_price)));
   const [availableCommunity, setAvailableCommunity] = useState(ticket?.available_community ?? false);
   const [communityPrice, setCommunityPrice] = useState(ticket?.community_price == null ? '' : formatTicketPriceInput(String(ticket.community_price)));
+  const [publicSaleDate, setPublicSaleDate] = useState(initialPublicSaleStartsAt.split('T')[0] ?? '');
+  const [publicSaleTime, setPublicSaleTime] = useState(initialPublicSaleStartsAt.split('T')[1] ?? '');
+  const [publicSaleOverride, setPublicSaleOverride] = useState<'auto' | 'open' | 'closed'>(ticket?.public_sale_override ?? 'auto');
   const [quota, setQuota] = useState(ticket?.quota == null ? '' : String(ticket.quota));
   const [description, setDescription] = useState(ticket?.description ?? '');
   const [ticketUrl, setTicketUrl] = useState(ticket?.ticket_url ?? '');
@@ -7058,6 +7120,19 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
   const previewSavingsAmount = previewOriginalPrice !== null && previewPrice > 0 && previewOriginalPrice > previewPrice
     ? previewOriginalPrice - previewPrice
     : null;
+  const publicSaleStartsAt = publicSaleDate && publicSaleTime ? `${publicSaleDate}T${publicSaleTime}` : '';
+  const publicSaleStartsAtDate = publicSaleStartsAt ? new Date(`${publicSaleStartsAt}:00+07:00`) : null;
+  const publicSaleStartsAtLabel = publicSaleStartsAtDate && !Number.isNaN(publicSaleStartsAtDate.getTime())
+    ? new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Jakarta',
+    }).format(publicSaleStartsAtDate)
+    : '';
 
   function validateUrl(url: string): boolean {
     if (!url.trim()) return true;
@@ -7075,6 +7150,10 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
     if (!name.trim()) { setError('Nama tiket wajib diisi.'); return; }
     if (!validateUrl(ticketUrl)) { setError('Link Beli Tiket harus diawali dengan http:// atau https://'); return; }
     const numericPrice = price.trim() ? parseTicketPriceInput(price) : 0;
+    if (availablePublic && numericPrice === 0 && ticketUrl.trim()) {
+      setError('Tiket Akses Gratis diproses di website. Hapus Link Pembelian Eksternal.');
+      return;
+    }
     const numericOriginalPrice = originalPrice.trim() ? parseTicketPriceInput(originalPrice) : null;
     const numericOtsPrice = parseTicketPriceInput(otsPrice);
     const numericCommunityPrice = parseTicketPriceInput(communityPrice);
@@ -7084,6 +7163,14 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
     }
     if (!Number.isSafeInteger(numericPrice) || numericPrice > 2147483647) {
       setError('Harga Tiket harus berupa angka Rupiah yang valid.');
+      return;
+    }
+    if (Boolean(publicSaleDate) !== Boolean(publicSaleTime)) {
+      setError('Isi tanggal dan jam mulai penjualan, atau kosongkan keduanya.');
+      return;
+    }
+    if (publicSaleStartsAt && !fromWibDateTimeInput(publicSaleStartsAt)) {
+      setError('Jadwal mulai penjualan tidak valid.');
       return;
     }
     if (availablePublic && numericOriginalPrice !== null) {
@@ -7120,6 +7207,8 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
       ots_price: availableOts ? numericOtsPrice : null,
       available_community: availableCommunity,
       community_price: availableCommunity ? numericCommunityPrice : null,
+      public_sale_starts_at: fromWibDateTimeInput(publicSaleStartsAt),
+      public_sale_override: availablePublic ? publicSaleOverride : 'auto',
       quota: quota.trim() ? Number(quota) : null,
       description: description.trim() || null,
       ticket_url: ticketUrl.trim() || null,
@@ -7145,7 +7234,7 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
         <div>
           <label className="label-field" htmlFor="ticket-price">Harga Tiket (Rp)</label>
           <input id="ticket-price" type="text" inputMode="numeric" value={price} onChange={(e) => setPrice(formatTicketPriceInput(e.target.value))} className="input-field" placeholder="50.000" />
-          <p className="mt-1 text-xs text-slate-400">Masukkan 0 untuk GRATIS.</p>
+          <p className="mt-1 text-xs text-slate-500">Masukkan 0 untuk membuat Tiket Akses Gratis. Event gratis tanpa kategori tiket tetap memakai alur masuk yang sekarang.</p>
         </div>
         {availablePublic && (
           <div className="overflow-hidden rounded-xl border border-blue-200 bg-white">
@@ -7224,9 +7313,13 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
         </div>
         <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <h3 className="text-sm font-extrabold text-slate-900">Ketersediaan Penjualan</h3>
-          <p className="text-xs leading-5 text-slate-600">Setiap channel memiliki ketersediaan dan harga sendiri. Untuk menutup pembelian online saja, nonaktifkan opsi Publik/Online. Jangan nonaktifkan kategori jika OTS, Tiket Komunitas, atau Free Pass masih diperlukan.</p>
+          <p className="text-xs leading-5 text-slate-600">Setiap channel memiliki ketersediaan dan harga sendiri. Gunakan Kontrol Penjualan Publik untuk buka/tutup online; nonaktifkan channel Publik/Online jika kategori memang tidak dijual online. Jangan nonaktifkan kategori jika OTS, Tiket Komunitas, atau Free Pass masih diperlukan.</p>
           <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <input type="checkbox" checked={availablePublic} onChange={(e) => setAvailablePublic(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600" />
+            <input type="checkbox" checked={availablePublic} onChange={(e) => {
+              const isAvailable = e.target.checked;
+              setAvailablePublic(isAvailable);
+              if (!isAvailable) setPublicSaleOverride('auto');
+            }} className="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600" />
             Tersedia Untuk Publik/Online
           </label>
           <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
@@ -7246,6 +7339,55 @@ function TicketFormModal({ event, ticket, onClose, onSaved }: { event: EventItem
             <input id="ticket-community-price" type="text" inputMode="numeric" value={communityPrice} onChange={(e) => setCommunityPrice(formatTicketPriceInput(e.target.value))} className="input-field" placeholder="Harga khusus komunitas" required />
           </div>}
         </section>
+        {availablePublic && (
+          <div className="space-y-3">
+            <div>
+              <label className="label-field" htmlFor="ticket-public-sale-mode">Kontrol Penjualan Publik</label>
+              <AdminFormSelect
+                id="ticket-public-sale-mode"
+                value={publicSaleOverride}
+                options={[
+                  ['auto', 'Otomatis Sesuai Jadwal'],
+                  ['open', 'Buka Sekarang (Manual)'],
+                  ['closed', 'Tutup Penjualan (Manual)'],
+                ]}
+                onChange={(value) => setPublicSaleOverride(value === 'open' ? 'open' : value === 'closed' ? 'closed' : 'auto')}
+                ariaLabel="Kontrol Penjualan Publik"
+              />
+              <p className="mt-1 text-xs leading-5 text-slate-500">Buka sekarang mengabaikan jadwal untuk kategori ini. Tutup penjualan menghentikannya sampai kontrol diubah kembali.</p>
+            </div>
+            <div>
+              <label className="label-field">Mulai Penjualan Publik</label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label className="label-field mb-1 text-xs" htmlFor="ticket-public-sale-date">Tanggal</label>
+                  <input
+                    id="ticket-public-sale-date"
+                    type="date"
+                    value={publicSaleDate}
+                    onChange={(input) => setPublicSaleDate(input.target.value)}
+                    className="input-field min-w-0 w-full"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="label-field mb-1 text-xs" htmlFor="ticket-public-sale-time">Jam (WIB)</label>
+                  <input
+                    id="ticket-public-sale-time"
+                    type="time"
+                    value={publicSaleTime}
+                    onChange={(input) => setPublicSaleTime(input.target.value)}
+                    className="input-field min-w-0 w-full"
+                  />
+                </div>
+              </div>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                Tanggal dan jam menggunakan WIB. {publicSaleStartsAtLabel
+                  ? `Jadwal penjualan: ${publicSaleStartsAtLabel}.`
+                  : 'Isi tanggal dan jam untuk menjadwalkan penjualan, atau kosongkan keduanya.'}
+              </p>
+            </div>
+          </div>
+        )}
         <div>
           <label className="label-field" htmlFor="ticket-quota">Kuota Tiket <span className="font-normal text-slate-400">(Opsional)</span></label>
           <input id="ticket-quota" type="number" min="0" step="1" value={quota} onChange={(e) => setQuota(e.target.value)} className="input-field" placeholder="Kosongkan untuk tanpa batas" />

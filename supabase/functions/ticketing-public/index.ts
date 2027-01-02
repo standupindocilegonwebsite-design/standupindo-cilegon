@@ -1,8 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
-import { accessCodeHash, decryptSecret, normalizeWhatsapp, randomToken, sha256 } from '../_shared/ticketing.ts';
+import { accessCodeHash, createAccessCode, decryptSecret, encryptSecret, normalizeWhatsapp, randomToken, sha256, whatsappAccessCodeHash } from '../_shared/ticketing.ts';
 import { chunkValues, fetchAllPages } from '../_shared/pagination.ts';
 import { MIDTRANS_MERCHANT_ID, MIDTRANS_SNAP_API_URL, MIDTRANS_STATUS_API_BASE_URL } from '../_shared/midtrans.ts';
+import { paymentConfirmationEmailHtml } from '../_shared/ticket-email.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -10,9 +11,11 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const PROOF_BUCKET = 'ticket-payment-proofs';
+const MAX_FREE_ACCESS_TICKETS = 5;
 
 type RequestBody = {
   action?: string;
+  request_id?: string;
   order_number?: string;
   event_id?: string;
   ticket_id?: string;
@@ -46,6 +49,8 @@ type PublicTicketAvailability = {
   available_public: boolean;
   available_ots: boolean;
   ots_price: number | null;
+  public_sale_starts_at: string | null;
+  public_sale_override: 'auto' | 'open' | 'closed';
   sort_order: number;
 };
 
@@ -57,7 +62,27 @@ type TicketOrderReservation = {
 };
 
 function json(body: Record<string, unknown>, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Cache-Control': 'no-store', 'Content-Type': 'application/json' } });
+}
+
+function createTicketOrderNumber(eventTitle: string) {
+  const words = eventTitle.toUpperCase().replace(/[^A-Z\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const letters = words.join('');
+  const prefix = (words.length >= 3 ? words.slice(0, 3).map((word) => word[0]).join('') : letters.slice(0, 3)).padEnd(3, 'X').slice(0, 3);
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const randomValues = crypto.getRandomValues(new Uint32Array(6));
+  const code = Array.from(randomValues, (value) => alphabet[value % alphabet.length]).join('');
+  return `${prefix}-${code}`;
+}
+
+function getPublicSaleState(
+  ticket: Pick<PublicTicketAvailability, 'available_public' | 'public_sale_starts_at' | 'public_sale_override'>,
+  currentTime = Date.now(),
+) {
+  if (!ticket.available_public || ticket.public_sale_override === 'closed') return 'closed';
+  if (ticket.public_sale_override === 'open' || !ticket.public_sale_starts_at) return 'open';
+  const startsAt = Date.parse(ticket.public_sale_starts_at);
+  return Number.isFinite(startsAt) && startsAt <= currentTime ? 'open' : 'scheduled';
 }
 
 function constantTimeEquals(left: string, right: string) {
@@ -91,6 +116,210 @@ serve(async (request) => {
   try { body = await request.json(); } catch { return json({ error: 'Data permintaan tidak valid.' }, 400); }
 
   try {
+    if (body.action === 'claim-free-ticket') {
+      if (!encryptionKey || !accessCodePepper || !rateLimitPepper) return json({ error: 'Secret Ticketing belum dikonfigurasi.' }, 500);
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      const eventId = body.event_id;
+      const ticketId = body.ticket_id;
+      const requestId = body.request_id;
+      const quantity = body.quantity;
+      const fullName = body.full_name?.trim() ?? '';
+      const email = body.email?.trim().toLowerCase() ?? '';
+      const normalizedPhone = normalizeWhatsapp(body.whatsapp ?? '');
+      if (!eventId || !uuidPattern.test(eventId)
+        || !ticketId || !uuidPattern.test(ticketId)
+        || !requestId || !uuidPattern.test(requestId)
+        || fullName.length < 2 || fullName.length > 160
+        || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254
+        || normalizedPhone.length < 10 || normalizedPhone.length > 15
+        || typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1) {
+        return json({ error: 'Lengkapi nama, email, WhatsApp, dan jumlah tiket yang valid.' }, 400);
+      }
+      if (quantity > MAX_FREE_ACCESS_TICKETS) {
+        return json({ error: `Maksimal ${MAX_FREE_ACCESS_TICKETS} tiket akses gratis per klaim.` }, 400);
+      }
+      const ticketPageUrl = 'https://standupindocilegon.id/tiket';
+
+      const [{ data: event, error: eventError }, { data: ticket, error: ticketError }] = await Promise.all([
+        serviceClient.from('events')
+          .select('id, title, status, date, time, venue, location, published')
+          .eq('id', eventId).maybeSingle(),
+        serviceClient.from('event_tickets')
+          .select('id, event_id, name, price, status, available_public, quota, qr_per_purchase, public_sale_starts_at, public_sale_override')
+          .eq('id', ticketId).eq('event_id', eventId).maybeSingle(),
+      ]);
+      if (eventError || ticketError) return json({ error: 'Informasi Event atau tiket gagal dimuat.' }, 500);
+      if (!event || !event.published || event.status !== 'upcoming' || !ticket
+        || ticket.status !== 'active' || !ticket.available_public || ticket.price !== 0) {
+        return json({ error: 'Tiket akses gratis tidak tersedia.' }, 404);
+      }
+      if (getPublicSaleState(ticket) !== 'open') {
+        return json({ error: ticket.public_sale_override === 'closed' ? 'Penjualan tiket ditutup oleh Admin.' : 'Penjualan tiket belum dibuka.' }, 409);
+      }
+      const forwardedIp = request.headers.get('cf-connecting-ip')
+        ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+        ?? 'unknown';
+      const { data: claimAllowed, error: rateLimitError } = await serviceClient.rpc('record_ticket_access_login_attempt', {
+        p_phone_key_hash: await sha256(`free-claim-phone:${eventId}:${normalizedPhone}:${rateLimitPepper}`),
+        p_ip_key_hash: await sha256(`free-claim-ip:${eventId}:${forwardedIp}:${rateLimitPepper}`),
+        p_success: false,
+      });
+      if (rateLimitError) return json({ error: 'Klaim tiket belum dapat diproses.' }, 500);
+      if (!claimAllowed) return json({ error: 'Terlalu banyak klaim dari nomor ini atau jaringan yang sama. Coba lagi beberapa menit lagi.' }, 429);
+
+      let issued: Record<string, unknown> | null = null;
+      let issueError: { message: string; code?: string } | null = null;
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const accessCode = createAccessCode();
+        const phoneCodeHash = await whatsappAccessCodeHash(normalizedPhone, accessCode, accessCodePepper);
+        const codeHash = await accessCodeHash(body.event_id, normalizedPhone, accessCode, accessCodePepper);
+        const codeCiphertext = await encryptSecret(accessCode, encryptionKey);
+        const qrTokens = await Promise.all(Array.from({ length: quantity * (ticket.qr_per_purchase ?? 1) }, async () => {
+          const token = randomToken();
+          return { hash: await sha256(token), ciphertext: await encryptSecret(token, encryptionKey) };
+        }));
+        const { data, error } = await serviceClient.rpc('issue_public_free_ticket_access', {
+          p_request_id: requestId,
+          p_order_number: createTicketOrderNumber(event.title),
+          p_event_id: eventId,
+          p_ticket_id: ticketId,
+          p_full_name: fullName,
+          p_email: email,
+          p_whatsapp: normalizedPhone,
+          p_quantity: quantity,
+          p_access_code_hash: codeHash,
+          p_whatsapp_code_hash: phoneCodeHash,
+          p_access_code_ciphertext: codeCiphertext,
+          p_qr_tokens: qrTokens,
+        });
+        const issuedRow = Array.isArray(data) ? data[0] : data;
+        if (!error && issuedRow && typeof issuedRow.issued_order_id === 'string'
+          && typeof issuedRow.resolved_access_code_id === 'string') {
+          issued = issuedRow as Record<string, unknown>;
+          issueError = null;
+          break;
+        }
+        issueError = error ?? { message: 'Tiket akses gratis tidak berhasil diterbitkan.' };
+        if (issueError.code !== '23505') break;
+      }
+      if (issueError || !issued) return json({ error: issueError?.message ?? 'Tiket akses gratis tidak berhasil diterbitkan.' }, 400);
+
+      const [{ data: codeRecord, error: codeError }, { data: orderRecord, error: orderError }] = await Promise.all([
+        serviceClient.from('ticket_access_codes').select('access_code_ciphertext')
+          .eq('id', issued.resolved_access_code_id as string).maybeSingle(),
+        serviceClient.from('ticket_orders').select('order_number')
+          .eq('id', issued.issued_order_id as string).maybeSingle(),
+      ]);
+      if (codeError || !codeRecord || orderError || !orderRecord?.order_number) {
+        return json({ error: 'Tiket terbit tetapi detail akses belum dapat dimuat. Hubungi Admin Tiket.' }, 500);
+      }
+      const accessCode = await decryptSecret(codeRecord.access_code_ciphertext, encryptionKey);
+      let emailStatus: 'sent' | 'failed' = 'failed';
+      let emailMessage = 'Tiket terbit. Simpan Kode Akses yang tampil di halaman ini.';
+      const { data: currentEmailLog, error: currentEmailLogError } = await serviceClient.from('ticket_email_logs')
+        .select('id, status').eq('order_id', issued.issued_order_id as string).maybeSingle();
+      if (currentEmailLogError) {
+        console.error('Public access email log could not be loaded');
+        emailMessage = 'Tiket terbit, tetapi status email tidak dapat diperiksa.';
+      } else if (currentEmailLog?.status === 'sent') {
+        emailStatus = 'sent';
+        emailMessage = 'Email akses tiket sudah dikirim.';
+      } else {
+        let emailLogId = currentEmailLog?.id;
+        if (emailLogId) {
+          const { error: resetLogError } = await serviceClient.from('ticket_email_logs')
+            .update({ recipient_email: email, email_type: 'public_access', status: 'pending', error_message: null })
+            .eq('id', emailLogId);
+          if (resetLogError) emailLogId = undefined;
+        } else {
+          const { data: emailLog, error: emailLogError } = await serviceClient.from('ticket_email_logs')
+            .insert({
+              order_id: issued.issued_order_id as string,
+              recipient_email: email,
+              email_type: 'public_access',
+              status: 'pending',
+            })
+            .select('id').maybeSingle();
+          if (emailLogError || !emailLog) {
+            console.error('Public access email log could not be reserved');
+            emailMessage = 'Tiket terbit, tetapi status email tidak dapat dicatat.';
+          } else {
+            emailLogId = emailLog.id;
+          }
+        }
+
+        if (emailLogId) {
+          const resendApiKey = Deno.env.get('RESEND_API_KEY');
+          if (!resendApiKey) {
+            emailMessage = 'Tiket terbit, tetapi layanan email belum tersedia.';
+            const { error: logUpdateError } = await serviceClient.from('ticket_email_logs')
+              .update({ status: 'failed', error_message: 'Konfigurasi Resend belum tersedia.' }).eq('id', emailLogId);
+            if (logUpdateError) console.error('Public access email failure could not be saved');
+          } else {
+            const emailContent = paymentConfirmationEmailHtml({
+              full_name: fullName,
+              whatsapp: normalizedPhone,
+              ticket_category: ticket.name,
+              quantity,
+              total_price: 0,
+            }, event, accessCode, ticketPageUrl, false, true);
+            try {
+              const response = await fetch('https://api.resend.com/emails', {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${resendApiKey}`,
+                  'Content-Type': 'application/json',
+                  'Idempotency-Key': `public-access/${String(issued.issued_order_id)}`,
+                  'User-Agent': 'standupindo-cilegon-ticketing/1.0',
+                },
+                body: JSON.stringify({
+                  from: 'Standupindo Cilegon <noreply@standupindocilegon.id>',
+                  to: [email],
+                  subject: emailContent.subject,
+                  html: emailContent.html,
+                  text: emailContent.text,
+                }),
+                signal: AbortSignal.timeout(10000),
+              });
+              const result = await response.clone().json().catch(() => null) as { id?: string } | null;
+              if (!response.ok) {
+                emailMessage = 'Tiket terbit, tetapi email gagal dikirim. Simpan Kode Akses yang tampil di halaman ini.';
+                const { error: logUpdateError } = await serviceClient.from('ticket_email_logs')
+                  .update({ status: 'failed', error_message: `Resend HTTP ${response.status}` }).eq('id', emailLogId);
+                if (logUpdateError) console.error('Public access email failure could not be saved');
+              } else {
+                emailStatus = 'sent';
+                emailMessage = 'Email akses tiket berhasil dikirim.';
+                const { error: sentLogError } = await serviceClient.from('ticket_email_logs')
+                  .update({
+                    status: 'sent',
+                    resend_message_id: typeof result?.id === 'string' ? result.id : null,
+                    error_message: null,
+                    sent_at: new Date().toISOString(),
+                  }).eq('id', emailLogId);
+                if (sentLogError) console.error('Public access email sent but its log could not be updated');
+              }
+            } catch {
+              emailMessage = 'Tiket terbit, tetapi koneksi email gagal. Simpan Kode Akses yang tampil di halaman ini.';
+              const { error: logUpdateError } = await serviceClient.from('ticket_email_logs')
+                .update({ status: 'failed', error_message: 'Koneksi Resend gagal atau melewati batas waktu.' }).eq('id', emailLogId);
+              if (logUpdateError) console.error('Public access email failure could not be saved');
+            }
+          }
+        }
+      }
+
+      return json({
+        status: 'issued',
+        order_id: issued.issued_order_id,
+        order_number: orderRecord.order_number,
+        access_code: accessCode,
+        ticket_count: issued.issued_ticket_count,
+        email_status: emailStatus,
+        email_message: emailMessage,
+      });
+    }
+
     if (body.action === 'ticket-availability') {
       if (!body.event_id) return json({ error: 'Event wajib dipilih.' }, 400);
 
@@ -100,23 +329,23 @@ serve(async (request) => {
       if (!event) return json({ error: 'Event tidak menerima pemesanan tiket.' }, 404);
 
       const { data: tickets, error: ticketError } = await serviceClient.from('event_tickets')
-        .select('id, name, description, price, original_price, quota, qr_per_purchase, ticket_url, available_public, available_ots, ots_price, sort_order')
+        .select('id, name, description, price, original_price, quota, qr_per_purchase, ticket_url, available_public, available_ots, ots_price, public_sale_starts_at, public_sale_override, sort_order')
         .eq('event_id', event.id)
-        .eq('status', 'active')
-        .or('available_public.eq.true,available_ots.eq.true');
+        .eq('status', 'active');
       if (ticketError) return json({ error: 'Status ketersediaan tiket gagal diperiksa.' }, 500);
 
       const limitedTickets = (tickets ?? []) as PublicTicketAvailability[];
-      const limitedTicketIds = limitedTickets.filter((ticket) => ticket.quota !== null).map((ticket) => ticket.id);
+      const currentTime = Date.now();
+      const ticketIds = limitedTickets.map((ticket) => ticket.id);
       const quantitiesByTicket = new Map<string, { confirmed: number; reserved: number }>();
       const confirmedStatuses = new Set(['Lunas', 'Terverifikasi', 'Selesai']);
       const reservationStatuses = ['Draft Pembayaran', 'Menunggu Pembayaran', 'Menunggu Verifikasi', 'Sudah Bayar'];
-      const now = Date.now();
+      const now = currentTime;
 
-      for (const ticketIds of chunkValues(limitedTicketIds)) {
+      for (const ticketIdBatch of chunkValues(ticketIds)) {
         const { data: orders, error: orderError } = await fetchAllPages((from, to) => serviceClient.from('ticket_orders')
           .select('ticket_id, quantity, status, expires_at')
-          .in('ticket_id', ticketIds)
+          .in('ticket_id', ticketIdBatch)
           .in('status', [...reservationStatuses, ...confirmedStatuses])
           .range(from, to));
         if (orderError) return json({ error: 'Status ketersediaan tiket gagal diperiksa.' }, 500);
@@ -133,27 +362,35 @@ serve(async (request) => {
       }
 
       const availability = limitedTickets.map((ticket) => {
+        const counts = quantitiesByTicket.get(ticket.id) ?? { confirmed: 0, reserved: 0 };
         if (ticket.quota === null) {
           return {
             ticket_id: ticket.id,
             sold_out: false,
             temporarily_unavailable: false,
+            sold_tickets: counts.confirmed,
+            reserved_tickets: counts.reserved,
             remaining_tickets: null,
+            available_to_purchase: null,
           };
         }
-        const counts = quantitiesByTicket.get(ticket.id) ?? { confirmed: 0, reserved: 0 };
         return {
           ticket_id: ticket.id,
           sold_out: counts.confirmed >= ticket.quota,
           temporarily_unavailable: counts.confirmed < ticket.quota && counts.confirmed + counts.reserved >= ticket.quota,
-          remaining_tickets: Math.max(0, ticket.quota - counts.confirmed - counts.reserved),
+          sold_tickets: counts.confirmed,
+          reserved_tickets: counts.reserved,
+          remaining_tickets: Math.max(0, ticket.quota - counts.confirmed),
+          available_to_purchase: Math.max(0, ticket.quota - counts.confirmed - counts.reserved),
         };
       });
       const availabilityByTicket = new Map(availability.map((item) => [item.ticket_id, item]));
       return json({
         tickets: limitedTickets.map((ticket) => ({
           ...ticket,
-          ticket_url: ticket.available_public ? ticket.ticket_url : null,
+          ticket_url: ticket.price > 0 && getPublicSaleState(ticket, currentTime) === 'open'
+            ? ticket.ticket_url
+            : null,
           ...availabilityByTicket.get(ticket.id),
         })),
         availability,

@@ -103,6 +103,10 @@ function freePassMessage(name: string, eventTitle: string, orderNumber: string, 
   return `Halo *${name}*, kamu mendapatkan *Free Pass* untuk event *${eventTitle}*.\n\nOrder *#${orderNumber}* · Kode Akses: *${code}*\n\nBuka tiket: ${ticketPageUrl}\n\nMasuk menggunakan nomor WhatsApp yang terdaftar dan Kode Akses tersebut untuk melihat QR tiket.`;
 }
 
+function publicAccessMessage(name: string, eventTitle: string, orderNumber: string, code: string, ticketPageUrl: string) {
+  return `Halo *${name}*, Tiket Akses Gratis untuk event *${eventTitle}* sudah siap.\n\nOrder *#${orderNumber}* · Kode Akses: *${code}*\n\nBuka tiket: ${ticketPageUrl}\n\nMasuk menggunakan nomor WhatsApp yang terdaftar dan Kode Akses tersebut untuk melihat QR tiket.`;
+}
+
 function freePassConfirmationEmailHtml(order: {
   full_name: string;
   whatsapp: string;
@@ -317,7 +321,7 @@ serve(async (request) => {
       ticketRows.sort((first, second) => second.issued_at.localeCompare(first.issued_at));
       const orderIds = [...new Set(ticketRows.map((ticket) => ticket.ticket_order_id))];
       const eventIds = [...new Set(ticketRows.map((ticket) => ticket.event_id))];
-      const orders: Array<{ id: string; order_number: string | null; full_name: string; whatsapp: string; ticket_category: string; status: string; order_type: 'paid' | 'free_pass'; sale_channel: 'online' | 'ots' | 'community' | 'free_pass'; free_pass_reason: string | null }> = [];
+      const orders: Array<{ id: string; order_number: string | null; full_name: string; whatsapp: string; ticket_category: string; status: string; order_type: 'paid' | 'free_pass' | 'public_access'; sale_channel: 'online' | 'ots' | 'community' | 'free_pass'; free_pass_reason: string | null }> = [];
       for (const ids of chunkValues(orderIds)) {
         const { data, error } = await fetchAllPages((from, to) => serviceClient.from('ticket_orders')
           .select('id, order_number, full_name, whatsapp, ticket_category, status, order_type, sale_channel, free_pass_reason').in('id', ids).order('id', { ascending: true }).range(from, to));
@@ -1391,6 +1395,8 @@ serve(async (request) => {
       const { data: event } = await serviceClient.from('events').select('title').eq('id', order.event_id).maybeSingle();
       const message = order.order_type === 'free_pass'
         ? freePassMessage(order.full_name, event?.title ?? 'Event', order.order_number ?? order.id, accessCode, ticketPageUrl)
+        : order.order_type === 'public_access'
+          ? publicAccessMessage(order.full_name, event?.title ?? 'Event', order.order_number ?? order.id, accessCode, ticketPageUrl)
         : accessMessage(order.full_name, event?.title ?? 'Event', order.order_number ?? order.id, accessCode, ticketPageUrl);
       return json({ access_code_id: order.access_code_id, access_code: accessCode, whatsapp_url: whatsappUrl(order.whatsapp, message), last_sent_at: codeRecord.last_sent_at, send_count: codeRecord.send_count });
     }
@@ -1684,7 +1690,7 @@ serve(async (request) => {
       let attendees: Array<{
         full_name: string;
         order_number: string | null;
-        order_type: 'paid' | 'free_pass';
+        order_type: 'paid' | 'free_pass' | 'public_access';
         sequence_no: number;
         checked_in_at: string | null;
       }> = [];

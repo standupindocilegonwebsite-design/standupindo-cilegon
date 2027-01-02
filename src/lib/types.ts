@@ -152,6 +152,8 @@ export interface EventTicket {
   ots_price: number | null;
   available_community: boolean;
   community_price: number | null;
+  public_sale_starts_at?: string | null;
+  public_sale_override?: 'auto' | 'open' | 'closed';
   quota?: number | null;
   description: string | null;
   ticket_url: string | null;
@@ -195,7 +197,7 @@ export interface TicketOrder {
   reviewed_at?: string | null;
   review_note?: string | null;
   access_code_id?: string | null;
-  order_type?: 'paid' | 'free_pass';
+  order_type?: 'paid' | 'free_pass' | 'public_access';
   sale_channel?: 'online' | 'ots' | 'community' | 'free_pass';
   free_pass_reason?: string | null;
   issued_by?: string | null;

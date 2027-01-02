@@ -27,6 +27,7 @@ interface CategoryReport {
   otsSold: number;
   communitySold: number;
   freePass: number;
+  publicAccess: number;
   unsold: number | null;
   revenue: number;
   onlineRevenue: number;
@@ -43,6 +44,7 @@ interface EventReport {
   otsSold: number;
   communitySold: number;
   freePass: number;
+  publicAccess: number;
   revenue: number;
   onlineRevenue: number;
   otsRevenue: number;
@@ -97,7 +99,7 @@ function nearestReportEventId(events: EventItem[]) {
 
 function revenueIsRecognized(order: TicketOrder) {
   if (order.sale_channel === 'ots' || order.sale_channel === 'community') return order.ots_payment_status === 'confirmed' || order.ots_payment_status == null;
-  return order.status === 'Lunas' && order.order_type !== 'free_pass';
+  return order.status === 'Lunas' && order.order_type === 'paid';
 }
 
 function saleChannelLabel(order: TicketOrder) {
@@ -334,9 +336,10 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
     .filter((event) => eventFilter === 'all' || event.id === eventFilter)
     .map((event) => {
       const eventCategories = categories.filter((category) => category.event_id === event.id);
-      const paidOrders = orders.filter((order) => order.event_id === event.id && order.status === 'Lunas' && order.order_type !== 'free_pass');
+      const paidOrders = orders.filter((order) => order.event_id === event.id && order.status === 'Lunas' && order.order_type === 'paid');
       const recognizedOrders = paidOrders.filter(revenueIsRecognized);
       const freePassOrders = orders.filter((order) => order.event_id === event.id && order.status === 'Lunas' && order.order_type === 'free_pass');
+      const publicAccessOrders = orders.filter((order) => order.event_id === event.id && order.status === 'Lunas' && order.order_type === 'public_access');
       const assignedOrders = new Map<string, TicketOrder[]>();
       const unmatchedOrders: TicketOrder[] = [];
       paidOrders.forEach((order) => {
@@ -352,12 +355,15 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
         const categoryOrders = assignedOrders.get(category.id) ?? [];
         const categoryFreePasses = freePassOrders.filter((order) => order.ticket_id === category.id
           || (!order.ticket_id && order.ticket_category.trim().toLocaleLowerCase('id-ID') === category.name.trim().toLocaleLowerCase('id-ID')));
+        const categoryPublicAccess = publicAccessOrders.filter((order) => order.ticket_id === category.id
+          || (!order.ticket_id && order.ticket_category.trim().toLocaleLowerCase('id-ID') === category.name.trim().toLocaleLowerCase('id-ID')));
         const recognizedOrders = categoryOrders.filter(revenueIsRecognized);
         const sold = categoryOrders.reduce((total, order) => total + order.quantity, 0);
         const onlineOrders = categoryOrders.filter((order) => order.sale_channel === 'online');
         const otsOrders = categoryOrders.filter((order) => order.sale_channel === 'ots');
         const communityOrders = categoryOrders.filter((order) => order.sale_channel === 'community');
         const freePass = categoryFreePasses.reduce((total, order) => total + order.quantity, 0);
+        const publicAccess = categoryPublicAccess.reduce((total, order) => total + order.quantity, 0);
         const quota = category.quota ?? null;
         return {
           category: { id: category.id, name: category.name, price: category.price, quota },
@@ -366,7 +372,8 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
           otsSold: otsOrders.reduce((total, order) => total + order.quantity, 0),
           communitySold: communityOrders.reduce((total, order) => total + order.quantity, 0),
           freePass,
-          unsold: quota == null ? null : Math.max(0, quota - sold - freePass),
+          publicAccess,
+          unsold: quota == null ? null : Math.max(0, quota - sold - freePass - publicAccess),
           revenue: recognizedOrders.reduce((total, order) => total + order.total_price, 0),
           onlineRevenue: recognizedOrders.filter((order) => order.sale_channel === 'online').reduce((total, order) => total + order.total_price, 0),
           otsRevenue: recognizedOrders.filter((order) => order.sale_channel === 'ots').reduce((total, order) => total + order.total_price, 0),
@@ -387,6 +394,7 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
           otsSold: categoryOrders.filter((order) => order.sale_channel === 'ots').reduce((total, order) => total + order.quantity, 0),
           communitySold: categoryOrders.filter((order) => order.sale_channel === 'community').reduce((total, order) => total + order.quantity, 0),
           freePass: 0,
+          publicAccess: 0,
           unsold: null,
           revenue: recognizedOrders.reduce((total, order) => total + order.total_price, 0),
           onlineRevenue: recognizedOrders.filter((order) => order.sale_channel === 'online').reduce((total, order) => total + order.total_price, 0),
@@ -404,6 +412,25 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
           otsSold: 0,
           communitySold: 0,
           freePass: unmatchedFreePasses.reduce((total, order) => total + order.quantity, 0),
+          publicAccess: 0,
+          unsold: null,
+          revenue: 0,
+          onlineRevenue: 0,
+          otsRevenue: 0,
+          communityRevenue: 0,
+        });
+      }
+      const unmatchedPublicAccess = publicAccessOrders.filter((order) => !eventCategories.some((category) => category.id === order.ticket_id
+        || (!order.ticket_id && order.ticket_category.trim().toLocaleLowerCase('id-ID') === category.name.trim().toLocaleLowerCase('id-ID'))));
+      if (unmatchedPublicAccess.length) {
+        categoriesReport.push({
+          category: { id: 'public-access-unmatched', name: 'Tiket Akses Gratis (kategori tidak tercatat)', price: null, quota: null },
+          sold: 0,
+          onlineSold: 0,
+          otsSold: 0,
+          communitySold: 0,
+          freePass: 0,
+          publicAccess: unmatchedPublicAccess.reduce((total, order) => total + order.quantity, 0),
           unsold: null,
           revenue: 0,
           onlineRevenue: 0,
@@ -434,6 +461,7 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
         otsSold: paidOrders.filter((order) => order.sale_channel === 'ots').reduce((total, order) => total + order.quantity, 0),
         communitySold: paidOrders.filter((order) => order.sale_channel === 'community').reduce((total, order) => total + order.quantity, 0),
         freePass: freePassOrders.reduce((total, order) => total + order.quantity, 0),
+        publicAccess: publicAccessOrders.reduce((total, order) => total + order.quantity, 0),
         revenue: paidOrders.filter(revenueIsRecognized).reduce((total, order) => total + order.total_price, 0),
         onlineRevenue: paidOrders.filter((order) => order.sale_channel === 'online' && revenueIsRecognized(order)).reduce((total, order) => total + order.total_price, 0),
         otsRevenue: paidOrders.filter((order) => order.sale_channel === 'ots' && revenueIsRecognized(order)).reduce((total, order) => total + order.total_price, 0),
@@ -625,6 +653,7 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
             <div className="rounded-xl border border-slate-200 border-l-4 border-l-violet-800 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-violet-900">OTS Terkonfirmasi</p><p className="mt-1 text-xl font-black text-slate-950">{filteredOtsSummaryOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)} tiket</p><p className="mt-1 text-xs font-semibold text-violet-900">{formatPrice(filteredOtsSummaryOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((total, order) => total + order.total_price, 0))}</p></div>
             <div className="rounded-xl border border-slate-200 border-l-4 border-l-emerald-800 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Komunitas Terkonfirmasi</p><p className="mt-1 text-xl font-black text-slate-950">{filteredCommunityOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)} tiket</p><p className="mt-1 text-xs font-semibold text-emerald-900">{formatPrice(filteredCommunityOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((total, order) => total + order.total_price, 0))}</p></div>
             <div className="rounded-xl border border-slate-200 border-l-4 border-l-amber-700 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-amber-900">Free Pass</p><p className="mt-1 text-xl font-black text-slate-950">{reports.reduce((total, report) => total + report.freePass, 0)}</p></div>
+            <div className="rounded-xl border border-slate-200 border-l-4 border-l-emerald-700 bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Tiket Akses Gratis</p><p className="mt-1 text-xl font-black text-slate-950">{reports.reduce((total, report) => total + report.publicAccess, 0)}</p></div>
           </div>
         </section>
         <section className="order-2 space-y-3 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
@@ -788,7 +817,7 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
           {reports.map((report) => <article key={report.event.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
               <div className="min-w-0"><h2 className="text-sm font-extrabold text-slate-950">{report.event.title}</h2><p className="mt-0.5 text-xs text-slate-500">{formatDate(report.event.date)}</p></div>
-              <div className="shrink-0 text-right"><p className="text-xs font-bold text-blue-800">{report.onlineSold} ONLINE · {report.otsSold} OTS · {report.communitySold} KOMUNITAS · {report.freePass} FREE PASS</p><p className="mt-0.5 text-xs font-extrabold text-emerald-800">{formatPrice(report.revenue)}</p></div>
+              <div className="shrink-0 text-right"><p className="text-xs font-bold text-blue-800">{report.onlineSold} ONLINE · {report.otsSold} OTS · {report.communitySold} KOMUNITAS · {report.freePass} FREE PASS · {report.publicAccess} AKSES GRATIS</p><p className="mt-0.5 text-xs font-extrabold text-emerald-800">{formatPrice(report.revenue)}</p></div>
             </header>
             <div className="flex flex-col gap-4 p-3 sm:p-4">
                 <section className="order-2">
@@ -811,11 +840,12 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
                           <Eye className="h-4 w-4" />
                         </button>
                       </div>
-                      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-center sm:grid-cols-4">
+                      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-center sm:grid-cols-5">
                         <div><p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-900">Online</p><p className="mt-0.5 text-sm font-bold text-slate-950">{row.onlineSold}</p></div>
                         <div><p className="text-[10px] font-semibold uppercase tracking-wide text-violet-900">OTS</p><p className="mt-0.5 text-sm font-bold text-slate-950">{row.otsSold}</p></div>
                         <div><p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-900">Komunitas</p><p className="mt-0.5 text-sm font-bold text-slate-950">{row.communitySold}</p></div>
                         <div><p className="text-[10px] font-semibold uppercase tracking-wide text-amber-900">Free Pass</p><p className="mt-0.5 text-sm font-bold text-slate-950">{row.freePass}</p></div>
+                        <div><p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-900">Akses Gratis</p><p className="mt-0.5 text-sm font-bold text-slate-950">{row.publicAccess}</p></div>
                       </div>
                       <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-xs">
                         <span className="text-slate-500">Pendapatan</span><span className="font-extrabold text-emerald-800">{formatPrice(row.revenue)}</span>
@@ -896,6 +926,7 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
                 <div className="flex items-center justify-between py-2.5 text-sm"><span className="text-slate-700">OTS</span><span className="font-bold text-violet-900">{selectedCategory.category.otsSold} tiket</span></div>
                 <div className="flex items-center justify-between py-2.5 text-sm"><span className="text-slate-700">Tiket Komunitas</span><span className="font-bold text-emerald-900">{selectedCategory.category.communitySold} tiket</span></div>
                 <div className="flex items-center justify-between py-2.5 text-sm"><span className="text-slate-700">Free Pass</span><span className="font-bold text-amber-900">{selectedCategory.category.freePass} tiket</span></div>
+                <div className="flex items-center justify-between py-2.5 text-sm"><span className="text-slate-700">Tiket Akses Gratis</span><span className="font-bold text-emerald-900">{selectedCategory.category.publicAccess} tiket</span></div>
               </div>
             </section>
             <div className="flex items-center justify-between rounded-xl border border-emerald-800 bg-white px-3 py-3">
@@ -941,7 +972,7 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
       </div>}
       <div className="print-sheet ticket-sales-report-print">
         <div className="print-brand"><img src={settings.logo_url ?? '/assets/images/Logo-Standupindo-Cilegon-Biru.webp'} alt="" /><div><h1>LAPORAN PENJUALAN TIKET</h1><p>{eventFilter === 'all' ? 'Semua Event dalam scope Admin Tiket' : reports[0]?.event.title}</p><p>Dicetak: {new Date().toLocaleString('id-ID')}</p></div></div>
-        <table><thead><tr><th>Total Event</th><th>Total Online</th><th>OTS Terkonfirmasi</th><th>Tiket Komunitas Terkonfirmasi</th><th>Total Free Pass</th><th>Pendapatan Tercatat</th></tr></thead><tbody><tr><td>{reports.length}</td><td>{reports.reduce((total, report) => total + report.onlineSold, 0)}</td><td>{filteredOtsSummaryOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)}</td><td>{filteredCommunityOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)}</td><td>{reports.reduce((total, report) => total + report.freePass, 0)}</td><td>{formatPrice(totalRevenue)}</td></tr></tbody></table>
+        <table><thead><tr><th>Total Event</th><th>Total Online</th><th>OTS Terkonfirmasi</th><th>Tiket Komunitas Terkonfirmasi</th><th>Total Free Pass</th><th>Tiket Akses Gratis</th><th>Pendapatan Tercatat</th></tr></thead><tbody><tr><td>{reports.length}</td><td>{reports.reduce((total, report) => total + report.onlineSold, 0)}</td><td>{filteredOtsSummaryOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)}</td><td>{filteredCommunityOrders.filter((order) => order.ots_payment_status === 'confirmed').reduce((count, order) => count + order.quantity, 0)}</td><td>{reports.reduce((total, report) => total + report.freePass, 0)}</td><td>{reports.reduce((total, report) => total + report.publicAccess, 0)}</td><td>{formatPrice(totalRevenue)}</td></tr></tbody></table>
         <h2>Rekap Pendapatan dan Rincian Harga</h2>
         <p className="ticket-report-print-note">Rekap memakai transaksi yang diakui sistem dan snapshot harga saat order dibuat. Nilai tiket setelah diskon belum dikurangi pajak/biaya layanan. Pendapatan bersih penyelenggara tidak ditetapkan tanpa klasifikasi akuntansi yang valid.</p>
         <table className="ticket-report-print-financials">
@@ -960,7 +991,7 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
         {reports.map((report) => <section key={report.event.id} className="ticket-report-print-event">
           <h2>{report.event.title}</h2><p>{formatDate(report.event.date)} · {report.event.venue}</p>
           <h3>Penjualan dan Free Pass per Kategori</h3>
-          <table><thead><tr><th>Kategori</th><th>Harga Publik</th><th>Kuota</th><th>Online</th><th>OTS</th><th>Tiket Komunitas</th><th>Free Pass</th><th>Sisa</th><th>Pendapatan</th></tr></thead><tbody>{report.categories.map((row) => <tr key={row.category.id}><td>{row.category.name}</td><td>{row.category.price === null ? '—' : formatPrice(row.category.price)}</td><td>{row.category.quota == null ? 'Tanpa batas' : row.category.quota}</td><td>{row.onlineSold}</td><td>{row.otsSold}</td><td>{row.communitySold}</td><td>{row.freePass}</td><td>{row.unsold == null ? '—' : row.unsold}</td><td>{formatPrice(row.revenue)}</td></tr>)}</tbody></table>
+          <table><thead><tr><th>Kategori</th><th>Harga Publik</th><th>Kuota</th><th>Online</th><th>OTS</th><th>Tiket Komunitas</th><th>Free Pass</th><th>Tiket Akses Gratis</th><th>Sisa</th><th>Pendapatan</th></tr></thead><tbody>{report.categories.map((row) => <tr key={row.category.id}><td>{row.category.name}</td><td>{row.category.price === null ? '—' : formatPrice(row.category.price)}</td><td>{row.category.quota == null ? 'Tanpa batas' : row.category.quota}</td><td>{row.onlineSold}</td><td>{row.otsSold}</td><td>{row.communitySold}</td><td>{row.freePass}</td><td>{row.publicAccess}</td><td>{row.unsold == null ? '—' : row.unsold}</td><td>{formatPrice(row.revenue)}</td></tr>)}</tbody></table>
           <h3>Pendapatan per Rekening / Metode</h3>
           {report.payments.length ? <table><thead><tr><th>Bank / Metode</th><th>Nomor Rekening</th><th>Penerima</th><th>Penerima QRIS</th><th>Order</th><th>Tiket</th><th>Pendapatan</th></tr></thead><tbody>{report.payments.map((payment) => <tr key={payment.key}><td>{payment.bank} · {payment.method}</td><td>{payment.account}</td><td>{payment.recipient}</td><td>{payment.qrisRecipient || '—'}</td><td>{payment.orders}</td><td>{payment.quantity}</td><td>{formatPrice(payment.revenue)}</td></tr>)}</tbody></table> : <p>Belum ada pembayaran lunas.</p>}
           <h3>Rincian Transaksi Lunas</h3>
@@ -974,7 +1005,7 @@ export function TicketSalesReportPage({ events, orders, onReload }: { events: Ev
           {filteredOtsOrders.filter((order) => order.event_id === report.event.id).length
             ? <table><thead><tr><th>Tanggal / Order</th><th>Pembeli / WhatsApp</th><th>Metode / Penerima</th><th>Tiket</th><th>Nilai</th><th>Status Pembayaran</th></tr></thead><tbody>{filteredOtsOrders.filter((order) => order.event_id === report.event.id).map((order) => <tr key={order.id}><td>{new Date(order.created_at).toLocaleString('id-ID')} · {order.order_number ?? order.id}</td><td>{order.full_name} · {order.whatsapp}</td><td>{otsPaymentMethodLabel(order)} · {otsRecipientLabel(order)}</td><td>{order.quantity}</td><td>{formatPrice(order.total_price)}</td><td>{order.ots_payment_status === 'confirmed' ? 'Terkonfirmasi' : order.ots_payment_status === 'pending' ? 'Menunggu Konfirmasi' : 'Historis · Tidak Tercatat'}</td></tr>)}</tbody></table>
             : <p>Tidak ada transaksi {manualChannelLabel} untuk filter ini.</p>}
-          <p className="ticket-report-print-total">Total Event: {report.sold} tiket terjual · {report.freePass} Free Pass · Pendapatan {formatPrice(report.revenue)}</p>
+          <p className="ticket-report-print-total">Total Event: {report.sold} tiket terjual · {report.freePass} Free Pass · {report.publicAccess} Tiket Akses Gratis · Pendapatan {formatPrice(report.revenue)}</p>
         </section>)}
       </div>
     </div>

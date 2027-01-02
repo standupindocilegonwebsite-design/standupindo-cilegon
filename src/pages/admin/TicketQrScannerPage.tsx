@@ -15,7 +15,7 @@ interface ScannerEvent { id: string; title: string; date: string; status: 'upcom
 interface RecentCheckIn {
   full_name: string;
   order_number: string | null;
-  order_type: 'paid' | 'free_pass';
+  order_type: 'paid' | 'free_pass' | 'public_access';
   sequence_no: number;
   checked_in_at: string;
 }
@@ -37,7 +37,7 @@ interface ScanResult {
   ticket_category?: string;
   ticket_number?: number;
   order_number?: string | null;
-  order_type?: 'paid' | 'free_pass';
+  order_type?: 'paid' | 'free_pass' | 'public_access';
   checked_in_at?: string;
   gate?: string;
   gate_name?: string;
@@ -483,6 +483,7 @@ export function TicketQrScannerPage({ events }: { events: EventItem[] }) {
                 : result.status === 'checked_in' || result.status === 'already_used' ? <dl className="divide-y divide-slate-100 rounded-xl bg-white/80 px-3">
                   {row('Nama', result.full_name)}
                   {result.order_type === 'free_pass' && <div className="flex justify-end py-2"><span className="rounded-md bg-amber-100 px-2 py-1 text-[10px] font-extrabold tracking-wide text-amber-900">FREE PASS</span></div>}
+                  {result.order_type === 'public_access' && <div className="flex justify-end py-2"><span className="rounded-md bg-emerald-100 px-2 py-1 text-[10px] font-extrabold tracking-wide text-emerald-900">TIKET AKSES GRATIS</span></div>}
                   {row('Kategori', result.ticket_category)}
                   {row('Tiket', result.ticket_number ? `#${result.ticket_number}` : null)}
                   {result.status === 'checked_in' && row('Order', result.order_number)}
@@ -637,6 +638,7 @@ export function TicketQrScannerPage({ events }: { events: EventItem[] }) {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-slate-800">{checkIn.full_name}</p>
                     {checkIn.order_type === 'free_pass' && <span className="mt-1 inline-flex rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-900">FREE PASS</span>}
+                    {checkIn.order_type === 'public_access' && <span className="mt-1 inline-flex rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-emerald-900">TIKET AKSES GRATIS</span>}
                     <p className="mt-0.5 truncate text-xs text-slate-600">{checkIn.order_number ? `Order ${checkIn.order_number} · ` : ''}Tiket #${checkIn.sequence_no}</p>
                     <p className="mt-0.5 truncate text-[11px] text-slate-500">{summary?.events.find((event) => event.id === eventId)?.title ?? 'Event'}</p>
                   </div>

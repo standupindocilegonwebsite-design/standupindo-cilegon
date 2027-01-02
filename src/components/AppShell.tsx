@@ -3,7 +3,7 @@ import type { Router } from '@/lib/router';
 import { DesktopNavbar } from './nav/DesktopNavbar';
 import { MobileBottomNav } from './nav/MobileBottomNav';
 import type { SiteSettings } from '@/lib/types';
-import { MapPin, RefreshCw } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { waLink } from '@/lib/format';
 import { WhatsAppIcon } from './ui/WhatsAppIcon';
 import { SocialIconButton } from './ui/SocialIconButton';
@@ -32,9 +32,6 @@ const MERCH_DISMISSED_STORAGE_KEY = 'standupindo-merch-banner-dismissed';
 const MERCH_BANNER_DELAY_MS = 17_000;
 const MERCH_BANNER_VISIBLE_MS = 7_000;
 const HOMEPAGE_ENTRANCE_SESSION_KEY = 'standupindo-homepage-entrance-played';
-const PULL_REFRESHED_SESSION_KEY = 'standupindo-pull-refresh-completed';
-const PULL_REFRESH_THRESHOLD = 58;
-
 function readDismissedMerchSignature(): string {
   try {
     return window.localStorage.getItem(MERCH_DISMISSED_STORAGE_KEY) ?? '';
@@ -52,15 +49,6 @@ export function AppShell({ router, settings, children }: AppShellProps) {
   const [dismissedMerchSignature, setDismissedMerchSignature] = useState(readDismissedMerchSignature);
   const [readyMerchSignature, setReadyMerchSignature] = useState('');
   const [timedOutMerchSignature, setTimedOutMerchSignature] = useState('');
-  const [pullDistance, setPullDistance] = useState(0);
-  const [pullRefreshState, setPullRefreshState] = useState<'idle' | 'pulling' | 'armed' | 'refreshing' | 'refreshed'>('idle');
-  const pullRefreshTimerRef = useRef<number | null>(null);
-  const pullRefreshStatusTimerRef = useRef<number | null>(null);
-  const pullRefreshDistanceRef = useRef(0);
-  const pullRefreshStartRef = useRef<{ x: number; y: number } | null>(null);
-  const pullRefreshGestureRef = useRef(false);
-  const pullRefreshArmedRef = useRef(false);
-  const pullRefreshActiveRef = useRef(false);
   const year = new Date().getFullYear();
   const [footerBrandFirst, ...footerBrandRest] = settings.site_short_name.trim().split(/\s+/);
   const footerBrandSecond = footerBrandRest.join(' ');
@@ -106,132 +94,6 @@ export function AppShell({ router, settings, children }: AppShellProps) {
     const timer = window.setTimeout(() => setReadyMerchSignature(merchSignature), MERCH_BANNER_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [dismissedMerchSignature, merchBannerEligible, merchSignature, timedOutMerchSignature]);
-
-  useEffect(() => {
-    if (isTicketAccessPage || isEventDocumentationPage) return;
-    if (!window.matchMedia('(max-width: 767px) and (pointer: coarse)').matches) return;
-
-    let restoredRefresh = false;
-    try {
-      restoredRefresh = window.sessionStorage.getItem(PULL_REFRESHED_SESSION_KEY) === 'true';
-      if (restoredRefresh) window.sessionStorage.removeItem(PULL_REFRESHED_SESSION_KEY);
-    } catch (error) {
-      console.warn('Status pull-to-refresh tidak dapat dibaca dari sesi browser.', error);
-    }
-
-    if (restoredRefresh) {
-      setPullRefreshState('refreshed');
-      pullRefreshStatusTimerRef.current = window.setTimeout(() => {
-        setPullRefreshState('idle');
-        pullRefreshStatusTimerRef.current = null;
-      }, 1800);
-    }
-
-    const resetPull = () => {
-      pullRefreshStartRef.current = null;
-      pullRefreshGestureRef.current = false;
-      pullRefreshArmedRef.current = false;
-      pullRefreshDistanceRef.current = 0;
-      setPullDistance(0);
-      setPullRefreshState('idle');
-    };
-
-    const handleTouchStart = (event: TouchEvent) => {
-      if (pullRefreshActiveRef.current || event.touches.length !== 1 || window.scrollY > 0) return;
-      const target = event.target;
-      if (!(target instanceof Element) || target.closest('input, textarea, select, button, a, [contenteditable="true"], [data-no-pull-refresh], .overflow-x-auto, .overflow-y-auto, .overflow-y-scroll')) return;
-
-      pullRefreshStartRef.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-      pullRefreshGestureRef.current = false;
-      pullRefreshArmedRef.current = false;
-      pullRefreshDistanceRef.current = 0;
-    };
-
-    const handleTouchMove = (event: TouchEvent) => {
-      const start = pullRefreshStartRef.current;
-      if (!start || pullRefreshActiveRef.current || event.touches.length !== 1 || window.scrollY > 0) return;
-
-      const touch = event.touches[0];
-      const deltaY = touch.clientY - start.y;
-      const deltaX = touch.clientX - start.x;
-      if (deltaY <= 0 || Math.abs(deltaX) > deltaY) return;
-
-      event.preventDefault();
-      pullRefreshGestureRef.current = true;
-      const nextDistance = Math.min(deltaY * 0.58, 78);
-      pullRefreshDistanceRef.current = nextDistance;
-      setPullDistance(nextDistance);
-
-      const isArmed = nextDistance >= PULL_REFRESH_THRESHOLD;
-      setPullRefreshState(isArmed ? 'armed' : 'pulling');
-      if (isArmed && !pullRefreshArmedRef.current) {
-        pullRefreshArmedRef.current = true;
-        if (typeof navigator.vibrate === 'function') {
-          try {
-            navigator.vibrate(12);
-          } catch (error) {
-            console.warn('Haptic pull-to-refresh tidak tersedia di perangkat ini.', error);
-          }
-        }
-      } else if (!isArmed) {
-        pullRefreshArmedRef.current = false;
-      }
-    };
-
-    const handleTouchEnd = () => {
-      if (!pullRefreshGestureRef.current) {
-        pullRefreshStartRef.current = null;
-        return;
-      }
-      pullRefreshStartRef.current = null;
-      pullRefreshGestureRef.current = false;
-
-      if (pullRefreshDistanceRef.current < PULL_REFRESH_THRESHOLD) {
-        resetPull();
-        return;
-      }
-
-      pullRefreshActiveRef.current = true;
-      pullRefreshDistanceRef.current = PULL_REFRESH_THRESHOLD;
-      setPullDistance(PULL_REFRESH_THRESHOLD);
-      setPullRefreshState('refreshing');
-      try {
-        window.sessionStorage.setItem(PULL_REFRESHED_SESSION_KEY, 'true');
-      } catch (error) {
-        console.warn('Status pull-to-refresh tidak dapat disimpan ke sesi browser.', error);
-      }
-      pullRefreshTimerRef.current = window.setTimeout(() => window.location.reload(), 450);
-    };
-
-    const handleTouchCancel = () => resetPull();
-
-    window.addEventListener('touchstart', handleTouchStart, { passive: true });
-    window.addEventListener('touchmove', handleTouchMove, { passive: false });
-    window.addEventListener('touchend', handleTouchEnd, { passive: true });
-    window.addEventListener('touchcancel', handleTouchCancel, { passive: true });
-
-    return () => {
-      window.removeEventListener('touchstart', handleTouchStart);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('touchend', handleTouchEnd);
-      window.removeEventListener('touchcancel', handleTouchCancel);
-      if (pullRefreshTimerRef.current !== null) {
-        window.clearTimeout(pullRefreshTimerRef.current);
-        pullRefreshTimerRef.current = null;
-        pullRefreshActiveRef.current = false;
-        try {
-          window.sessionStorage.removeItem(PULL_REFRESHED_SESSION_KEY);
-        } catch (error) {
-          console.warn('Status pull-to-refresh tidak dapat dibersihkan dari sesi browser.', error);
-        }
-      }
-      if (pullRefreshStatusTimerRef.current !== null) {
-        window.clearTimeout(pullRefreshStatusTimerRef.current);
-        pullRefreshStatusTimerRef.current = null;
-        setPullRefreshState('idle');
-      }
-    };
-  }, [isEventDocumentationPage, isTicketAccessPage]);
 
   function dismissMerchBanner() {
     try {
@@ -301,39 +163,11 @@ export function AppShell({ router, settings, children }: AppShellProps) {
       )}
 
       <main
+        data-pull-refresh-content
         className={`flex-1 ${isPublicNavyPage ? 'text-slate-100' : ''}`}
-        style={{
-          transform: pullDistance > 0 ? `translateY(${pullDistance}px)` : undefined,
-          transition: pullRefreshState === 'pulling' || pullRefreshState === 'armed' ? 'none' : 'transform 180ms ease-out',
-        }}
       >
         {children}
       </main>
-      {pullRefreshState !== 'idle' && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="pointer-events-none fixed left-1/2 z-30 -translate-x-1/2"
-          style={{
-            top: '4rem',
-            opacity: pullRefreshState === 'refreshed' ? 1 : Math.min(pullDistance / 18, 1),
-            transform: `translate(-50%, ${pullDistance / 2}px)`,
-          }}
-        >
-          <div className="flex items-center gap-2 rounded-full border border-blue-100 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg">
-            <RefreshCw
-              aria-hidden="true"
-              className={`h-4 w-4 text-blue-600 ${pullRefreshState === 'refreshing' ? 'animate-spin' : ''}`}
-              style={pullRefreshState === 'refreshing' ? undefined : { transform: `rotate(${pullDistance * 5}deg)` }}
-            />
-            <span>
-              {pullRefreshState === 'armed' ? 'Lepas untuk memperbarui' :
-                pullRefreshState === 'refreshing' ? 'Memperbarui...' :
-                  pullRefreshState === 'refreshed' ? 'Berhasil diperbarui' : 'Tarik untuk memperbarui'}
-            </span>
-          </div>
-        </div>
-      )}
 
       {/* Footer (desktop + mobile compact) */}
       {!isTicketAccessPage && !isEventDocumentationPage && <footer className="border-t border-slate-200 bg-white pb-safe-nav md:pb-0">

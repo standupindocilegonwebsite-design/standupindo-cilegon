@@ -175,7 +175,7 @@ interface TicketRow {
   status: 'active' | 'revoked' | 'expired';
   checked_in_at: string | null;
   issued_at: string;
-  order: { order_number: string | null; full_name: string; whatsapp: string; ticket_category: string; order_type: 'paid' | 'free_pass'; sale_channel: 'online' | 'ots' | 'community' | 'free_pass'; free_pass_reason: string | null };
+  order: { order_number: string | null; full_name: string; whatsapp: string; ticket_category: string; order_type: 'paid' | 'free_pass' | 'public_access'; sale_channel: 'online' | 'ots' | 'community' | 'free_pass'; free_pass_reason: string | null };
   event: { id: string; title: string; status: string; date: string };
 }
 
@@ -241,7 +241,7 @@ interface TicketOrderGroup {
   fullName: string;
   whatsapp: string;
   category: string;
-  orderType: 'paid' | 'free_pass';
+  orderType: 'paid' | 'free_pass' | 'public_access';
   saleChannel: 'online' | 'ots' | 'community' | 'free_pass';
   freePassReason: string | null;
   event: TicketRow['event'];
@@ -1429,6 +1429,7 @@ export function TicketAdminTicketsPage() {
                 {group.saleChannel === 'ots' && <span className="rounded-md bg-violet-100 px-2 py-1 text-[10px] font-extrabold tracking-wide text-violet-800">OTS</span>}
                 {group.saleChannel === 'community' && <span className="rounded-md bg-emerald-100 px-2 py-1 text-[10px] font-extrabold tracking-wide text-emerald-800">TIKET KOMUNITAS</span>}
                 {group.orderType === 'free_pass' && <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-1 text-[10px] font-extrabold tracking-wide text-amber-900"><Gift className="h-3 w-3" /> FREE PASS</span>}
+                {group.orderType === 'public_access' && <span className="rounded-md bg-emerald-100 px-2 py-1 text-[10px] font-extrabold tracking-wide text-emerald-900">TIKET AKSES GRATIS</span>}
                 {group.usedCount > 0 && <span className="text-[10px] font-bold text-slate-600">{group.usedCount} SUDAH CHECK-IN</span>}
                 {group.expiredCount > 0 && <span className="text-[10px] font-bold text-red-700">{group.expiredCount} EXPIRED</span>}
                 {unusedCount > 0 && <span className="text-[10px] font-bold text-emerald-800">{unusedCount} BELUM CHECK-IN</span>}
@@ -1446,6 +1447,7 @@ export function TicketAdminTicketsPage() {
           {expanded && <div className="space-y-2 border-t border-slate-200 bg-slate-50 p-3">
             <div className="flex flex-wrap justify-between gap-1 text-[11px] text-slate-600"><span>WhatsApp: <strong className="text-slate-900">{group.whatsapp}</strong></span><span>{formatDate(group.event.date)}</span></div>
             {group.orderType === 'free_pass' && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><span className="font-bold">Free Pass</span>{group.freePassReason ? ` · ${group.freePassReason}` : ''}</p>}
+            {group.orderType === 'public_access' && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Klaim tiket akses gratis dari halaman publik.</p>}
             {group.tickets.map((ticket) => <div key={ticket.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2">
               <div><p className="text-xs font-bold text-slate-900">{group.category.toUpperCase()} · TIKET {ticket.sequence_no}</p>{ticket.checked_in_at && <p className="mt-0.5 text-[10px] text-slate-500">Check-in {new Date(ticket.checked_in_at).toLocaleString('id-ID')}</p>}</div>
               <span className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-bold ${ticket.checked_in_at ? 'bg-slate-800 text-white' : ticket.status === 'expired' ? 'bg-red-100 text-red-700' : ticket.status === 'revoked' ? 'bg-slate-100 text-slate-600' : 'bg-emerald-700 text-white'}`}>{ticket.checked_in_at ? 'SUDAH DIGUNAKAN' : ticket.status === 'expired' ? 'EXPIRED' : ticket.status === 'revoked' ? 'NONAKTIF' : 'BELUM DIGUNAKAN'}</span>

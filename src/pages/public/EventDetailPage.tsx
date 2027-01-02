@@ -4,7 +4,7 @@ import { ArrowRight, Calendar, ChevronDown, ClipboardList, Clock, Info } from 'l
 import type { Router } from '@/lib/router';
 import type { EventItem, EventLineupEntry, EventLineupRole, PartnerCategory, PublicEventPartner, PublicPartnerLogo } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
-import { fetchPublicTicketOfferings, type PublicTicketOffering } from '@/lib/public-ticket-availability';
+import { fetchPublicTicketOfferings, isPublicTicketSaleOpen, type PublicTicketOffering } from '@/lib/public-ticket-availability';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -324,7 +324,7 @@ export function EventDetailPage({ router, slug }: Props) {
             offers: publicTicketOfferings.map((ticket) => ({
               name: ticket.name,
               price: ticket.price,
-              inStock: ticket.available_public && !ticket.sold_out && !ticket.temporarily_unavailable
+              inStock: ticket.available_public && isPublicTicketSaleOpen(ticket) && !ticket.sold_out && !ticket.temporarily_unavailable
                 && (ticket.remaining_tickets === null || ticket.remaining_tickets > 0),
             })),
           }),
@@ -472,7 +472,7 @@ export function EventDetailPage({ router, slug }: Props) {
                       ) : (
                         <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                           {cheapestOriginalPrice !== null && <span className="text-sm font-semibold text-blue-100/80 line-through decoration-red-300 decoration-2">{formatPrice(cheapestOriginalPrice)}</span>}
-                          <span className="text-xl font-black leading-tight text-white">{formatPrice(cheapestTicketPrice)}</span>
+                          <span className="text-xl font-black leading-tight text-white">{cheapestTicketPrice === 0 ? 'Gratis' : formatPrice(cheapestTicketPrice)}</span>
                         </span>
                       )}
                     </span>
@@ -498,7 +498,7 @@ export function EventDetailPage({ router, slug }: Props) {
                       ) : (
                         <span className="flex flex-wrap items-baseline gap-x-1">
                           {cheapestOriginalPrice !== null && <span className="text-[9px] font-semibold text-blue-100/80 line-through decoration-red-300 decoration-2">{formatPrice(cheapestOriginalPrice)}</span>}
-                          <span className="truncate text-sm font-black leading-tight text-white">{formatPrice(cheapestTicketPrice)}</span>
+                          <span className="truncate text-sm font-black leading-tight text-white">{cheapestTicketPrice === 0 ? 'Gratis' : formatPrice(cheapestTicketPrice)}</span>
                         </span>
                       )}
                       <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-white/90">{cheapestTicketPrice === null ? 'Lihat Tiket' : 'Pilih Tiket'} <ArrowRight className="h-3 w-3" /></span>

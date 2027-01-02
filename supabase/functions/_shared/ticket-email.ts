@@ -20,7 +20,7 @@ export function paymentConfirmationEmailHtml(order: {
   time: string | null;
   venue: string | null;
   location: string | null;
-}, accessCode: string, ticketPageUrl: string, isFreePass = false) {
+}, accessCode: string, ticketPageUrl: string, isFreePass = false, isFreeAccess = false) {
   const name = escapeHtml(order.full_name);
   const eventTitle = event.title.replace(/[\r\n]+/g, ' ').trim();
   const escapedEventTitle = escapeHtml(eventTitle);
@@ -48,19 +48,27 @@ export function paymentConfirmationEmailHtml(order: {
     eventTime ? detailRow('Waktu', escapeHtml(eventTime)) : '',
     eventLocation ? detailRow('Lokasi', escapeHtml(eventLocation)) : '',
   ].join('');
-  const paymentRow = isFreePass ? '' : detailRow('Total pembayaran', total, true, true);
+  const paymentRow = isFreePass || isFreeAccess ? '' : detailRow('Total pembayaran', total, true, true);
   const intro = isFreePass
     ? `Halo <strong style="color:#172033">${name}</strong>, kamu mendapatkan tiket Free Pass untuk <strong style="color:#172033">${escapedEventTitle}</strong>.`
+    : isFreeAccess
+      ? `Halo <strong style="color:#172033">${name}</strong>, klaim Tiket Akses Gratis untuk <strong style="color:#172033">${escapedEventTitle}</strong> berhasil.`
     : `Halo <strong style="color:#172033">${name}</strong>, pembayaran tiket kamu sudah dikonfirmasi dan berstatus <strong style="color:#16834a">LUNAS</strong>.`;
-  const statusLabel = isFreePass ? 'FREE PASS' : 'PAYMENT SUCCESS';
-  const heading = isFreePass ? 'Free Pass Berhasil!' : 'Pembayaran Berhasil!';
-  const detailStatus = isFreePass ? '● FREE PASS' : '● TERKONFIRMASI';
+  const statusLabel = isFreePass ? 'FREE PASS' : isFreeAccess ? 'TIKET AKSES' : 'PAYMENT SUCCESS';
+  const heading = isFreePass ? 'Free Pass Berhasil!' : isFreeAccess ? 'Tiket Akses Siap!' : 'Pembayaran Berhasil!';
+  const detailStatus = isFreePass ? '● FREE PASS' : isFreeAccess ? '● TIKET AKSES GRATIS' : '● TERKONFIRMASI';
   const preheader = isFreePass
     ? `Kamu mendapatkan tiket Free Pass untuk ${eventTitle}.`
+    : isFreeAccess
+      ? `Tiket Akses Gratis untuk ${eventTitle} berhasil diklaim.`
     : 'Pembayaran tiket kamu sudah dikonfirmasi dan berstatus lunas.';
 
   return {
-    subject: `Pembayaran Tiket ${eventTitle} Berhasil — Lunas`,
+    subject: isFreePass
+      ? `Free Pass ${eventTitle} - Tiket Kamu Siap`
+      : isFreeAccess
+        ? `Tiket Akses Gratis ${eventTitle} - Tiket Kamu Siap`
+        : `Pembayaran Tiket ${eventTitle} Berhasil — Lunas`,
     html: `<!doctype html>
 <html lang="id">
 <head>
@@ -128,7 +136,11 @@ export function paymentConfirmationEmailHtml(order: {
   </table>
 </body>
 </html>`,
-    text: `Halo ${order.full_name}, pembayaran tiket ${eventTitle} sudah dikonfirmasi dan berstatus lunas.\n\nDetail Tiket:\nEvent: ${eventTitle}\nNama pemesan: ${order.full_name}\n${eventDate ? `Tanggal: ${eventDate}\n` : ''}${eventTime ? `Waktu: ${eventTime}\n` : ''}${eventLocation ? `Lokasi: ${eventLocation}\n` : ''}Kategori: ${order.ticket_category}\nJumlah tiket: ${order.quantity}\nTotal pembayaran: ${total}\n\nAkses Tiket:\nNomor WhatsApp: ${order.whatsapp}\nKode Akses: ${accessCode}\n\nBuka Tiket Saya: ${ticketPageUrl}\n\nSTANDUPINDO CILEGON`,
+    text: isFreePass
+      ? `Halo ${order.full_name},\n\nKamu mendapatkan tiket Free Pass untuk ${eventTitle}.\n\nDetail Tiket:\nEvent: ${eventTitle}\nNama pemesan: ${order.full_name}\n${eventDate ? `Tanggal: ${eventDate}\n` : ''}${eventTime ? `Waktu: ${eventTime}\n` : ''}${eventLocation ? `Lokasi: ${eventLocation}\n` : ''}Kategori: ${order.ticket_category}\nJumlah tiket: ${order.quantity}\n\nAkses Tiket:\nNomor WhatsApp: ${order.whatsapp}\nKode Akses: ${accessCode}\n\nBuka Tiket Saya: ${ticketPageUrl}\n\nSTANDUPINDO CILEGON`
+      : isFreeAccess
+        ? `Halo ${order.full_name},\n\nTiket Akses Gratis untuk ${eventTitle} berhasil diklaim.\n\nDetail Tiket:\nEvent: ${eventTitle}\nNama pemesan: ${order.full_name}\n${eventDate ? `Tanggal: ${eventDate}\n` : ''}${eventTime ? `Waktu: ${eventTime}\n` : ''}${eventLocation ? `Lokasi: ${eventLocation}\n` : ''}Kategori: ${order.ticket_category}\nJumlah tiket: ${order.quantity}\n\nAkses Tiket:\nNomor WhatsApp: ${order.whatsapp}\nKode Akses: ${accessCode}\n\nBuka Tiket Saya: ${ticketPageUrl}\n\nSTANDUPINDO CILEGON`
+        : `Halo ${order.full_name}, pembayaran tiket ${eventTitle} sudah dikonfirmasi dan berstatus lunas.\n\nDetail Tiket:\nEvent: ${eventTitle}\nNama pemesan: ${order.full_name}\n${eventDate ? `Tanggal: ${eventDate}\n` : ''}${eventTime ? `Waktu: ${eventTime}\n` : ''}${eventLocation ? `Lokasi: ${eventLocation}\n` : ''}Kategori: ${order.ticket_category}\nJumlah tiket: ${order.quantity}\nTotal pembayaran: ${total}\n\nAkses Tiket:\nNomor WhatsApp: ${order.whatsapp}\nKode Akses: ${accessCode}\n\nBuka Tiket Saya: ${ticketPageUrl}\n\nSTANDUPINDO CILEGON`,
   };
 }
 

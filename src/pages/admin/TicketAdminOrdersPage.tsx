@@ -290,7 +290,7 @@ export function TicketAdminOrdersPage({ orders, events, loading, onReload, initi
   function exportCsv() {
     const rows: Array<Array<string | number>> = [
       ['Order', 'Event', 'Nama', 'WhatsApp', 'Tiket', 'Jumlah', 'Sumber Transaksi', 'Metode Pembayaran', 'Jenis order', 'Alasan Free Pass', 'Total', 'Status', 'Waktu'],
-      ...filteredOrders.map((order) => [order.order_number ?? order.id, eventById.get(order.event_id)?.title ?? '', order.full_name, order.whatsapp, order.ticket_category, order.quantity, order.sale_channel === 'community' ? 'Tiket Komunitas' : order.sale_channel === 'ots' ? 'OTS' : order.order_type === 'free_pass' ? 'Free Pass' : 'Online', order.payment_channel === 'midtrans' ? 'Midtrans' : order.payment_channel === 'manual' ? 'Manual' : 'Tidak tercatat', order.order_type === 'free_pass' ? 'Free Pass' : 'Berbayar', order.free_pass_reason ?? '', order.order_type === 'free_pass' ? 'Gratis' : order.total_price, order.status, order.created_at]),
+      ...filteredOrders.map((order) => [order.order_number ?? order.id, eventById.get(order.event_id)?.title ?? '', order.full_name, order.whatsapp, order.ticket_category, order.quantity, order.sale_channel === 'community' ? 'Tiket Komunitas' : order.sale_channel === 'ots' ? 'OTS' : order.order_type === 'free_pass' ? 'Free Pass' : order.order_type === 'public_access' ? 'Tiket Akses Gratis' : 'Online', order.payment_channel === 'midtrans' ? 'Midtrans' : order.payment_channel === 'manual' ? 'Manual' : 'Tidak tercatat', order.order_type === 'free_pass' ? 'Free Pass' : order.order_type === 'public_access' ? 'Tiket Akses Gratis' : 'Berbayar', order.free_pass_reason ?? '', order.order_type === 'free_pass' || order.order_type === 'public_access' ? 'Gratis' : order.total_price, order.status, order.created_at]),
     ];
     const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
@@ -398,6 +398,7 @@ export function TicketAdminOrdersPage({ orders, events, loading, onReload, initi
             {order.sale_channel === 'ots' && <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-extrabold text-violet-800 ring-1 ring-violet-100">OTS</span>}
             {order.sale_channel === 'community' && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 ring-1 ring-emerald-100">TIKET KOMUNITAS</span>}
             {order.order_type === 'free_pass' && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-900 ring-1 ring-amber-100"><Gift className="h-3 w-3" />Free Pass</span>}
+            {order.order_type === 'public_access' && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 ring-1 ring-emerald-100">TIKET AKSES GRATIS</span>}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
@@ -409,7 +410,7 @@ export function TicketAdminOrdersPage({ orders, events, loading, onReload, initi
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Total</p>
-              <p className="mt-0.5 truncate text-sm font-extrabold text-slate-900">{order.order_type === 'free_pass' ? 'GRATIS · FREE PASS' : formatPrice(order.total_price)}</p>
+              <p className="mt-0.5 truncate text-sm font-extrabold text-slate-900">{order.order_type === 'free_pass' ? 'GRATIS · FREE PASS' : order.order_type === 'public_access' ? 'GRATIS · TIKET AKSES' : formatPrice(order.total_price)}</p>
               {order.order_type === 'free_pass' && order.free_pass_reason && <p className="mt-1 line-clamp-2 text-xs text-amber-800">Alasan: {order.free_pass_reason}</p>}
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -508,14 +509,15 @@ export function TicketAdminOrdersPage({ orders, events, loading, onReload, initi
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
               {detailsOrder.order_type === 'free_pass' && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-extrabold text-amber-900">FREE PASS</span>}
+              {detailsOrder.order_type === 'public_access' && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-900">TIKET AKSES GRATIS</span>}
               <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusTone(detailsOrder.status)}`}>{detailsOrder.status}</span>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 text-sm">
             <p className="rounded-lg border border-slate-200 p-3"><span className="text-[11px] font-medium text-slate-500">WhatsApp</span><br /><span className="font-semibold text-slate-900">{detailsOrder.whatsapp}</span></p>
             {detailsOrder.email && <p className="min-w-0 rounded-lg border border-slate-200 p-3"><span className="text-[11px] font-medium text-slate-500">Email</span><br /><span className="break-all font-semibold text-slate-900">{detailsOrder.email}</span></p>}
-            <p className="rounded-lg border border-slate-200 p-3"><span className="text-[11px] font-medium text-slate-500">Total</span><br /><span className="font-extrabold text-slate-900">{detailsOrder.order_type === 'free_pass' ? 'GRATIS · FREE PASS' : formatPrice(detailsOrder.total_price)}</span></p>
-            <p className="rounded-lg border border-slate-200 p-3"><span className="text-[11px] font-medium text-slate-500">Nominal dibayar</span><br /><span className="font-semibold text-slate-900">{detailsOrder.order_type === 'free_pass' ? 'Tidak ada pembayaran' : detailsOrder.payment_amount == null ? '—' : formatPrice(detailsOrder.payment_amount)}</span></p>
+            <p className="rounded-lg border border-slate-200 p-3"><span className="text-[11px] font-medium text-slate-500">Total</span><br /><span className="font-extrabold text-slate-900">{detailsOrder.order_type === 'free_pass' ? 'GRATIS · FREE PASS' : detailsOrder.order_type === 'public_access' ? 'GRATIS · TIKET AKSES' : formatPrice(detailsOrder.total_price)}</span></p>
+            <p className="rounded-lg border border-slate-200 p-3"><span className="text-[11px] font-medium text-slate-500">Nominal dibayar</span><br /><span className="font-semibold text-slate-900">{detailsOrder.order_type === 'free_pass' || detailsOrder.order_type === 'public_access' ? 'Tidak ada pembayaran' : detailsOrder.payment_amount == null ? '—' : formatPrice(detailsOrder.payment_amount)}</span></p>
             <p className="rounded-lg border border-slate-200 p-3"><span className="text-[11px] font-medium text-slate-500">Order dibuat</span><br /><span className="font-semibold text-slate-900">{new Date(detailsOrder.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</span></p>
             {detailsPaymentTimestamp && <p className="rounded-lg border border-slate-200 p-3"><span className="text-[11px] font-medium text-slate-500">{detailsOrder.payment_channel === 'midtrans' ? 'Pembayaran terkonfirmasi' : 'Pembayaran dikirim'}</span><br /><span className="font-semibold text-slate-900">{new Date(detailsPaymentTimestamp).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</span></p>}
           </div>
@@ -523,6 +525,11 @@ export function TicketAdminOrdersPage({ orders, events, loading, onReload, initi
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               <p className="font-extrabold">Alasan Free Pass</p>
               <p className="mt-1">{detailsOrder.free_pass_reason || detailsOrder.notes || 'Tidak ada alasan tercatat.'}</p>
+            </div>
+          ) : detailsOrder.order_type === 'public_access' ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+              <p className="font-extrabold">Tiket Akses Gratis</p>
+              <p className="mt-1">Diklaim oleh pengunjung melalui halaman publik; tidak memerlukan pembayaran.</p>
             </div>
           ) : (paymentSnapshotDetails(detailsOrder.payment_method_snapshot).length > 0 || detailsOrder.notes) ? (
             <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700">
@@ -555,7 +562,7 @@ export function TicketAdminOrdersPage({ orders, events, loading, onReload, initi
         </div>}
       </Modal>
       <TicketPagination page={page} pageSize={PAGE_SIZE} total={filteredOrders.length} onPageChange={setPage} />
-      <div className="hidden print:block">{filteredOrders.map((order) => <p key={order.id}>{order.order_number} · {order.full_name} · {order.whatsapp} · {order.ticket_category} × {order.quantity} · {order.order_type === 'free_pass' ? `FREE PASS · ${order.free_pass_reason ?? 'Tanpa alasan tercatat'}` : formatPrice(order.total_price)} · {order.status}</p>)}</div>
+      <div className="hidden print:block">{filteredOrders.map((order) => <p key={order.id}>{order.order_number} · {order.full_name} · {order.whatsapp} · {order.ticket_category} × {order.quantity} · {order.order_type === 'free_pass' ? `FREE PASS · ${order.free_pass_reason ?? 'Tanpa alasan tercatat'}` : order.order_type === 'public_access' ? 'TIKET AKSES GRATIS' : formatPrice(order.total_price)} · {order.status}</p>)}</div>
       <p className="inline-flex items-center gap-2 text-xs text-slate-500"><ShieldCheck className="h-4 w-4" /> Pembayaran hanya berubah setelah verifikasi Admin Tiket.</p>
     </div>
   );

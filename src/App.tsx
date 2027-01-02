@@ -7,6 +7,7 @@ import { NotificationProvider } from '@/lib/notification-context.tsx';
 import { AppDialogProvider } from '@/components/ui/AppDialogProvider';
 import { useAuth } from '@/lib/auth-context';
 import { AppShell } from '@/components/AppShell';
+import { PullToRefreshProvider } from '@/components/PullToRefreshProvider';
 import { HomePage } from '@/pages/public/HomePage';
 const OpenMicPage = lazy(() => import('@/pages/public/OpenMicPage').then(({ OpenMicPage }) => ({ default: OpenMicPage })));
 const OpenMicDetailPage = lazy(() => import('@/pages/public/OpenMicDetailPage').then(({ OpenMicDetailPage }) => ({ default: OpenMicDetailPage })));
@@ -169,10 +170,10 @@ function ProtectedAdmin({ router, settings, onSettingsUpdated }: { router: Route
     }
   }, [loading, session, isAdminApp, router]);
 
-  if (loading && !authWaitExpired) return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">Memuat panel admin...</div>;
-  if (deviceSwitchPending) return <Suspense fallback={<RouteLoading />}><AdminLoginPage router={router} /></Suspense>;
+  if (loading && !authWaitExpired) return <div data-pull-refresh-content className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">Memuat panel admin...</div>;
+  if (deviceSwitchPending) return <Suspense fallback={<RouteLoading />}><div data-pull-refresh-content><AdminLoginPage router={router} /></div></Suspense>;
   if (!session || !isAdminApp) {
-    return <Suspense fallback={<RouteLoading />}><AdminLoginPage router={router} /></Suspense>;
+    return <Suspense fallback={<RouteLoading />}><div data-pull-refresh-content><AdminLoginPage router={router} /></div></Suspense>;
   }
   return <Suspense fallback={<RouteLoading />}><AdminPage router={router} settings={settings} onSettingsUpdated={onSettingsUpdated} /></Suspense>;
 }
@@ -277,7 +278,7 @@ function RoutedApp() {
   if (router.path.startsWith('/admin')) return <ProtectedAdmin router={router} settings={settings} onSettingsUpdated={refreshSettings} />;
   const stageDisplay = matchRoute(router.path, '/stage/[token]');
   if (stageDisplay) {
-    return <Suspense fallback={<RouteLoading />}><TimeQueueDisplayPage token={stageDisplay.token} /></Suspense>;
+    return <Suspense fallback={<RouteLoading />}><div data-pull-refresh-content><TimeQueueDisplayPage token={stageDisplay.token} /></div></Suspense>;
   }
   if (
     router.path === '/member/evaluator'
@@ -289,7 +290,7 @@ function RoutedApp() {
       <MemberNotificationCountsProvider>
         <div className="flex min-h-screen flex-col bg-slate-50">
           <MemberDesktopNav router={router} settings={settings} />
-          <main className="flex-1"><Suspense fallback={<RouteLoading />}><ProtectedEvaluator router={router} /></Suspense></main>
+          <main data-pull-refresh-content className="flex-1"><Suspense fallback={<RouteLoading />}><ProtectedEvaluator router={router} /></Suspense></main>
           <footer className="border-t border-slate-200 bg-white px-4 pt-2 pb-safe-nav md:py-4 md:pb-4">
             <AppCredit />
           </footer>
@@ -311,7 +312,7 @@ function RoutedApp() {
       <MemberNotificationCountsProvider>
         <div className="flex min-h-screen flex-col bg-slate-50">
           {router.path !== '/member/login' && <MemberDesktopNav router={router} settings={settings} compact={router.path.startsWith('/member/materials/')} />}
-          <main className="flex-1"><Suspense fallback={<RouteLoading />}>{memberContent}</Suspense></main>
+          <main data-pull-refresh-content className="flex-1"><Suspense fallback={<RouteLoading />}>{memberContent}</Suspense></main>
           {router.path !== '/member/login' && (
             <footer className="border-t border-slate-200 bg-white px-4 pt-2 pb-safe-nav md:py-4 md:pb-4">
               <AppCredit />
@@ -357,7 +358,7 @@ function RoutedApp() {
   else if (router.path === '/more/gabung') content = <CommunityJoinPage router={router} />;
   else content = <div className="container-app py-16"><EmptyState title="Halaman tidak ditemukan" description="Kembali ke beranda untuk melanjutkan." /></div>;
 
-  if (annualRecap) return <Suspense fallback={<RouteLoading />}><div key={router.path} className="route-transition">{content}</div></Suspense>;
+  if (annualRecap) return <Suspense fallback={<RouteLoading />}><div data-pull-refresh-content key={router.path} className="route-transition">{content}</div></Suspense>;
 
   const returningToList = router.navigationType === 'pop' && (
     (router.path === '/open-mic' && /^\/open-mic\/[^/]+$/.test(router.fromPath ?? ''))
@@ -371,7 +372,7 @@ function RoutedApp() {
 }
 
 function App() {
-  return <AuthProvider><NotificationProvider><AppDialogProvider><RoutedApp /></AppDialogProvider></NotificationProvider></AuthProvider>;
+  return <PullToRefreshProvider><AuthProvider><NotificationProvider><AppDialogProvider><RoutedApp /></AppDialogProvider></NotificationProvider></AuthProvider></PullToRefreshProvider>;
 }
 
 export default App;
