@@ -279,7 +279,7 @@ function paymentDetails(order: TicketOrder) {
   return { key, bank: bank || (method === 'QRIS' ? 'QRIS' : '—'), account: account || '—', recipient: recipient || '—', qrisRecipient, method };
 }
 
-export function TicketSalesReportPage({ events, orders, onBack, onReload }: { events: EventItem[]; orders: TicketOrder[]; onBack: () => void; onReload: () => Promise<void> }) {
+export function TicketSalesReportPage({ events, orders, onReload }: { events: EventItem[]; orders: TicketOrder[]; onReload: () => Promise<void> }) {
   const { confirm } = useAppDialog();
   const { settings } = useSiteSettings();
   const [categories, setCategories] = useState<EventTicket[]>([]);
@@ -610,7 +610,6 @@ export function TicketSalesReportPage({ events, orders, onBack, onReload }: { ev
       <TicketWorkspaceHeader
         title="Laporan Tiket"
         subtitle="Ringkasan kuota, penjualan Online/OTS/Tiket Komunitas, pendapatan, dan pembayaran per Event."
-        onBack={onBack}
         action={<button type="button" onClick={printReport} disabled={loading || Boolean(error) || reports.length === 0} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-blue-800 shadow-sm transition hover:bg-blue-50 disabled:opacity-50" aria-label="Cetak laporan tiket" title="Cetak laporan tiket"><Printer className="h-4 w-4" /></button>}
       />
       <SearchableEventSelect options={reportEventOptions} value={eventFilter} onChange={setEventFilter} allLabel="Semua Event" ariaLabel="Pilih Event laporan" />

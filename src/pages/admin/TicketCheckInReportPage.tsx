@@ -34,7 +34,7 @@ interface CheckInReportResponse {
   tickets: CheckInTicketReport[];
 }
 
-export function TicketCheckInReportPage({ onBack }: { onBack: () => void }) {
+export function TicketCheckInReportPage() {
   const { settings } = useSiteSettings();
   const [eventFilter, setEventFilter] = useState('all');
   const [ticketStatusFilter, setTicketStatusFilter] = useState<'all' | 'Hadir' | 'Belum Hadir'>('all');
@@ -153,7 +153,6 @@ export function TicketCheckInReportPage({ onBack }: { onBack: () => void }) {
         title="Laporan Check-in"
         subtitle="Rekap kehadiran tiket per Event berdasarkan status check-in."
         eyebrow="Admin QR Scanner"
-        onBack={onBack}
         action={<div className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={exportExcel} disabled={!canExport} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-white px-3 text-xs font-bold text-blue-800 shadow-sm transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Unduh Excel laporan check-in" title="Unduh Excel laporan check-in"><Download className="h-4 w-4" /><span className="hidden sm:inline">Excel</span></button>
           <button type="button" onClick={printReport} disabled={!canPrint} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-blue-800 shadow-sm transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Print laporan check-in" title="Print laporan check-in"><Printer className="h-4 w-4" /></button>

@@ -22,7 +22,7 @@ function getAdminRoleLabels(roles: string[]) {
   return labels.length ? labels : ['Admin'];
 }
 
-export function AdminProfileSettingsPage({ onNotice, onBack }: { onNotice: (message: string, variant: StatusBannerVariant) => void; onBack?: () => void }) {
+export function AdminProfileSettingsPage({ onNotice }: { onNotice: (message: string, variant: StatusBannerVariant) => void }) {
   const { user, roles } = useAuth();
   const [name, setName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -112,7 +112,6 @@ export function AdminProfileSettingsPage({ onNotice, onBack }: { onNotice: (mess
         title="Profil & Pengaturan Akun"
         subtitle="Kelola informasi profil, notifikasi, dan keamanan akun."
         eyebrow="Profil Akun"
-        onBack={onBack}
       />
 
       <section className="max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

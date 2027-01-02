@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgePercent, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, Link2, LogOut, MapPin, Mic, Minus, MoreHorizontal, Pencil, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, Undo2, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgePercent, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, LayoutDashboard, Link2, LogOut, MapPin, Mic, Minus, MoreHorizontal, Pencil, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, Undo2, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import type { ApplicationStatus, AttendanceStatus, CommunityApplication, EventItem, EventPartnership, EventParticipant, EventTicket, EvaluatorAssignment, Komika, MemberOpenMicHistoryStatus, MemberOpenMicHistorySubmission, OpenMic, OpenMicHost, OpenMicRegistration, Partner, SiteSettings, TicketOrder, TicketOrderStatus } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
@@ -57,8 +57,36 @@ const TimeQueueAdminPage = lazy(() => import('@/pages/admin/TimeQueueAdminPage')
 interface Props { router: Router; settings: SiteSettings; onSettingsUpdated: () => Promise<void>; }
 type AdminNoticeHandler = (message: string, variant: StatusBannerVariant) => void;
 
-type Section = 'dashboard' | 'account-management' | 'open-mic' | 'registrants' | 'open-mic-list' | 'open-mic-performers' | 'open-mic-history' | 'event-participants' | 'events' | 'applications' | 'komika' | 'partners' | 'member-accounts' | 'admin-accounts' | 'evaluator' | 'annual-recap' | 'home-ranking' | 'settings' | 'profile-settings' | 'ticket-orders' | 'tickets' | 'scan' | 'payment-info' | 'ticket-report' | 'ticket-gates' | 'ticket-fees' | 'ticket-vouchers' | 'check-in-report' | 'maintenance' | 'ccs-schedule' | 'merch' | 'proposals' | 'time-queue' | 'more';
+type DashboardMode = 'admin' | 'event_admin' | 'admin_ticket' | 'open_mic_admin' | 'admin_qr';
+type AdminDashboardOption = { id: DashboardMode; label: string; description: string; icon: typeof BarChart3 };
+type Section = 'dashboard' | 'dashboard-switcher' | 'account-management' | 'open-mic' | 'registrants' | 'open-mic-list' | 'open-mic-performers' | 'open-mic-history' | 'event-participants' | 'events' | 'applications' | 'komika' | 'partners' | 'member-accounts' | 'admin-accounts' | 'evaluator' | 'annual-recap' | 'home-ranking' | 'settings' | 'profile-settings' | 'ticket-orders' | 'tickets' | 'scan' | 'payment-info' | 'ticket-report' | 'ticket-gates' | 'ticket-fees' | 'ticket-vouchers' | 'check-in-report' | 'maintenance' | 'ccs-schedule' | 'merch' | 'proposals' | 'time-queue' | 'more';
 type RecapOfficialLineupQuery = Omit<RecapOfficialLineup, 'event'> & { event: RecapOfficialLineup['event'] | NonNullable<RecapOfficialLineup['event']>[] };
+const ADMIN_DASHBOARD_CONTEXT_KEY = 'standupindo-admin-dashboard-context';
+const ADMIN_DASHBOARDS: AdminDashboardOption[] = [
+  { id: 'admin', label: 'Admin Penuh', description: 'Akses seluruh modul dan pengaturan administrasi.', icon: Crown },
+  { id: 'event_admin', label: 'Admin Event', description: 'Kelola event, peserta, partner, dan operasional event.', icon: CalendarDays },
+  { id: 'admin_ticket', label: 'Admin Tiket', description: 'Kelola order, tiket, pembayaran, biaya, dan gate.', icon: TicketIcon },
+  { id: 'open_mic_admin', label: 'Admin Open Mic', description: 'Kelola Open Mic, pendaftar, performer, dan evaluator.', icon: Mic },
+  { id: 'admin_qr', label: 'Admin QR Scanner', description: 'Pindai tiket dan lihat laporan check-in.', icon: Camera },
+];
+
+function dashboardContextStorageKey(userId: string | undefined) {
+  return `${ADMIN_DASHBOARD_CONTEXT_KEY}:${userId ?? 'unknown'}`;
+}
+
+function isDashboardMode(value: string | null): value is DashboardMode {
+  return ADMIN_DASHBOARDS.some((dashboard) => dashboard.id === value);
+}
+
+function readDashboardContext(userId: string | undefined): DashboardMode {
+  try {
+    const storedMode = window.sessionStorage.getItem(dashboardContextStorageKey(userId));
+    if (isDashboardMode(storedMode)) return storedMode;
+  } catch (error) {
+    console.warn('Konteks dashboard admin tidak dapat dibaca dari sesi browser.', error);
+  }
+  return 'admin';
+}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -180,14 +208,15 @@ function getSection(path: string): Section {
   if (parts[1] === 'account-management') return 'account-management';
   const part = parts[1] as Section | undefined;
   if (part === 'more') return 'more';
+  if (part === 'dashboard-switcher') return 'dashboard-switcher';
   if (part === 'home-ranking') return 'home-ranking';
   if (NAV.some((n) => n.key === part)) return part as Section;
   return 'dashboard';
 }
 
 function canAccessSection(section: Section, isAdmin: boolean, isOpenMicAdmin: boolean, isEventAdmin: boolean, isTicketAdmin: boolean, isQrScanner: boolean): boolean {
-  if (section === 'ticket-fees' || section === 'ticket-vouchers') return isTicketAdmin;
   if (isAdmin) return true;
+  if (section === 'ticket-fees' || section === 'ticket-vouchers') return isTicketAdmin;
   if (section === 'time-queue') return true;
   if (section === 'proposals') return isEventAdmin;
   if (section === 'ccs-schedule') return isOpenMicAdmin;
@@ -297,8 +326,8 @@ function getWorkspaceBottomNav(isAdmin: boolean, isOpenMicAdmin: boolean, isEven
 }
 
 function isMoreNavigationActive(section: Section, isAdmin: boolean, isOpenMicAdmin: boolean, isEventAdmin: boolean, isTicketAdmin: boolean, isQrScanner: boolean) {
-  return section === 'more'
-    || (isAdmin && ['settings', 'annual-recap', 'applications', 'profile-settings', 'ccs-schedule', 'merch', 'proposals', 'time-queue'].includes(section))
+  return section === 'more' || section === 'dashboard-switcher'
+    || (isAdmin && ['settings', 'annual-recap', 'applications', 'profile-settings', 'ccs-schedule', 'merch', 'proposals', 'time-queue', 'ticket-orders', 'tickets', 'scan', 'check-in-report', 'payment-info', 'ticket-report', 'ticket-fees', 'ticket-vouchers', 'ticket-gates', 'maintenance', 'home-ranking', 'open-mic', 'open-mic-list', 'open-mic-performers', 'open-mic-history', 'member-accounts', 'evaluator', 'events', 'partners', 'admin-accounts'].includes(section))
     || (isOpenMicAdmin && ['ccs-schedule', 'member-accounts', 'evaluator'].includes(section))
     || (isEventAdmin && ['admin-accounts', 'proposals'].includes(section))
     || section === 'profile-settings'
@@ -973,6 +1002,14 @@ function NotificationBell({
   );
 }
 
+function FullAdminIndicator() {
+  return (
+    <span className="inline-flex h-9 w-7 shrink-0 items-center justify-center text-amber-300" role="img" aria-label="Akun Admin Penuh" title="Akun Admin Penuh">
+      <Crown className="h-5 w-5" />
+    </span>
+  );
+}
+
 function AttendanceBadge({ status }: { status?: AttendanceStatus }) {
   const current = status ?? 'unmarked';
   const label = current === 'attended' ? 'Hadir' : current === 'absent' ? 'Tidak Hadir' : 'Belum Dicek';
@@ -983,14 +1020,35 @@ function AttendanceBadge({ status }: { status?: AttendanceStatus }) {
 export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
   const { user, signOut, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner } = useAuth();
   const { unreadCount, notifications, counts: notificationCounts, revision, resync: resyncNotifications, error: notificationError, markAsRead, markAllAsRead, clearAll: clearNotifications, deleteReadNotification, clearRead } = useNotifications();
+  const [savedDashboardMode, setSavedDashboardMode] = useState<DashboardMode>(() => readDashboardContext(user?.id));
+  useEffect(() => setSavedDashboardMode(readDashboardContext(user?.id)), [user?.id]);
+  const activeDashboard = isAdmin
+    ? savedDashboardMode
+    : isOpenMicAdmin ? 'open_mic_admin' : isEventAdmin ? 'event_admin' : isTicketAdmin ? 'admin_ticket' : isQrScanner ? 'admin_qr' : 'admin';
+  const viewIsAdmin = isAdmin ? activeDashboard === 'admin' : isAdmin;
+  const viewIsOpenMicAdmin = isAdmin ? activeDashboard === 'open_mic_admin' : isOpenMicAdmin;
+  const viewIsEventAdmin = isAdmin ? activeDashboard === 'event_admin' : isEventAdmin;
+  const viewIsTicketAdmin = isAdmin ? activeDashboard === 'admin_ticket' : isTicketAdmin;
+  const viewIsQrScanner = isAdmin ? activeDashboard === 'admin_qr' : isQrScanner;
   const requestedSection = getSection(router.path);
   const section = canAccessSection(requestedSection, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner)
     ? requestedSection
     : isOpenMicAdmin ? 'open-mic' : isEventAdmin ? 'events' : isQrScanner ? 'scan' : isTicketAdmin ? 'ticket-orders' : 'dashboard';
-  const visibleNav = getWorkspaceNav(isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner);
-  const visibleBottomNav = getWorkspaceBottomNav(isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner);
+  const visibleNav = getWorkspaceNav(viewIsAdmin, viewIsOpenMicAdmin, viewIsEventAdmin, viewIsTicketAdmin, viewIsQrScanner);
+  const visibleBottomNav = getWorkspaceBottomNav(viewIsAdmin, viewIsOpenMicAdmin, viewIsEventAdmin, viewIsTicketAdmin, viewIsQrScanner);
   const isOpenMicWorkspaceSection = ['open-mic', 'open-mic-list', 'open-mic-performers', 'open-mic-history', 'registrants'].includes(section);
-  const workspaceTitle = isOpenMicWorkspaceSection && (isAdmin || isOpenMicAdmin) ? 'OPEN MIC WORKSPACE' : isOpenMicAdmin ? 'OPEN MIC WORKSPACE' : isEventAdmin ? 'EVENT WORKSPACE' : isTicketAdmin ? 'TICKET WORKSPACE' : isQrScanner ? 'SCANNER WORKSPACE' : 'ADMIN PANEL';
+  const workspaceTitle = isOpenMicWorkspaceSection && (viewIsAdmin || viewIsOpenMicAdmin) ? 'OPEN MIC WORKSPACE' : viewIsOpenMicAdmin ? 'OPEN MIC WORKSPACE' : viewIsEventAdmin ? 'EVENT WORKSPACE' : viewIsTicketAdmin ? 'TICKET WORKSPACE' : viewIsQrScanner ? 'SCANNER WORKSPACE' : 'ADMIN PANEL';
+
+  function switchDashboard(next: DashboardMode) {
+    if (!isAdmin) return;
+    try {
+      window.sessionStorage.setItem(dashboardContextStorageKey(user?.id), next);
+    } catch (error) {
+      console.warn('Konteks dashboard admin tidak dapat disimpan ke sesi browser.', error);
+    }
+    setSavedDashboardMode(next);
+    router.navigate('/admin');
+  }
   const [openMics, setOpenMics] = useState<OpenMic[]>([]);
   const [registrations, setRegistrations] = useState<OpenMicRegistration[]>([]);
     const [events, setEvents] = useState<EventItem[]>([]); // This line is unchanged
@@ -1042,9 +1100,22 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
   const [lineupEvent, setLineupEvent] = useState<EventItem | null>(null);
   const [documentationEvent, setDocumentationEvent] = useState<EventItem | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [dashboardPickerOpen, setDashboardPickerOpen] = useState(false);
+  const dashboardPickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isTicketAdmin) return;
+    if (!dashboardPickerOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !dashboardPickerRef.current?.contains(event.target)) {
+        setDashboardPickerOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => window.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [dashboardPickerOpen]);
+
+  useEffect(() => {
+    if (!viewIsTicketAdmin) return;
     let active = true;
     void (async () => {
       setTicketDashboardSummaryLoading(true);
@@ -1069,7 +1140,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
       }
     })();
     return () => { active = false; };
-  }, [isTicketAdmin]);
+  }, [viewIsTicketAdmin]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1196,7 +1267,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
     navigateSection('dashboard');
   }
 
-  const sectionHasOwnBackButton = ['registrants', 'event-participants', 'payment-info', 'ticket-fees', 'ticket-vouchers', 'ticket-report', 'check-in-report'].includes(section);
+  const sectionHasOwnBackButton = ['registrants', 'event-participants'].includes(section);
 
   async function updateTicketOrderStatus(id: string, status: TicketOrderStatus) {
     const { error } = await supabase.from('ticket_orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
@@ -1229,6 +1300,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
 
   const pendingRegistrationCount = notificationCounts['open-mic'];
   const pendingHistoryCount = memberHistory.filter((item) => item.status === 'pending').length;
+  const activeDashboardLabel = ADMIN_DASHBOARDS.find((dashboard) => dashboard.id === activeDashboard)?.label ?? 'Admin Penuh';
   const komikaAttendanceCounts = useMemo(() => registrations.reduce<Record<string, number>>((counts, registration) => {
     if (registration.komika_id && registration.attendance_status === 'attended') counts[registration.komika_id] = (counts[registration.komika_id] ?? 0) + 1;
     return counts;
@@ -1252,9 +1324,10 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
               alt={settings.site_name}
               className="site-brand-logo-light-leak relative isolate block h-10 w-auto shrink-0 overflow-hidden lg:h-12"
             />
-            <span className="text-sm font-extrabold text-white">{isAdmin && !isOpenMicWorkspaceSection ? <>ADMIN <span className="text-amber-300">PANEL</span></> : workspaceTitle}</span>
+            <span className="text-sm font-extrabold text-white">{viewIsAdmin && !isOpenMicWorkspaceSection ? <>ADMIN <span className="text-amber-300">PANEL</span></> : workspaceTitle}</span>
           </div>
           <div className="flex items-center gap-3">
+            {isAdmin && <FullAdminIndicator />}
             <NotificationBell inverse notifications={notifications} unreadCount={unreadCount} error={notificationError} onRetry={resyncNotifications} onNavigate={(path) => router.navigate(path)} onMarkAsRead={markAsRead} onMarkAllAsRead={markAllAsRead} onClearAll={clearNotifications} onDeleteRead={deleteReadNotification} onClearRead={clearRead} />
             <span className="text-sm text-blue-100">{user?.email}</span>
             <button type="button" onClick={async () => { await signOut(); router.navigate('/admin/login'); }} className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-red-700" title="Keluar dari Admin Panel">
@@ -1274,9 +1347,10 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
               alt={settings.site_name}
               className="site-brand-logo-light-leak relative isolate block h-10 w-auto shrink-0 overflow-hidden"
             />
-            <span className="truncate text-sm font-extrabold tracking-tight text-white">{isAdmin && !isOpenMicWorkspaceSection ? 'ADMIN PANEL' : workspaceTitle}</span>
+            <span className="truncate text-sm font-extrabold tracking-tight text-white">{viewIsAdmin && !isOpenMicWorkspaceSection ? 'ADMIN PANEL' : workspaceTitle}</span>
           </div>
           <div className="flex items-center gap-2">
+            {isAdmin && <FullAdminIndicator />}
             <NotificationBell inverse notifications={notifications} unreadCount={unreadCount} error={notificationError} onRetry={resyncNotifications} onNavigate={(path) => router.navigate(path)} onMarkAsRead={markAsRead} onMarkAllAsRead={markAllAsRead} onClearAll={clearNotifications} onDeleteRead={deleteReadNotification} onClearRead={clearRead} />
           </div>
         </div>
@@ -1306,9 +1380,79 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
       <div className="flex">
         {/* Desktop Sidebar */}
         <aside className={`hidden overflow-x-hidden lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-slate-200 lg:bg-white lg:p-3 lg:transition-[width] lg:duration-300 lg:ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'lg:w-[4.5rem]' : 'lg:w-60'}`}>
-          <div className={`mb-3 flex justify-end transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'pr-1.5' : ''}`}>
-            <button type="button" onClick={() => setSidebarCollapsed((current) => !current)} className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700" title={sidebarCollapsed ? 'Buka sidebar' : 'Kecilkan sidebar'} aria-label={sidebarCollapsed ? 'Buka sidebar' : 'Kecilkan sidebar'} aria-expanded={!sidebarCollapsed}><ChevronRight className={`h-4 w-4 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? '' : 'rotate-180'}`} /></button>
-          </div>
+          {(!isAdmin || sidebarCollapsed) && <div className={`mb-3 flex justify-end transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'pr-1.5' : ''}`}>
+            <button type="button" onClick={() => { setSidebarCollapsed((current) => !current); setDashboardPickerOpen(false); }} className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700" title={sidebarCollapsed ? 'Buka sidebar' : 'Kecilkan sidebar'} aria-label={sidebarCollapsed ? 'Buka sidebar' : 'Kecilkan sidebar'} aria-expanded={!sidebarCollapsed}><ChevronRight className={`h-4 w-4 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? '' : 'rotate-180'}`} /></button>
+          </div>}
+          {isAdmin && (
+            <div ref={dashboardPickerRef} className={`relative mb-3 rounded-xl border border-amber-100 bg-amber-50/70 ${sidebarCollapsed ? 'p-1.5' : 'p-3'}`}>
+              <div className={`flex min-w-0 items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2.5'}`}>
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                  <Crown className="h-4 w-4" />
+                </span>
+                {!sidebarCollapsed && (
+                  <span className="min-w-0">
+                  <span className="block truncate text-xs font-extrabold text-slate-800">{activeDashboardLabel}</span>
+                  </span>
+                )}
+                {!sidebarCollapsed && (
+                  <button type="button" onClick={() => { setSidebarCollapsed(true); setDashboardPickerOpen(false); }} className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-slate-500 transition hover:bg-white hover:text-blue-700" title="Kecilkan sidebar" aria-label="Kecilkan sidebar" aria-expanded="true">
+                    <ChevronRight className="h-4 w-4 rotate-180" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (sidebarCollapsed) {
+                    setDashboardPickerOpen(false);
+                    navigateSection('dashboard-switcher');
+                  } else {
+                    setDashboardPickerOpen((open) => !open);
+                  }
+                }}
+                className={`mt-2 flex min-h-9 w-full items-center rounded-lg bg-white text-xs font-bold text-blue-700 shadow-sm ring-1 ring-slate-200/70 transition hover:bg-blue-50 ${sidebarCollapsed ? 'justify-center px-1' : 'gap-2 px-2.5'}`}
+                title={sidebarCollapsed ? 'Admin Penuh - Ganti Dashboard' : undefined}
+                aria-label="Admin Penuh - Ganti Dashboard"
+                aria-expanded={dashboardPickerOpen}
+                aria-controls="admin-dashboard-options"
+              >
+                <LayoutDashboard className="h-4 w-4 shrink-0" />
+                {!sidebarCollapsed && (
+                  <>
+                    <span className="min-w-0 flex-1 truncate text-left">Ganti Dashboard</span>
+                    <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${dashboardPickerOpen ? 'rotate-180' : ''}`} />
+                  </>
+                )}
+              </button>
+              {dashboardPickerOpen && !sidebarCollapsed && (
+                <div
+                  id="admin-dashboard-options"
+                  className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-900/10"
+                >
+                  {ADMIN_DASHBOARDS.map((dashboard) => {
+                    const Icon = dashboard.icon;
+                    const isActive = dashboard.id === activeDashboard;
+                    return (
+                      <button
+                        key={dashboard.id}
+                        type="button"
+                        onClick={() => {
+                          setDashboardPickerOpen(false);
+                          switchDashboard(dashboard.id);
+                        }}
+                        className={`flex min-h-9 w-full items-center gap-2 px-2.5 text-left text-xs font-semibold transition ${isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}
+                        aria-current={isActive ? 'true' : undefined}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">{dashboard.label}</span>
+                        {isActive && <Check className="h-4 w-4 shrink-0" aria-label="Dashboard aktif" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
           <nav className="space-y-1">
             {visibleNav.map((item) => {
               const Icon = item.icon;
@@ -1325,7 +1469,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
                       : item.key === 'applications' ? communityPendingCount : 0;
               const showPendingBadge = menuBadgeCount > 0;
               return (
-                <button key={item.key} onClick={() => navigateSection(item.key)} className={`relative flex w-full items-center rounded-xl py-3 text-sm font-semibold transition-all duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'gap-0 px-2' : 'gap-3 px-3'} ${(item.key === 'more' ? isMoreNavigationActive(section, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner) : item.key === 'account-management' ? ['account-management', 'member-accounts', 'admin-accounts'].includes(section) : section === item.key) ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`} title={sidebarCollapsed ? item.label : undefined}>
+                <button key={item.key} onClick={() => navigateSection(item.key)} className={`relative flex w-full items-center rounded-xl py-3 text-sm font-semibold transition-all duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'gap-0 px-2' : 'gap-3 px-3'} ${(item.key === 'more' ? isMoreNavigationActive(section, viewIsAdmin, viewIsOpenMicAdmin, viewIsEventAdmin, viewIsTicketAdmin, viewIsQrScanner) : item.key === 'account-management' ? ['account-management', 'member-accounts', 'admin-accounts'].includes(section) : section === item.key) ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`} title={sidebarCollapsed ? item.label : undefined}>
                   <Icon className={`h-5 w-5 shrink-0 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'translate-x-1.5' : ''}`} />
                   <span aria-hidden={sidebarCollapsed} className={`min-w-0 overflow-hidden whitespace-nowrap text-left transition-[max-width,opacity,transform] duration-200 ease-in-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none max-w-0 -translate-x-1 opacity-0' : 'max-w-[12rem] flex-1 translate-x-0 opacity-100'}`}>{item.label}</span>
                   {showPendingBadge && <span className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold leading-none text-white ${sidebarCollapsed ? 'absolute right-1 top-1' : 'shrink-0'}`} aria-label="Data menunggu review">{menuBadgeCount > 99 ? '99+' : menuBadgeCount}</span>}
@@ -1354,7 +1498,8 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
             <ArrowLeft className="h-4 w-4" /> Kembali
           </button>}
 
-          {section === 'dashboard' && (isAdmin ? <Dashboard openMics={openMics} events={events} komika={komika} registrations={registrations} memberHistory={memberHistory} ticketOrders={ticketOrders} ticketOrdersUnavailable={ticketOrdersUnavailable} loading={loading} adminName={typeof user?.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim() ? user.user_metadata.full_name.trim() : user?.email?.split('@')[0] || 'Admin Penuh'} adminPhoto={typeof user?.user_metadata?.avatar_url === 'string' ? user.user_metadata.avatar_url : ''} onNavigate={navigateSection} /> : isTicketAdmin ? <TicketAdminDashboard orders={ticketOrders} events={events} loading={loading} ordersUnavailable={ticketOrdersUnavailable} eventFilter={ticketDashboardEventId} setEventFilter={setTicketDashboardEventId} ticketSummary={ticketDashboardSummary} ticketSummaryLoading={ticketDashboardSummaryLoading} ticketSummaryError={ticketDashboardSummaryError} onNavigate={navigateSection} /> : isQrScanner ? <QrScannerDashboard events={events} onNavigate={navigateSection} /> : <OperationalDashboard kind={isOpenMicAdmin ? 'open-mic' : 'event'} openMics={openMics} registrations={registrations} events={events} eventPendingCounts={eventPendingCounts} ticketOrders={ticketOrders} loading={loading} onNavigate={navigateSection} />)}
+          {section === 'dashboard-switcher' && isAdmin && <DashboardSwitcherPage activeDashboard={activeDashboard} onSelect={switchDashboard} />}
+          {section === 'dashboard' && (viewIsAdmin ? <Dashboard openMics={openMics} events={events} komika={komika} registrations={registrations} memberHistory={memberHistory} ticketOrders={ticketOrders} ticketOrdersUnavailable={ticketOrdersUnavailable} loading={loading} adminName={typeof user?.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim() ? user.user_metadata.full_name.trim() : user?.email?.split('@')[0] || 'Admin Penuh'} adminPhoto={typeof user?.user_metadata?.avatar_url === 'string' ? user.user_metadata.avatar_url : ''} onNavigate={navigateSection} /> : viewIsTicketAdmin ? <TicketAdminDashboard orders={ticketOrders} events={events} loading={loading} ordersUnavailable={ticketOrdersUnavailable} eventFilter={ticketDashboardEventId} setEventFilter={setTicketDashboardEventId} ticketSummary={ticketDashboardSummary} ticketSummaryLoading={ticketDashboardSummaryLoading} ticketSummaryError={ticketDashboardSummaryError} onNavigate={navigateSection} /> : viewIsQrScanner ? <QrScannerDashboard events={events} onNavigate={navigateSection} /> : <OperationalDashboard kind={viewIsOpenMicAdmin ? 'open-mic' : 'event'} openMics={openMics} registrations={registrations} events={events} eventPendingCounts={eventPendingCounts} ticketOrders={ticketOrders} loading={loading} onNavigate={navigateSection} />)}
           {section === 'account-management' && isAdmin && <AccountManagementLanding onNavigate={navigateSection} />}
           {section === 'ccs-schedule' && (isAdmin || isOpenMicAdmin) && <CcsScheduleAdminPage />}
           {section === 'open-mic' && <OpenMicManagement rows={openMics} registrations={registrations} loading={loading} showRegistrants={isAdmin} onAdd={() => { setEditing(null); setModal('open-mic'); }} onEdit={(row) => { setEditing(row); setModal('open-mic'); }} onDelete={(id) => deleteRow('open_mics', id)} onTogglePublish={(id, val) => togglePublish('open_mics', id, val)} onViewRegistrants={(m) => router.navigate(`/admin/pendaftar/${m.id}`)} />}
@@ -1373,18 +1518,18 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
           {section === 'profile-settings' && <AdminProfileSettingsPage onNotice={notify} />}
           {section === 'partners' && <PartnerManagement rows={partners} events={events} partnerships={eventPartnerships} loading={loading} onAdd={() => { setEditing(null); setModal('partner'); }} onEdit={(row) => { setEditing(row); setModal('partner'); }} onDelete={(id) => deleteRow('partners', id)} />}
           {section === 'evaluator' && <EvaluatorAssignmentView openMics={openMics} komika={komika} assignments={evaluatorAssignments} currentUserId={user?.id ?? null} onReload={load} onNotice={notify} />}
-          {section === 'ticket-orders' && isEventAdmin && <TicketAudiencePage events={events} />}
+          {section === 'ticket-orders' && (isAdmin || isEventAdmin) && <TicketAudiencePage events={events} />}
           {section === 'ticket-orders' && (isAdmin || isTicketAdmin
             ? <TicketAdminOrdersPage orders={ticketOrders} events={events} loading={loading} onReload={load} initialOrderId={router.query.get('notificationOrderId')} />
             : !isEventAdmin && <TicketOrdersPage orders={ticketOrders} events={events} loading={loading} onStatusChange={updateTicketOrderStatus} onDelete={deleteTicketOrder} />)}
-          {section === 'tickets' && isTicketAdmin && <TicketAdminTicketsPage />}
-          {section === 'scan' && isQrScanner && <TicketQrScannerPage events={events} />}
-          {section === 'payment-info' && isTicketAdmin && <TicketPaymentMethodsPage events={events} onBack={() => navigateSection('more')} />}
-          {section === 'ticket-fees' && isTicketAdmin && <TicketPricingPage events={events} initialTab="fees" onBack={() => navigateSection('more')} />}
-          {section === 'ticket-vouchers' && isTicketAdmin && <TicketPricingPage events={events} initialTab="vouchers" onBack={() => navigateSection('more')} />}
+          {section === 'tickets' && (isAdmin || isTicketAdmin) && <TicketAdminTicketsPage />}
+          {section === 'scan' && (isAdmin || isQrScanner) && <TicketQrScannerPage events={events} />}
+          {section === 'payment-info' && (isAdmin || isTicketAdmin) && <TicketPaymentMethodsPage events={events} />}
+          {section === 'ticket-fees' && (isAdmin || isTicketAdmin) && <TicketPricingPage events={events} initialTab="fees" />}
+          {section === 'ticket-vouchers' && (isAdmin || isTicketAdmin) && <TicketPricingPage events={events} initialTab="vouchers" />}
           {section === 'ticket-gates' && (isAdmin || isTicketAdmin) && <TicketGateSettingsPage events={events} />}
-          {section === 'ticket-report' && isTicketAdmin && <TicketSalesReportPage events={events} orders={ticketOrders} onBack={() => navigateSection('more')} onReload={load} />}
-          {section === 'check-in-report' && isQrScanner && <TicketCheckInReportPage onBack={() => navigateSection('more')} />}
+          {section === 'ticket-report' && (isAdmin || isTicketAdmin) && <TicketSalesReportPage events={events} orders={ticketOrders} onReload={load} />}
+          {section === 'check-in-report' && (isAdmin || isQrScanner) && <TicketCheckInReportPage />}
           {section === 'maintenance' && (isAdmin || isEventAdmin) && <TicketMaintenancePage events={events} />}
           {section === 'annual-recap' && isAdmin && <AnnualRecapAdminPage onNotice={notify} />}
           {section === 'home-ranking' && isAdmin && (
@@ -1401,7 +1546,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
           {section === 'proposals' && (isAdmin || isEventAdmin) && <EventProposalsAdminPage events={events} onNotice={notify} />}
           {section === 'time-queue' && <Suspense fallback={<div className="flex min-h-48 items-center justify-center text-sm text-slate-500">Memuat Time Queue...</div>}><TimeQueueAdminPage router={router} sessionId={router.path.split('/').filter(Boolean)[2] ?? null} /></Suspense>}
           {section === 'settings' && <SettingsPanel settings={settings} onSaved={load} onNotice={notify} />}
-          {section === 'more' && <MorePage onNavigate={navigateSection} onSignOut={async () => { await signOut(); router.navigate('/admin/login'); }} ticketOrderUnreadCount={notificationCounts['ticket-orders']} applicationUnreadCount={notificationCounts.applications} isAdmin={isAdmin} isOpenMicAdmin={isOpenMicAdmin} isEventAdmin={isEventAdmin} isTicketAdmin={isTicketAdmin} isQrScanner={isQrScanner} />}
+          {section === 'more' && <MorePage onNavigate={navigateSection} onSignOut={async () => { await signOut(); router.navigate('/admin/login'); }} ticketOrderUnreadCount={notificationCounts['ticket-orders']} applicationUnreadCount={notificationCounts.applications} isAdmin={viewIsAdmin} isOpenMicAdmin={viewIsOpenMicAdmin} isEventAdmin={viewIsEventAdmin} isTicketAdmin={viewIsTicketAdmin} isQrScanner={viewIsQrScanner} canSwitchDashboard={isAdmin} />}
         </main>
       </div>
 
@@ -1442,7 +1587,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
                       : item.key === 'account-management'
                         ? ['account-management', 'member-accounts', 'admin-accounts'].includes(section)
                         : item.key === 'more'
-                          ? isMoreNavigationActive(section, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner)
+                          ? isMoreNavigationActive(section, viewIsAdmin, viewIsOpenMicAdmin, viewIsEventAdmin, viewIsTicketAdmin, viewIsQrScanner)
                           : section === item.key;
           return {
             id: item.key,
@@ -5561,7 +5706,48 @@ function AccountManagementLanding({ onNavigate }: { onNavigate: (section: Sectio
   );
 }
 
-function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUnreadCount, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner }: { onNavigate: (s: Section) => void; onSignOut: () => Promise<void>; ticketOrderUnreadCount: number; applicationUnreadCount: number; isAdmin: boolean; isOpenMicAdmin: boolean; isEventAdmin: boolean; isTicketAdmin: boolean; isQrScanner: boolean }) {
+function DashboardSwitcherPage({ activeDashboard, onSelect }: { activeDashboard: DashboardMode; onSelect: (mode: DashboardMode) => void }) {
+  return (
+    <div className="space-y-3 sm:space-y-5">
+      <WorkspacePageHeader
+        eyebrow="Admin Penuh"
+        title="Ganti Dashboard"
+        subtitle="Pilih tampilan dashboard. Role akun dan hak akses Admin Penuh tidak berubah."
+      />
+      <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 2xl:grid-cols-3">
+        {ADMIN_DASHBOARDS.map((dashboard) => {
+          const Icon = dashboard.icon;
+          const isActive = dashboard.id === activeDashboard;
+          return (
+            <button
+              key={dashboard.id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => onSelect(dashboard.id)}
+              className={`relative flex min-h-[4.75rem] items-center gap-3 rounded-xl border p-3 text-left shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:min-h-40 sm:flex-col sm:items-stretch sm:rounded-2xl sm:p-5 ${isActive ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-slate-200 bg-white hover:border-blue-200'}`}
+            >
+              <span className="flex shrink-0 items-center gap-2 sm:w-full sm:justify-between">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-lg sm:h-11 sm:w-11 sm:rounded-xl ${isActive ? 'bg-blue-700 text-white' : 'bg-blue-50 text-blue-700'}`}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                {isActive && <span className="absolute right-3 top-3 rounded-full bg-blue-700 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white sm:static sm:px-2.5 sm:py-1 sm:text-[10px]">Aktif</span>}
+              </span>
+              <span className="min-w-0 flex-1 sm:flex-none">
+                <span className="block text-sm font-extrabold text-slate-900 sm:mt-4 sm:text-base">{dashboard.label}</span>
+                <span className="mt-0.5 block truncate text-xs font-medium leading-4 text-slate-600 sm:mt-1 sm:whitespace-normal sm:text-sm sm:leading-5">{dashboard.description}</span>
+              </span>
+              <span className={`hidden text-xs font-extrabold sm:mt-4 sm:block ${isActive ? 'text-blue-700' : 'text-slate-500'}`}>
+                {isActive ? 'Dashboard sedang aktif' : 'Buka dashboard'}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUnreadCount, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner, canSwitchDashboard }: { onNavigate: (s: Section) => void; onSignOut: () => Promise<void>; ticketOrderUnreadCount: number; applicationUnreadCount: number; isAdmin: boolean; isOpenMicAdmin: boolean; isEventAdmin: boolean; isTicketAdmin: boolean; isQrScanner: boolean; canSwitchDashboard: boolean }) {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -5575,7 +5761,8 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
     }
   }
 
-  const items: { label: string; icon: typeof BarChart3; onClick: () => void; section?: Section; badge?: number; mobileOnly?: boolean }[] = [
+  const items: { label: string; icon: typeof BarChart3; onClick: () => void; section?: Section; badge?: number; mobileOnly?: boolean; description?: string }[] = [
+    ...(canSwitchDashboard ? [{ label: 'Ganti Dashboard', icon: LayoutDashboard, onClick: () => onNavigate('dashboard-switcher'), section: 'dashboard-switcher' as Section, description: 'Beralih ke dashboard admin lainnya.' }] : []),
     ...((isAdmin || isOpenMicAdmin) ? [{ label: 'Jadwal Cilegon Comedy Sharing (CCS)', icon: CalendarDays, onClick: () => onNavigate('ccs-schedule'), section: 'ccs-schedule' as Section }] : []),
     ...(isAdmin ? [{ label: 'Riwayat Member', icon: History, onClick: () => onNavigate('open-mic-history'), section: 'open-mic-history' as Section }] : []),
     ...(isAdmin ? [{ label: 'Annual Recap', icon: BarChart3, onClick: () => onNavigate('annual-recap'), section: 'annual-recap' as Section, mobileOnly: true }] : []),
@@ -5595,11 +5782,44 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
     ...(isAdmin ? [{ label: 'Pengaturan Gate', icon: DoorOpen, onClick: () => onNavigate('ticket-gates'), section: 'ticket-gates' as Section }] : []),
     { label: 'Settings', icon: Settings, onClick: () => onNavigate('settings'), section: 'settings' },
   ];
-  const superadminGroups: { label: string; items: { label: string; icon: typeof BarChart3; section: Section; badge?: number }[] }[] = [
+  const superadminGroups: { label: string; items: { label: string; icon: typeof BarChart3; section: Section; badge?: number; description?: string }[] }[] = [
+    ...(canSwitchDashboard ? [{
+      label: 'Dashboard',
+      items: [
+        { label: 'Ganti Dashboard', icon: LayoutDashboard, section: 'dashboard-switcher' as Section, description: 'Beralih ke dashboard admin lainnya.' },
+      ],
+    }] : []),
     {
       label: 'Operasional Panggung',
       items: [
         { label: 'Time Queue', icon: Clock3, section: 'time-queue' },
+        { label: 'Kelola Open Mic', icon: Mic, section: 'open-mic' },
+        { label: 'Pendaftar Open Mic', icon: UserPlus, section: 'open-mic-list' },
+        { label: 'Performer Open Mic', icon: UserCheck, section: 'open-mic-performers' },
+        { label: 'Riwayat Member', icon: History, section: 'open-mic-history' },
+        { label: 'Akun Member', icon: UserPlus, section: 'member-accounts' },
+        { label: 'Evaluator', icon: Users, section: 'evaluator' },
+      ],
+    },
+    {
+      label: 'Event & Ticket',
+      items: [
+        { label: 'Kelola Event', icon: CalendarDays, section: 'events' },
+        { label: 'Partner', icon: Handshake, section: 'partners' },
+        { label: 'Data Penonton & Order Tiket', icon: TicketIcon, section: 'ticket-orders' },
+        { label: 'Riwayat Tiket', icon: TicketIcon, section: 'tickets' },
+        { label: 'Informasi Pembayaran', icon: TicketIcon, section: 'payment-info' },
+        { label: 'Laporan Penjualan Tiket', icon: Printer, section: 'ticket-report' },
+        { label: 'Biaya & Voucher Tiket', icon: BadgePercent, section: 'ticket-fees' },
+        { label: 'Pengaturan Gate', icon: DoorOpen, section: 'ticket-gates' },
+      ],
+    },
+    {
+      label: 'QR Scanner',
+      items: [
+        { label: 'Pindai Tiket', icon: Camera, section: 'scan' },
+        { label: 'Laporan Check-in', icon: Printer, section: 'check-in-report' },
+        { label: 'Maintenance Tiket', icon: Settings, section: 'maintenance' },
       ],
     },
     {
@@ -5615,6 +5835,7 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
       items: [
         { label: 'Annual Recap', icon: BarChart3, section: 'annual-recap' },
         { label: 'Arsip Proposal Event', icon: FileText, section: 'proposals' },
+        { label: 'Akun Admin', icon: ShieldPlus, section: 'admin-accounts' },
       ],
     },
     {
@@ -5627,7 +5848,7 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
     },
   ];
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <WorkspacePageHeader title={isTicketAdmin || isOpenMicAdmin || isAdmin || isEventAdmin ? 'Lainnya' : 'More'} subtitle="Menu lainnya." eyebrow={isAdmin ? 'Admin Penuh' : isTicketAdmin ? 'Admin Tiket' : isQrScanner ? 'Admin QR Scanner' : isOpenMicAdmin ? 'Open Mic Workspace' : isEventAdmin ? 'Event Workspace' : 'Workspace'} />
       <div className="overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-slate-200/70">
         {isAdmin ? (
@@ -5639,9 +5860,12 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     return (
-                      <button key={item.section} onClick={() => onNavigate(item.section)} className="flex min-h-14 w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-slate-50 sm:px-4">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon className="h-5 w-5" /></span>
-                        <span className="min-w-0 flex-1 text-sm font-semibold text-slate-800">{item.label}</span>
+                      <button key={item.section} onClick={() => onNavigate(item.section)} className="flex min-h-12 w-full items-center gap-2.5 px-3 py-2.5 text-left transition hover:bg-slate-50 sm:min-h-14 sm:gap-3 sm:px-4 sm:py-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 sm:h-9 sm:w-9"><Icon className="h-5 w-5" /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-slate-800">{item.label}</span>
+                          {item.description && <span className="mt-0.5 block text-xs font-medium text-slate-500">{item.description}</span>}
+                        </span>
                         {item.badge ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-extrabold text-white">{item.badge > 99 ? '99+' : item.badge}</span> : null}
                         <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
                       </button>
@@ -5653,12 +5877,15 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {items.filter((item) => !item.section || canAccessSection(item.section, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner)).map((item) => {
+            {items.filter((item) => !item.section || (item.section === 'dashboard-switcher' ? canSwitchDashboard : canAccessSection(item.section, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner))).map((item) => {
               const Icon = item.icon;
               return (
-                <button key={item.label} onClick={item.onClick} className={`flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-slate-50 ${item.mobileOnly ? 'lg:hidden' : ''}`}>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon className="h-5 w-5" /></span>
-                  <span className="flex-1 text-sm font-semibold text-slate-800">{item.label}</span>
+                <button key={item.label} onClick={item.onClick} className={`flex w-full items-center gap-2.5 px-4 py-3 text-left transition hover:bg-slate-50 sm:gap-3 sm:px-5 sm:py-4 ${item.mobileOnly ? 'lg:hidden' : ''}`}>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 sm:h-9 sm:w-9"><Icon className="h-5 w-5" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-slate-800">{item.label}</span>
+                    {item.description && <span className="mt-0.5 block text-xs font-medium text-slate-500">{item.description}</span>}
+                  </span>
                   {item.badge ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-extrabold text-white">{item.badge > 99 ? '99+' : item.badge}</span> : null}
                   <ChevronRight className="h-4 w-4 text-slate-400" />
                 </button>
@@ -5667,8 +5894,8 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
           </div>
         )}
         <div className="border-t border-slate-100">
-          <button onClick={() => setConfirmLogout(true)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-red-50">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600"><LogOut className="h-5 w-5" /></span>
+          <button onClick={() => setConfirmLogout(true)} className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition hover:bg-red-50 sm:gap-3 sm:px-5 sm:py-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600 sm:h-9 sm:w-9"><LogOut className="h-5 w-5" /></span>
             <span className="flex-1 text-sm font-semibold text-red-600">Keluar</span>
             <ChevronRight className="h-4 w-4 text-red-300" />
           </button>

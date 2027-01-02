@@ -134,10 +134,9 @@ function newVoucherForm(): VoucherForm {
   };
 }
 
-export function TicketPricingPage({ events, initialTab, onBack }: {
+export function TicketPricingPage({ events, initialTab }: {
   events: EventItem[];
   initialTab: Tab;
-  onBack: () => void;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -511,7 +510,6 @@ export function TicketPricingPage({ events, initialTab, onBack }: {
         subtitle={tab === 'fees'
           ? 'Atur biaya tambahan per Event. Gunakan label “pajak” hanya jika sesuai ketentuan yang berlaku.'
           : 'Buat voucher publik atau khusus, atur kategori dan kuotanya, serta lihat riwayat penggunaan.'}
-        onBack={onBack}
         action={<button type="button" onClick={() => void load()} disabled={loading} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white transition hover:bg-white/25 disabled:cursor-wait disabled:opacity-60" aria-label="Muat ulang pengaturan" title="Muat ulang pengaturan"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></button>}
       />
 
