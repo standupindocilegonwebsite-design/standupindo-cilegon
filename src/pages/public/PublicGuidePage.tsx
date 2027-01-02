@@ -1,15 +1,18 @@
 import { useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bell,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
   Clock3,
   CreditCard,
+  Download,
   KeyRound,
   Mic,
   QrCode,
+  Smartphone,
   Ticket,
   Upload,
   UserRound,
@@ -20,7 +23,7 @@ import type { Router } from '@/lib/router';
 import { PageHeader } from '@/components/PageHeader';
 import { SlidingTabIndicator } from '@/components/ui/SlidingTabIndicator';
 
-type GuideSection = 'open-mic' | 'ticket';
+type GuideSection = 'open-mic' | 'ticket' | 'pwa';
 
 interface GuideStep {
   title: string;
@@ -190,6 +193,46 @@ const TICKET_STEPS: GuideStep[] = [
   },
 ];
 
+const PWA_STEPS: GuideStep[] = [
+  {
+    title: 'Instal di iPhone atau iPad',
+    description: (
+      <>
+        Gunakan Safari untuk membuka website, lalu tekan tombol <strong>Bagikan</strong> (ikon kotak dengan panah ke atas).
+        <br /><br />
+        Pilih <strong>“Tambahkan ke Layar Utama”</strong>, tekan <strong>Tambah</strong>, lalu buka website dari ikon Standupindo Cilegon di Layar Utama.
+        <br /><br />
+        Untuk notifikasi Web Push di iPhone atau iPad, perangkat perlu menggunakan iOS/iPadOS 16.4 atau lebih baru dan website harus dibuka dari ikon yang sudah ditambahkan.
+      </>
+    ),
+    icon: Smartphone,
+  },
+  {
+    title: 'Instal di Android',
+    description: (
+      <>
+        Buka website menggunakan Chrome, tekan menu <strong>⋮</strong>, lalu pilih <strong>“Instal aplikasi”</strong> atau <strong>“Tambahkan ke layar utama”</strong> jika pilihan instal belum muncul.
+        <br /><br />
+        Konfirmasi instalasi, lalu buka website dari ikon di layar utama. Di Android, instalasi PWA bersifat opsional untuk mengaktifkan notifikasi.
+      </>
+    ),
+    icon: Download,
+  },
+  {
+    title: 'Aktifkan notifikasi publik',
+    description: (
+      <>
+        Buka menu <strong>More</strong> di website publik, tekan <strong>“Aktifkan Notifikasi”</strong>, lalu pilih <strong>Izinkan</strong> pada permintaan dari browser atau perangkat.
+        <br /><br />
+        Di Android, notifikasi dapat diaktifkan dari Chrome tanpa instalasi PWA. Di iPhone atau iPad, ikuti langkah instalasi di atas terlebih dahulu, lalu buka aplikasi dari ikon Layar Utama.
+        <br /><br />
+        Jika izin pernah ditolak, ubah izin notifikasi website ini melalui pengaturan browser atau perangkat, lalu coba lagi dari menu More.
+      </>
+    ),
+    icon: Bell,
+  },
+];
+
 const QUESTIONS: Record<GuideSection, Array<[string, ReactNode]>> = {
   'open-mic': [
     [
@@ -239,17 +282,35 @@ const QUESTIONS: Record<GuideSection, Array<[string, ReactNode]>> = {
       'Setelah berhasil masuk, halaman tiket menampilkan tiket dalam order. Setiap tiket memiliki QR masing-masing.',
     ],
   ],
+  pwa: [
+    [
+      'Apakah PWA harus diinstal untuk menerima notifikasi?',
+      <>
+        Di Android, instalasi PWA opsional jika browser mendukung Web Push.
+        <br /><br />
+        Di iPhone atau iPad, notifikasi Web Push memerlukan iOS/iPadOS 16.4 atau lebih baru dan website yang sudah ditambahkan ke Layar Utama, lalu dibuka dari ikonnya.
+      </>,
+    ],
+    [
+      'Di mana mengaktifkan notifikasi?',
+      'Buka menu More di website publik, tekan “Aktifkan Notifikasi”, lalu izinkan permintaan notifikasi. Panduan ini hanya mencakup notifikasi website publik.',
+    ],
+    [
+      'Tombol notifikasi tidak tersedia atau izinnya sudah ditolak?',
+      'Pastikan browser dan perangkat mendukung notifikasi serta izin untuk Standupindo Cilegon tidak diblokir di pengaturan browser atau perangkat. Di iPhone/iPad, pastikan website dibuka dari ikon Layar Utama.',
+    ],
+  ],
 };
 
 export function PublicGuidePage({ router }: { router: Router }) {
   const [section, setSection] = useState<GuideSection>('open-mic');
   const guideTabsRef = useRef<HTMLDivElement>(null);
-  const steps = section === 'open-mic' ? OPEN_MIC_STEPS : TICKET_STEPS;
+  const steps = section === 'open-mic' ? OPEN_MIC_STEPS : section === 'ticket' ? TICKET_STEPS : PWA_STEPS;
   const questions = QUESTIONS[section];
 
   return (
     <div className="animate-fade-in">
-      <PageHeader router={router} title="Panduan & FAQ" subtitle="Langkah jelas untuk daftar Open Mic dan membeli tiket Event." />
+      <PageHeader router={router} title="Panduan & FAQ" subtitle="Panduan Open Mic, Tiket Event, instal PWA, dan notifikasi publik." />
 
       <div className="container-app space-y-6 pb-[calc(6.5rem+var(--safe-bottom))] pt-5 sm:space-y-8 sm:py-8">
         <section className="mx-auto max-w-4xl overflow-hidden rounded-[24px] border border-blue-100 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,42,0.06)] sm:rounded-[28px] sm:p-7">
@@ -264,7 +325,7 @@ export function PublicGuidePage({ router }: { router: Router }) {
             </div>
           </div>
 
-          <div ref={guideTabsRef} data-sliding-indicator-theme="blue-700" className="relative isolate mt-4 grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1.5 sm:mt-5 sm:gap-2" role="group" aria-label="Pilih panduan">
+          <div ref={guideTabsRef} data-sliding-indicator-theme="blue-700" className="relative isolate mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 sm:mt-5 sm:gap-2 sm:p-1.5" role="group" aria-label="Pilih panduan">
             <SlidingTabIndicator trackRef={guideTabsRef} activeId={section} className="rounded-xl bg-blue-700 shadow-[0_4px_10px_rgba(29,78,216,0.2)]" />
             <button
               id="guide-tab-open-mic"
@@ -288,6 +349,17 @@ export function PublicGuidePage({ router }: { router: Router }) {
               <Ticket className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]" />
               <span className="whitespace-nowrap"><span className="sm:hidden">Tiket Event</span><span className="hidden sm:inline">Beli Tiket Event</span></span>
             </button>
+            <button
+              id="guide-tab-pwa"
+              type="button"
+              aria-pressed={section === 'pwa'}
+              data-sliding-tab="pwa"
+              onClick={() => setSection('pwa')}
+              className={`relative z-10 flex min-h-11 items-center justify-center gap-1 rounded-xl bg-transparent px-1 py-2 text-[11px] font-extrabold transition sm:min-h-12 sm:gap-2 sm:px-3 sm:text-sm ${section === 'pwa' ? 'text-white' : 'text-slate-600 hover:text-blue-800'}`}
+            >
+              <Smartphone className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]" />
+              <span className="whitespace-nowrap"><span className="sm:hidden">PWA / Notif.</span><span className="hidden sm:inline">Instal PWA &amp; Notifikasi</span></span>
+            </button>
           </div>
         </section>
 
@@ -295,7 +367,7 @@ export function PublicGuidePage({ router }: { router: Router }) {
           <div className="mb-3 flex items-end justify-between gap-3 px-1 sm:mb-5">
             <div>
               <p className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-blue-700">Langkah-langkah</p>
-              <h2 className="mt-0.5 text-lg font-black leading-tight text-slate-950 sm:text-2xl">{section === 'open-mic' ? 'Pendaftaran Open Mic' : 'Pembelian Tiket'}</h2>
+              <h2 className="mt-0.5 text-lg font-black leading-tight text-slate-950 sm:text-2xl">{section === 'open-mic' ? 'Pendaftaran Open Mic' : section === 'ticket' ? 'Pembelian Tiket' : 'Instal PWA & Notifikasi'}</h2>
             </div>
             <span className="shrink-0 rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[10px] font-extrabold text-blue-800 sm:px-3 sm:py-1.5 sm:text-xs">{steps.length} langkah</span>
           </div>
@@ -349,7 +421,7 @@ export function PublicGuidePage({ router }: { router: Router }) {
               <button type="button" onClick={() => router.navigate('/open-mic')} className="btn-primary min-h-12 w-full">
                 <Mic className="h-4 w-4" /> Lihat Open Mic <ArrowRight className="h-4 w-4" />
               </button>
-            ) : (
+            ) : section === 'ticket' ? (
               <>
                 <button type="button" onClick={() => router.navigate('/event')} className="btn-primary min-h-12 w-full">
                   <CalendarDays className="h-4 w-4" /> Lihat Event <ArrowRight className="h-4 w-4" />
@@ -358,6 +430,10 @@ export function PublicGuidePage({ router }: { router: Router }) {
                   <KeyRound className="h-4 w-4" /> Buka Tiket Saya
                 </button>
               </>
+            ) : (
+              <button type="button" onClick={() => router.navigate('/more')} className="btn-primary min-h-12 w-full sm:col-span-2">
+                <Bell className="h-4 w-4" /> Aktifkan Notifikasi <ArrowRight className="h-4 w-4" />
+              </button>
             )}
           </div>
           {section === 'ticket' && <p className="mx-auto mt-3 flex max-w-xl items-start justify-center gap-2 text-center text-xs leading-5 text-slate-500"><QrCode className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />Tiket dibuka menggunakan Kode Akses yang diterima setelah pembayaran disetujui.</p>}

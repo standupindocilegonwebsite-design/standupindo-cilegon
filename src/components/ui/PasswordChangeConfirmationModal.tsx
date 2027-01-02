@@ -22,6 +22,7 @@ export function PasswordChangeConfirmationModal({ open, saving, onClose, onConfi
       title="Yakin ingin mengganti password?"
       titleEyebrow="Konfirmasi Keamanan"
       size="sm"
+      mobilePresentation="bottom-sheet"
     >
       <div className="space-y-4">
         <p className="text-sm leading-6 text-slate-600">Password akun akan diperbarui. Pastikan password baru sudah benar dan dapat kamu ingat.</p>

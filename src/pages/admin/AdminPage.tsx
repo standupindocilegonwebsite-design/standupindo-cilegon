@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgePercent, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, LayoutDashboard, Link2, LogOut, MapPin, Mic, Minus, MoreHorizontal, Pencil, Plus, Power, Printer, RefreshCw, Search, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, Undo2, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgePercent, BarChart3, Building2, CalendarDays, Camera, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Copy, Crown, DoorOpen, Eye, EyeOff, FileText, FolderOpen, Handshake, History, ImagePlus, Instagram, Info, KeyRound, LayoutDashboard, Link2, LogOut, MapPin, Mic, Minus, MoreHorizontal, Pencil, Plus, Power, Printer, RefreshCw, Search, Send, Settings, Share2, ShieldPlus, Shuffle, Store, Ticket as TicketIcon, Trash2, Trophy, Undo2, UserCheck, UserPlus, UserRound, Users, X, ExternalLink, Youtube } from 'lucide-react';
 import type { Router } from '@/lib/router';
 import type { ApplicationStatus, AttendanceStatus, CommunityApplication, EventItem, EventPartnership, EventParticipant, EventTicket, EvaluatorAssignment, Komika, MemberOpenMicHistoryStatus, MemberOpenMicHistorySubmission, OpenMic, OpenMicHost, OpenMicRegistration, Partner, SiteSettings, TicketOrder, TicketOrderStatus } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
@@ -56,6 +56,11 @@ const TimeQueueAdminPage = lazy(() => import('@/pages/admin/TimeQueueAdminPage')
 
 interface Props { router: Router; settings: SiteSettings; onSettingsUpdated: () => Promise<void>; }
 type AdminNoticeHandler = (message: string, variant: StatusBannerVariant) => void;
+const ADMIN_CARD_ACTION_CLASS = 'flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-700 hover:bg-blue-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2';
+const ADMIN_CARD_DELETE_ACTION_CLASS = 'flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg border border-slate-200 bg-white text-red-700 shadow-sm transition hover:border-red-700 hover:bg-red-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2';
+const ADMIN_COMPACT_CARD_ACTION_CLASS = 'flex h-8 min-w-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:border-blue-700 hover:bg-blue-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2';
+const ADMIN_COMPACT_CARD_CONTACT_ACTION_CLASS = 'flex h-8 min-w-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-emerald-700 transition hover:border-emerald-700 hover:bg-emerald-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2';
+const ADMIN_COMPACT_CARD_DELETE_ACTION_CLASS = 'flex h-8 min-w-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-red-700 transition hover:border-red-700 hover:bg-red-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2';
 
 type DashboardMode = 'admin' | 'event_admin' | 'admin_ticket' | 'open_mic_admin' | 'admin_qr';
 type AdminDashboardOption = { id: DashboardMode; label: string; description: string; icon: typeof BarChart3 };
@@ -327,11 +332,11 @@ function getWorkspaceBottomNav(isAdmin: boolean, isOpenMicAdmin: boolean, isEven
 
 function isMoreNavigationActive(section: Section, isAdmin: boolean, isOpenMicAdmin: boolean, isEventAdmin: boolean, isTicketAdmin: boolean, isQrScanner: boolean) {
   return section === 'more' || section === 'dashboard-switcher'
-    || (isAdmin && ['settings', 'annual-recap', 'applications', 'profile-settings', 'ccs-schedule', 'merch', 'proposals', 'time-queue', 'ticket-orders', 'tickets', 'scan', 'check-in-report', 'payment-info', 'ticket-report', 'ticket-fees', 'ticket-vouchers', 'ticket-gates', 'maintenance', 'home-ranking', 'open-mic', 'open-mic-list', 'open-mic-performers', 'open-mic-history', 'member-accounts', 'evaluator', 'events', 'partners', 'admin-accounts'].includes(section))
+    || (isAdmin && ['settings', 'annual-recap', 'applications', 'profile-settings', 'ccs-schedule', 'merch', 'proposals', 'time-queue', 'ticket-orders', 'tickets', 'scan', 'check-in-report', 'payment-info', 'ticket-report', 'ticket-fees', 'ticket-vouchers', 'ticket-gates', 'maintenance', 'home-ranking', 'open-mic', 'open-mic-list', 'open-mic-performers', 'open-mic-history', 'evaluator', 'events'].includes(section))
     || (isOpenMicAdmin && ['ccs-schedule', 'member-accounts', 'evaluator'].includes(section))
     || (isEventAdmin && ['admin-accounts', 'proposals'].includes(section))
     || section === 'profile-settings'
-    || (isTicketAdmin && ['payment-info', 'ticket-report', 'ticket-fees', 'ticket-vouchers', 'ticket-gates'].includes(section))
+    || (isTicketAdmin && ['payment-info', 'ticket-report', 'ticket-fees', 'ticket-vouchers'].includes(section))
     || (isQrScanner && (section === 'check-in-report' || section === 'tickets'));
 }
 
@@ -1240,6 +1245,27 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
     }
   }
 
+  async function updatePartnerVisibility(id: string, field: PartnerVisibilityField, enabled: boolean) {
+    const payload = field === 'is_active'
+      ? { is_active: enabled }
+      : field === 'show_on_home'
+        ? { show_on_home: enabled }
+        : { show_on_partnership_page: enabled };
+
+    try {
+      const { error } = await supabase.from('partners').update(payload).eq('id', id);
+      if (error) throw error;
+      await load();
+      notify('Pengaturan tampilan partner diperbarui.', 'success');
+      return true;
+    } catch (updateError) {
+      const detail = getErrorMessage(updateError);
+      console.error('Pengaturan tampilan partner gagal diperbarui.', updateError);
+      notify(`Gagal memperbarui pengaturan partner: ${detail}`, 'error');
+      return false;
+    }
+  }
+
   function deleteRow(table: 'open_mics' | 'events' | 'komika' | 'partners', id: string) {
     setDeleteTarget({ table, id });
   }
@@ -1502,7 +1528,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
           {section === 'dashboard' && (viewIsAdmin ? <Dashboard openMics={openMics} events={events} komika={komika} registrations={registrations} memberHistory={memberHistory} ticketOrders={ticketOrders} ticketOrdersUnavailable={ticketOrdersUnavailable} loading={loading} adminName={typeof user?.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim() ? user.user_metadata.full_name.trim() : user?.email?.split('@')[0] || 'Admin Penuh'} adminPhoto={typeof user?.user_metadata?.avatar_url === 'string' ? user.user_metadata.avatar_url : ''} onNavigate={navigateSection} /> : viewIsTicketAdmin ? <TicketAdminDashboard orders={ticketOrders} events={events} loading={loading} ordersUnavailable={ticketOrdersUnavailable} eventFilter={ticketDashboardEventId} setEventFilter={setTicketDashboardEventId} ticketSummary={ticketDashboardSummary} ticketSummaryLoading={ticketDashboardSummaryLoading} ticketSummaryError={ticketDashboardSummaryError} onNavigate={navigateSection} /> : viewIsQrScanner ? <QrScannerDashboard events={events} onNavigate={navigateSection} /> : <OperationalDashboard kind={viewIsOpenMicAdmin ? 'open-mic' : 'event'} openMics={openMics} registrations={registrations} events={events} eventPendingCounts={eventPendingCounts} ticketOrders={ticketOrders} loading={loading} onNavigate={navigateSection} />)}
           {section === 'account-management' && isAdmin && <AccountManagementLanding onNavigate={navigateSection} />}
           {section === 'ccs-schedule' && (isAdmin || isOpenMicAdmin) && <CcsScheduleAdminPage />}
-          {section === 'open-mic' && <OpenMicManagement rows={openMics} registrations={registrations} loading={loading} showRegistrants={isAdmin} onAdd={() => { setEditing(null); setModal('open-mic'); }} onEdit={(row) => { setEditing(row); setModal('open-mic'); }} onDelete={(id) => deleteRow('open_mics', id)} onTogglePublish={(id, val) => togglePublish('open_mics', id, val)} onViewRegistrants={(m) => router.navigate(`/admin/pendaftar/${m.id}`)} />}
+          {section === 'open-mic' && <OpenMicManagement rows={openMics} registrations={registrations} loading={loading} showRegistrants={viewIsAdmin} onAdd={() => { setEditing(null); setModal('open-mic'); }} onEdit={(row) => { setEditing(row); setModal('open-mic'); }} onDelete={(id) => deleteRow('open_mics', id)} onTogglePublish={(id, val) => togglePublish('open_mics', id, val)} onViewRegistrants={(m) => router.navigate(`/admin/pendaftar/${m.id}`)} />}
           {section === 'open-mic-list' && <PolishedOpenMicRosterView mode="registrants" openMics={openMics} registrations={registrations} komika={komika} loading={loading} onReload={load} initialRegistrationId={router.query.get('notificationRegistrationId')} />}
           {section === 'open-mic-performers' && <PolishedOpenMicRosterView mode="performers" openMics={openMics} registrations={registrations} komika={komika} loading={loading} onReload={load} />}
           {section === 'registrants' && <RegistrantsView openMicId={registrantOpenMicId} komika={komika} onBack={() => router.navigate(isAdmin ? '/admin/open-mic' : '/admin/open-mic-list')} initialRegistrationId={router.query.get('notificationRegistrationId')} />}
@@ -1516,7 +1542,7 @@ export function AdminPage({ router, settings, onSettingsUpdated }: Props) {
           {section === 'member-accounts' && <MemberAccountsPage komika={komika} onNotice={notify} onAssignmentsChanged={reloadEvaluatorAssignments} />}
           {section === 'admin-accounts' && (isAdmin || isEventAdmin) && <AdminAccountsPage onNotice={notify} creatorRole={isAdmin ? 'admin' : 'event_admin'} />}
           {section === 'profile-settings' && <AdminProfileSettingsPage onNotice={notify} />}
-          {section === 'partners' && <PartnerManagement rows={partners} events={events} partnerships={eventPartnerships} loading={loading} onAdd={() => { setEditing(null); setModal('partner'); }} onEdit={(row) => { setEditing(row); setModal('partner'); }} onDelete={(id) => deleteRow('partners', id)} />}
+          {section === 'partners' && <PartnerManagement rows={partners} events={events} partnerships={eventPartnerships} loading={loading} onAdd={() => { setEditing(null); setModal('partner'); }} onEdit={(row) => { setEditing(row); setModal('partner'); }} onDelete={(id) => deleteRow('partners', id)} onToggleVisibility={updatePartnerVisibility} />}
           {section === 'evaluator' && <EvaluatorAssignmentView openMics={openMics} komika={komika} assignments={evaluatorAssignments} currentUserId={user?.id ?? null} onReload={load} onNotice={notify} />}
           {section === 'ticket-orders' && (isAdmin || isEventAdmin) && <TicketAudiencePage events={events} />}
           {section === 'ticket-orders' && (isAdmin || isTicketAdmin
@@ -1771,85 +1797,99 @@ function ApplicationsView({ community, loading, onNotice, onReload, initialAppli
   const folders: { key: ApplicationStatus; label: string }[] = [{ key: 'pending', label: 'Menunggu' }, { key: 'approved', label: 'Disetujui' }, { key: 'rejected', label: 'Ditolak' }];
 
   return (
-    <div className="space-y-5">
-      <WorkspacePageHeader eyebrow="Menu Lainnya" title="Gabung Komunitas" subtitle="Kelola calon anggota komunitas." />
+    <div className="space-y-3 sm:space-y-4">
+      <div className="rounded-2xl border border-blue-500 bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 px-3 py-2.5 text-white shadow-[0_6px_16px_rgba(37,99,235,0.16)] sm:px-4 sm:py-3">
+        <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-blue-100">Menu Lainnya</p>
+        <h1 className="mt-0.5 text-lg font-black leading-tight tracking-tight sm:text-xl">Gabung Komunitas</h1>
+        <p className="mt-0.5 text-[11px] font-medium leading-4 text-blue-50 sm:text-xs">Kelola calon anggota komunitas.</p>
+      </div>
       <div className="grid grid-cols-3 gap-2">{folders.map((item) => <button key={item.key} onClick={() => setFolder(item.key)} className={`rounded-2xl border p-3 text-left transition ${folder === item.key ? 'border-blue-200 bg-blue-50 text-blue-700 shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-100'}`}><span className="block text-xs font-semibold uppercase tracking-wide opacity-70">{item.label}</span><span className="mt-1 block text-2xl font-extrabold">{counts[item.key]}</span></button>)}</div>
-      <div className="space-y-3">
+      <div className="space-y-2">
         {rows.map((row) => (
-          <div key={row.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+          <div key={row.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="grid grid-cols-2 gap-2 p-2.5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] md:items-center md:gap-3 md:px-3.5 md:py-2">
+              <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 border-b border-slate-100 pb-2 md:col-span-1 md:border-0 md:pb-0">
               <div className="min-w-0">
-                <p className="truncate text-sm font-extrabold text-slate-900">{row.full_name}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-500"><MapPin className="h-3 w-3 shrink-0 text-blue-600" />{row.city}</p>
+                <p className="truncate text-[13px] font-extrabold leading-4 text-slate-900">{row.full_name}</p>
+                <p className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-slate-500"><MapPin className="h-3 w-3 shrink-0 text-blue-600" />{row.city}</p>
               </div>
-              <StatusBadge status={row.status} />
-            </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-2 px-3.5 py-2.5">
-              <a href={buildCommunityWhatsAppLink(row)} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-2 rounded-lg bg-green-50 px-2.5 py-2 text-green-800 transition hover:bg-green-100" title={`WhatsApp ${row.full_name}`} aria-label={`WhatsApp ${row.full_name}`}>
-                <WhatsAppIcon className="h-4 w-4 shrink-0 text-[#25D366]" />
-                <span className="truncate text-xs font-bold">{row.whatsapp}</span>
+              <ApplicationStatusBadge status={row.status} />
+              </div>
+              <a href={buildCommunityWhatsAppLink(row)} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-2 rounded-lg bg-green-50 px-2 py-1.5 text-green-800 transition hover:bg-green-100" title={`WhatsApp ${row.full_name}`} aria-label={`WhatsApp ${row.full_name}`}>
+                <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-[#25D366]" />
+                <span className="truncate text-[11px] font-bold">{row.whatsapp}</span>
               </a>
-              <div className="flex min-w-0 items-center gap-2 rounded-lg bg-blue-50 px-2.5 py-2 text-blue-800" title={`Minat: ${row.interests.join(', ') || 'Belum diisi'}`}>
-                <UserRound className="h-4 w-4 shrink-0 text-blue-700" />
+              <div className="flex min-w-0 items-center gap-1.5 rounded-lg bg-blue-50 px-2 py-1.5 text-blue-800" title={`Minat: ${row.interests.join(', ') || 'Belum diisi'}`}>
+                <UserRound className="h-3.5 w-3.5 shrink-0 text-blue-700" />
                 <div className="flex min-w-0 flex-wrap gap-1">
-                  {row.interests.length > 0 ? row.interests.map((interest) => <span key={interest} className="truncate text-xs font-bold">{interest}</span>) : <span className="text-xs font-bold">Belum diisi</span>}
+                  {row.interests.length > 0 ? row.interests.map((interest) => <span key={interest} className="truncate text-[11px] font-bold">{interest}</span>) : <span className="text-[11px] font-bold">Belum diisi</span>}
                 </div>
               </div>
-            </div>
-            <div className="flex justify-end gap-1.5 border-t border-slate-100 px-3.5 py-2">
-              <button type="button" onClick={() => setViewApplication(row)} className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white transition hover:bg-slate-700" title="Lihat detail pendaftar" aria-label={`Lihat detail ${row.full_name}`}><Eye className="h-4 w-4" /></button>
-              <a href={buildCommunityWhatsAppLink(row)} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-600 text-white transition hover:bg-green-700" title={`Hubungi ${row.full_name} via WhatsApp`} aria-label={`Hubungi ${row.full_name} via WhatsApp`}><WhatsAppIcon className="h-4 w-4" /></a>
+              <div className="col-span-2 flex justify-end gap-1.5 pt-0.5 md:col-span-1 md:pt-0">
+                <button type="button" onClick={() => setViewApplication(row)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white transition hover:bg-slate-700" title="Lihat detail pendaftar" aria-label={`Lihat detail ${row.full_name}`}><Eye className="h-4 w-4" /></button>
+                <a href={buildCommunityWhatsAppLink(row)} target="_blank" rel="noopener noreferrer" className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-white transition hover:bg-green-700" title={`Hubungi ${row.full_name} via WhatsApp`} aria-label={`Hubungi ${row.full_name} via WhatsApp`}><WhatsAppIcon className="h-4 w-4" /></a>
+              </div>
             </div>
           </div>
         ))}
         {rows.length === 0 && <AdminEmptyState title={`Belum ada pendaftar ${folders.find((item) => item.key === folder)?.label.toLowerCase()}.`} />}
       </div>
-      <Modal open={Boolean(viewApplication)} onClose={() => setViewApplication(null)} title="Detail Pendaftar Komunitas" size="md">
+      <Modal open={Boolean(viewApplication)} onClose={() => setViewApplication(null)} title="Detail Pendaftar Komunitas" size="sm" mobilePresentation="bottom-sheet">
         {viewApplication && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-slate-50 p-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50 to-slate-50 p-3">
               <div className="min-w-0">
-                <p className="truncate text-base font-extrabold text-slate-900">{viewApplication.full_name}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-500"><MapPin className="h-3.5 w-3.5 shrink-0 text-blue-600" />{viewApplication.city}</p>
+                <p className="truncate text-sm font-extrabold text-slate-900">{viewApplication.full_name}</p>
+                <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-slate-500"><MapPin className="h-3.5 w-3.5 shrink-0 text-blue-600" />{viewApplication.city}</p>
               </div>
-              <StatusBadge status={viewApplication.status} />
+              <ApplicationStatusBadge status={viewApplication.status} />
             </div>
 
             <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-              <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-500">WhatsApp</span>
-                <a href={buildCommunityContactWhatsAppLink(viewApplication)} target="_blank" rel="noopener noreferrer" className="text-right text-sm font-extrabold text-green-700 hover:text-green-800">{viewApplication.whatsapp}</a>
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">WhatsApp</span>
+                <a href={buildCommunityContactWhatsAppLink(viewApplication)} target="_blank" rel="noopener noreferrer" className="text-right text-xs font-extrabold text-green-700 hover:text-green-800">{viewApplication.whatsapp}</a>
               </div>
-              {viewApplication.instagram && <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Instagram</span>
-                <a href={buildInstagramLink(viewApplication.instagram)} target="_blank" rel="noopener noreferrer" className="text-right text-sm font-bold text-blue-700 hover:text-blue-800">{viewApplication.instagram}</a>
+              {viewApplication.instagram && <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Instagram</span>
+                <a href={buildInstagramLink(viewApplication.instagram)} target="_blank" rel="noopener noreferrer" className="text-right text-xs font-bold text-blue-700 hover:text-blue-800">{viewApplication.instagram}</a>
               </div>}
-              <div className="flex items-start justify-between gap-4 px-4 py-3">
-                <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-slate-500">Minat</span>
-                <div className="flex max-w-[70%] flex-wrap justify-end gap-1.5">
-                  {viewApplication.interests.map((interest) => <span key={interest} className="chip !px-2.5 !py-1 !text-[10px]">{interest}</span>)}
+              <div className="flex items-start justify-between gap-3 px-3 py-2">
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-500">Minat</span>
+                <div className="flex max-w-[75%] flex-wrap justify-end gap-1">
+                  {viewApplication.interests.length > 0 ? viewApplication.interests.map((interest) => <span key={interest} className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold leading-4 text-blue-700 ring-1 ring-inset ring-blue-100">{interest}</span>) : <span className="text-xs text-slate-500">Belum diisi</span>}
                 </div>
               </div>
               {viewApplication.notes && <div className="space-y-1 px-4 py-3">
-                <span className="block text-xs font-bold uppercase tracking-wide text-slate-500">Catatan</span>
-                <p className="text-sm leading-5 text-slate-700">{viewApplication.notes}</p>
+                <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">Catatan</span>
+                <p className="text-xs leading-5 text-slate-700">{viewApplication.notes}</p>
               </div>}
             </div>
 
-            <div className="space-y-2.5 border-t border-slate-200 pt-4">
-              <a href={buildCommunityWhatsAppLink(viewApplication)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#15803d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2" aria-label="Konfirmasi via WhatsApp"><WhatsAppIcon className="h-4 w-4" /> Konfirmasi via WhatsApp</a>
+            <div className="space-y-2 border-t border-slate-200 pt-3">
+              <a href={buildCommunityWhatsAppLink(viewApplication)} target="_blank" rel="noopener noreferrer" className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#16a34a] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#15803d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2" aria-label="Konfirmasi via WhatsApp"><WhatsAppIcon className="h-4 w-4" /> Konfirmasi via WhatsApp</a>
               <div className="grid grid-cols-2 gap-2">
-                {viewApplication.status !== 'rejected' && <button type="button" onClick={() => void updateStatus(viewApplication.id, 'rejected')} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#dc2626] px-3 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#b91c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"><X className="h-4 w-4" /> Tolak</button>}
-                {viewApplication.status !== 'approved' && <button type="button" onClick={() => void updateStatus(viewApplication.id, 'approved')} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-3 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1d4ed8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"><Check className="h-4 w-4" /> Setujui</button>}
+                {viewApplication.status !== 'rejected' && <button type="button" onClick={() => void updateStatus(viewApplication.id, 'rejected')} className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#dc2626] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#b91c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"><X className="h-4 w-4" /> Tolak</button>}
+                {viewApplication.status !== 'approved' && <button type="button" onClick={() => void updateStatus(viewApplication.id, 'approved')} className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#2563eb] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#1d4ed8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"><Check className="h-4 w-4" /> Setujui</button>}
               </div>
-              {viewApplication.status !== 'pending' && <button type="button" onClick={() => void updateStatus(viewApplication.id, 'pending')} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"><Clock3 className="h-4 w-4" /> Kembalikan ke Pending</button>}
-              <button type="button" onClick={() => void deleteApplication(viewApplication)} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#b91c1c] bg-white px-3 py-2 text-xs font-bold text-[#991b1b] transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2"><Trash2 className="h-4 w-4" /> Hapus Pendaftar</button>
+              {viewApplication.status !== 'pending' && <button type="button" onClick={() => void updateStatus(viewApplication.id, 'pending')} className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"><Clock3 className="h-4 w-4" /> Kembalikan ke Pending</button>}
+              <button type="button" onClick={() => void deleteApplication(viewApplication)} className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#b91c1c] bg-white px-3 py-1.5 text-xs font-bold text-[#991b1b] transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2"><Trash2 className="h-4 w-4" /> Hapus Pendaftar</button>
             </div>
           </div>
         )}
       </Modal>
     </div>
   );
+}
+
+function ApplicationStatusBadge({ status }: { status: ApplicationStatus }) {
+  const styles = status === 'pending'
+    ? 'bg-amber-100 text-amber-800 ring-amber-200'
+    : status === 'approved'
+      ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+      : 'bg-red-50 text-red-700 ring-red-200';
+  const label = status === 'pending' ? 'Menunggu Konfirmasi' : status === 'approved' ? 'Disetujui' : 'Ditolak';
+  return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-1 text-[10px] font-semibold leading-4 ring-1 ring-inset ${styles}`}>{label}</span>;
 }
 
 function SummaryDashboardCard({ title, icon: Icon, onInfo, children }: { title: string; icon: typeof BarChart3; onInfo: () => void; children: React.ReactNode }) {
@@ -3758,9 +3798,9 @@ function OpenMicManagement({ rows, registrations, loading, showRegistrants = tru
               </button>
             </div>
             {expandedRows.has(m.id) && <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3">
-              {showRegistrants && <button onClick={() => onViewRegistrants(m)} className="relative flex-1 rounded-lg bg-slate-100 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200">Pendaftar{registrations.filter((registration) => registration.open_mic_id === m.id && registration.status === 'pending').length > 0 && <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold leading-none text-white">{registrations.filter((registration) => registration.open_mic_id === m.id && registration.status === 'pending').length}</span>}</button>}
-              <button type="button" onClick={() => onEdit(m)} className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700 transition hover:bg-blue-100" title="Edit Open Mic" aria-label={`Edit ${m.title}`}><Pencil className="h-4 w-4" /></button>
-              <button type="button" onClick={() => onDelete(m.id)} className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-700 transition hover:bg-red-100" title="Hapus Open Mic" aria-label={`Hapus ${m.title}`}><Trash2 className="h-4 w-4" /></button>
+              {showRegistrants && <button type="button" onClick={() => onViewRegistrants(m)} className={`relative ${ADMIN_CARD_ACTION_CLASS}`} title="Lihat Pendaftar" aria-label={`Lihat pendaftar ${m.title}`}><Users className="h-4 w-4" />{registrations.filter((registration) => registration.open_mic_id === m.id && registration.status === 'pending').length > 0 && <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[9px] font-extrabold leading-none text-white">{registrations.filter((registration) => registration.open_mic_id === m.id && registration.status === 'pending').length}</span>}</button>}
+              <button type="button" onClick={() => onEdit(m)} className={ADMIN_CARD_ACTION_CLASS} title="Edit Open Mic" aria-label={`Edit ${m.title}`}><Pencil className="h-4 w-4" /></button>
+              <button type="button" onClick={() => onDelete(m.id)} className={ADMIN_CARD_DELETE_ACTION_CLASS} title="Hapus Open Mic" aria-label={`Hapus ${m.title}`}><Trash2 className="h-4 w-4" /></button>
             </div>}
           </div>
         ))}
@@ -3985,8 +4025,6 @@ function EventManagement({ rows, loading, pendingCounts, canManageTickets, initi
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'upcoming' | 'completed' | 'cancelled'>(initialStatus);
   const statusTabsRef = useRef<HTMLDivElement>(null);
-  const mobileActionClass = 'flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-700 hover:bg-blue-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2';
-  const mobileDeleteActionClass = 'flex h-10 min-w-0 flex-1 items-center justify-center rounded-lg border border-slate-200 bg-white text-red-700 shadow-sm transition hover:border-red-700 hover:bg-red-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2';
   useEffect(() => { setStatusFilter(initialStatus); }, [initialStatus]);
   const filteredRows = rows.filter((row) => {
     const query = search.trim().toLowerCase();
@@ -4084,13 +4122,13 @@ function EventManagement({ rows, loading, pendingCounts, canManageTickets, initi
                 </button>
               </div>
               <div className="mt-4 flex gap-2">
-                {!completed && e.registration_status === 'open' && <button onClick={() => onViewParticipants(e)} aria-label={`Lihat pendaftar ${e.title}`} title={`Pendaftar${pendingCounts[e.id] > 0 ? ` (${pendingCounts[e.id]} menunggu)` : ''}`} className={`relative ${mobileActionClass}`}><UserPlus className="h-4 w-4" />{pendingCounts[e.id] > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[9px] font-extrabold leading-none text-white">{pendingCounts[e.id]}</span>}</button>}
-                {!completed && canManageTickets && <button onClick={() => onManageTickets(e)} aria-label={`Kelola tiket ${e.title}`} title="Kelola tiket" className={mobileActionClass}><TicketIcon className="h-4 w-4" /></button>}
-                <button onClick={() => onManagePartnerships(e)} aria-label={`Kelola partner ${e.title}`} title="Kelola partner" className={mobileActionClass}><Users className="h-4 w-4" /></button>
-                <button onClick={() => onManageLineup(e)} aria-label={`Pengisi Acara ${e.title}`} title="Pengisi Acara" className={mobileActionClass}><Mic className="h-4 w-4" /></button>
-                {completed && <button onClick={() => onManagePhotos(e)} aria-label={`Kelola foto dokumentasi ${e.title}`} title="Foto dokumentasi" className={mobileActionClass}><ImagePlus className="h-4 w-4" /></button>}
-                <button onClick={() => onEdit(e)} aria-label={`Edit ${e.title}`} title="Edit" className={mobileActionClass}><Pencil className="h-4 w-4" /></button>
-                <button onClick={() => onDelete(e.id)} aria-label={`Hapus ${e.title}`} title="Hapus" className={mobileDeleteActionClass}><Trash2 className="h-4 w-4" /></button>
+                {!completed && e.registration_status === 'open' && <button onClick={() => onViewParticipants(e)} aria-label={`Lihat pendaftar ${e.title}`} title={`Pendaftar${pendingCounts[e.id] > 0 ? ` (${pendingCounts[e.id]} menunggu)` : ''}`} className={`relative ${ADMIN_CARD_ACTION_CLASS}`}><UserPlus className="h-4 w-4" />{pendingCounts[e.id] > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[9px] font-extrabold leading-none text-white">{pendingCounts[e.id]}</span>}</button>}
+                {!completed && canManageTickets && <button onClick={() => onManageTickets(e)} aria-label={`Kelola tiket ${e.title}`} title="Kelola tiket" className={ADMIN_CARD_ACTION_CLASS}><TicketIcon className="h-4 w-4" /></button>}
+                <button onClick={() => onManagePartnerships(e)} aria-label={`Kelola partner ${e.title}`} title="Kelola partner" className={ADMIN_CARD_ACTION_CLASS}><Users className="h-4 w-4" /></button>
+                <button onClick={() => onManageLineup(e)} aria-label={`Pengisi Acara ${e.title}`} title="Pengisi Acara" className={ADMIN_CARD_ACTION_CLASS}><Mic className="h-4 w-4" /></button>
+                {completed && <button onClick={() => onManagePhotos(e)} aria-label={`Kelola foto dokumentasi ${e.title}`} title="Foto dokumentasi" className={ADMIN_CARD_ACTION_CLASS}><ImagePlus className="h-4 w-4" /></button>}
+                <button onClick={() => onEdit(e)} aria-label={`Edit ${e.title}`} title="Edit" className={ADMIN_CARD_ACTION_CLASS}><Pencil className="h-4 w-4" /></button>
+                <button onClick={() => onDelete(e.id)} aria-label={`Hapus ${e.title}`} title="Hapus" className={ADMIN_CARD_DELETE_ACTION_CLASS}><Trash2 className="h-4 w-4" /></button>
               </div>
             </div>
           </div>;
@@ -4100,22 +4138,34 @@ function EventManagement({ rows, loading, pendingCounts, canManageTickets, initi
   );
 }
 
-function PartnerVisibilityBadges({ partner }: { partner: Partner }) {
-  const badgeClass = 'rounded-full px-2 py-1 text-[9px] font-bold ring-1';
+type PartnerVisibilityField = 'is_active' | 'show_on_home' | 'show_on_partnership_page';
+
+function PartnerVisibilityBadges({ partner, disabled, onToggle }: { partner: Partner; disabled: boolean; onToggle: (field: PartnerVisibilityField, enabled: boolean) => void }) {
+  const badgeClass = 'group inline-flex min-h-7 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[9px] font-bold text-slate-700 transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 active:scale-95 disabled:cursor-wait disabled:opacity-60';
+  const badges: { field: PartnerVisibilityField; label: string; enabled: boolean; action: string; dotClass: string; interactionClass: string }[] = [
+    { field: 'is_active', label: partner.is_active ? 'Aktif' : 'Nonaktif', enabled: partner.is_active, action: partner.is_active ? 'Nonaktifkan partner' : 'Aktifkan partner', dotClass: partner.is_active ? 'bg-emerald-600' : 'bg-slate-400', interactionClass: 'hover:border-emerald-700 hover:bg-emerald-700 hover:text-white focus-visible:border-emerald-700 focus-visible:bg-emerald-700 focus-visible:text-white focus-visible:ring-emerald-600' },
+    { field: 'show_on_home', label: partner.show_on_home ? 'Home' : 'Home off', enabled: partner.show_on_home, action: partner.show_on_home ? 'Sembunyikan dari Home' : 'Tampilkan di Home', dotClass: partner.show_on_home ? 'bg-blue-600' : 'bg-slate-400', interactionClass: 'hover:border-blue-700 hover:bg-blue-700 hover:text-white focus-visible:border-blue-700 focus-visible:bg-blue-700 focus-visible:text-white focus-visible:ring-blue-600' },
+    { field: 'show_on_partnership_page', label: partner.show_on_partnership_page ? 'Kerja Sama' : 'Kerja Sama off', enabled: partner.show_on_partnership_page, action: partner.show_on_partnership_page ? 'Sembunyikan dari halaman Kerja Sama' : 'Tampilkan di halaman Kerja Sama', dotClass: partner.show_on_partnership_page ? 'bg-violet-600' : 'bg-slate-400', interactionClass: 'hover:border-violet-700 hover:bg-violet-700 hover:text-white focus-visible:border-violet-700 focus-visible:bg-violet-700 focus-visible:text-white focus-visible:ring-violet-600' },
+  ];
+
   return (
     <div className="flex flex-wrap gap-1.5">
-      <span className={`${badgeClass} ${partner.is_active ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-slate-200'}`}>{partner.is_active ? 'Aktif' : 'Nonaktif'}</span>
-      <span className={`${badgeClass} ${partner.show_on_home ? 'bg-blue-50 text-blue-700 ring-blue-200' : 'bg-slate-50 text-slate-500 ring-slate-200'}`}>{partner.show_on_home ? 'Home' : 'Home off'}</span>
-      <span className={`${badgeClass} ${partner.show_on_partnership_page ? 'bg-violet-50 text-violet-700 ring-violet-200' : 'bg-slate-50 text-slate-500 ring-slate-200'}`}>{partner.show_on_partnership_page ? 'Kerja Sama' : 'Kerja Sama off'}</span>
+      {badges.map((badge) => (
+        <button key={badge.field} type="button" disabled={disabled} aria-pressed={badge.enabled} aria-label={badge.action} title={`Klik untuk ${badge.action.toLowerCase()}`} onClick={() => onToggle(badge.field, !badge.enabled)} className={`${badgeClass} ${badge.interactionClass}`}>
+          <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors group-hover:bg-white group-focus-visible:bg-white ${badge.dotClass}`} />
+          {badge.label}
+        </button>
+      ))}
     </div>
   );
 }
 
-function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit, onDelete }: { rows: Partner[]; events: EventItem[]; partnerships: EventPartnership[]; loading: boolean; onAdd: () => void; onEdit: (row: Partner) => void; onDelete: (id: string) => void }) {
+function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit, onDelete, onToggleVisibility }: { rows: Partner[]; events: EventItem[]; partnerships: EventPartnership[]; loading: boolean; onAdd: () => void; onEdit: (row: Partner) => void; onDelete: (id: string) => void; onToggleVisibility: (id: string, field: PartnerVisibilityField, enabled: boolean) => Promise<boolean> }) {
   const { settings } = useSiteSettings();
   const [viewPartner, setViewPartner] = useState<Partner | null>(null);
   const [viewImage, setViewImage] = useState<string | null>(null);
   const [deletePartner, setDeletePartner] = useState<Partner | null>(null);
+  const [updatingVisibility, setUpdatingVisibility] = useState<string | null>(null);
   const [expandedPartners, setExpandedPartners] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState('');
   const [folder, setFolder] = useState<Partner['category']>('sponsor');
@@ -4166,6 +4216,19 @@ function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit,
 
   function handleDelete(partner: Partner) {
     setDeletePartner(partner);
+  }
+
+  async function handleVisibilityToggle(partner: Partner, field: PartnerVisibilityField, enabled: boolean) {
+    if (updatingVisibility) return;
+    setUpdatingVisibility(`${partner.id}:${field}`);
+    try {
+      const updated = await onToggleVisibility(partner.id, field, enabled);
+      if (updated && viewPartner?.id === partner.id) {
+        setViewPartner((current) => current ? { ...current, [field]: enabled } : current);
+      }
+    } finally {
+      setUpdatingVisibility(null);
+    }
   }
 
   function getPartnerWaMessage(partner: Partner) {
@@ -4237,7 +4300,7 @@ function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit,
                         <div className="min-w-0">
                         <p className="text-lg font-black leading-tight text-slate-900">{partner.name}</p>
                         <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-400">{categoryLabels[partner.category]}</p>
-                        <div className="mt-2"><PartnerVisibilityBadges partner={partner} /></div>
+                        <div className="mt-2"><PartnerVisibilityBadges partner={partner} disabled={loading || updatingVisibility !== null} onToggle={(field, enabled) => void handleVisibilityToggle(partner, field, enabled)} /></div>
                         </div>
                       </button>
                     </div>
@@ -4293,10 +4356,10 @@ function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit,
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <button onClick={() => setViewPartner(partner)} className="rounded-xl bg-violet-50 px-3 py-2.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">Lihat Histori</button>
-                  <button onClick={() => onEdit(partner)} className="rounded-xl bg-blue-50 px-3 py-2.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">Edit</button>
-                  <button onClick={() => handleDelete(partner)} className="rounded-xl bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">Hapus</button>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  <button type="button" onClick={() => setViewPartner(partner)} aria-label={`Lihat histori ${partner.name}`} title="Lihat Histori" className={ADMIN_CARD_ACTION_CLASS}><History className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => onEdit(partner)} aria-label={`Edit ${partner.name}`} title="Edit Partner" className={ADMIN_CARD_ACTION_CLASS}><Pencil className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => handleDelete(partner)} aria-label={`Hapus ${partner.name}`} title="Hapus Partner" className={ADMIN_CARD_DELETE_ACTION_CLASS}><Trash2 className="h-4 w-4" /></button>
                 </div>
               </div>
             );
@@ -4318,7 +4381,7 @@ function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit,
       )}
 
       {deletePartner && (
-        <Modal open onClose={() => setDeletePartner(null)} title="Hapus Partner?" size="sm">
+        <Modal open onClose={() => setDeletePartner(null)} title="Hapus Partner?" size="sm" mobilePresentation="bottom-sheet">
           <div className="space-y-5">
             <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
               <p className="text-sm leading-6 text-slate-700">
@@ -4359,7 +4422,7 @@ function PartnerManagement({ rows, events, partnerships, loading, onAdd, onEdit,
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Partner</p>
                     <h3 className="mt-1 text-2xl font-black text-slate-900">{viewPartner.name}</h3>
                   </div>
-                  <PartnerVisibilityBadges partner={viewPartner} />
+                  <PartnerVisibilityBadges partner={viewPartner} disabled={loading || updatingVisibility !== null} onToggle={(field, enabled) => void handleVisibilityToggle(viewPartner, field, enabled)} />
                 </div>
                 <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{viewPartner.category}</p>
               </div>
@@ -4668,7 +4731,7 @@ function KomikaManagement({ isAdmin, rows, attendanceCounts, externalOpenMicCoun
           <button type="button" onClick={onAdd} aria-label="Tambah komika" title="Tambah komika" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-blue-700 shadow-sm transition hover:bg-blue-50 sm:w-auto sm:px-3"><Plus className="h-5 w-5" /><span className="ml-2 hidden text-sm font-bold sm:inline">Tambah</span></button>
         </div>}
       />
-      {isAdmin && <Modal open={sortOrderModalOpen} onClose={() => !sortOrderSaving && setSortOrderModalOpen(false)} title="Urutan Komika Publik" size="sm">
+      {isAdmin && <Modal open={sortOrderModalOpen} onClose={() => !sortOrderSaving && setSortOrderModalOpen(false)} title="Urutan Komika Publik" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <p className="text-sm leading-6 text-slate-600">Pilih cara mengurutkan profil Komika yang tampil di halaman publik.</p>
           <div className="space-y-2" role="radiogroup" aria-label="Pilihan urutan Komika publik">
@@ -4794,10 +4857,10 @@ function KomikaManagement({ isAdmin, rows, attendanceCounts, externalOpenMicCoun
                 <div className="mt-auto border-t border-slate-100 pt-2.5">
                   <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${k.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}><span className={`h-1.5 w-1.5 rounded-full ${k.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400'}`} />{k.status === 'active' ? 'Aktif' : 'Nonaktif'}</span>
                   <div className="mt-2 grid grid-cols-4 gap-1.5">
-                    {k.whatsapp ? <a href={waLink(k.whatsapp)} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-emerald-700 text-white transition hover:bg-emerald-800" title="Hubungi via WhatsApp" aria-label={`Hubungi ${k.stage_name} via WhatsApp`}><WhatsAppIcon className="h-4 w-4" /></a> : <button type="button" disabled className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-slate-200 text-slate-500" title="Nomor WhatsApp belum diisi" aria-label="Nomor WhatsApp belum diisi"><WhatsAppIcon className="h-4 w-4" /></button>}
-                    <button type="button" onClick={(event) => { event.stopPropagation(); openAccountAction(k.user_id ? 'manage' : 'create', k); }} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-slate-700 text-white transition hover:bg-slate-800" title={k.user_id ? 'Kelola akun login' : 'Buat akun login'} aria-label={k.user_id ? `Kelola akun login ${k.stage_name}` : `Buat akun login untuk ${k.stage_name}`}>{k.user_id ? <KeyRound className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}</button>
-                    <button onClick={(event) => { event.stopPropagation(); onEdit(k); }} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-blue-700 text-white transition hover:bg-blue-800" title="Edit Komika" aria-label={`Edit ${k.stage_name}`}><Pencil className="h-4 w-4" /></button>
-                    <button onClick={(event) => { event.stopPropagation(); onDelete(k.id); }} className="flex h-8 min-w-0 items-center justify-center rounded-lg bg-rose-700 text-white transition hover:bg-rose-800" title="Hapus Komika" aria-label={`Hapus ${k.stage_name}`}><Trash2 className="h-4 w-4" /></button>
+                    {k.whatsapp ? <a href={waLink(k.whatsapp)} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} className={ADMIN_COMPACT_CARD_CONTACT_ACTION_CLASS} title="Hubungi via WhatsApp" aria-label={`Hubungi ${k.stage_name} via WhatsApp`}><WhatsAppIcon className="h-4 w-4" /></a> : <button type="button" disabled className="flex h-8 min-w-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 disabled:cursor-not-allowed disabled:opacity-60" title="Nomor WhatsApp belum diisi" aria-label="Nomor WhatsApp belum diisi"><WhatsAppIcon className="h-4 w-4" /></button>}
+                    <button type="button" onClick={(event) => { event.stopPropagation(); openAccountAction(k.user_id ? 'manage' : 'create', k); }} className={ADMIN_COMPACT_CARD_ACTION_CLASS} title={k.user_id ? 'Kelola akun login' : 'Buat akun login'} aria-label={k.user_id ? `Kelola akun login ${k.stage_name}` : `Buat akun login untuk ${k.stage_name}`}>{k.user_id ? <KeyRound className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}</button>
+                    <button type="button" onClick={(event) => { event.stopPropagation(); onEdit(k); }} className={ADMIN_COMPACT_CARD_ACTION_CLASS} title="Edit Komika" aria-label={`Edit ${k.stage_name}`}><Pencil className="h-4 w-4" /></button>
+                    <button type="button" onClick={(event) => { event.stopPropagation(); onDelete(k.id); }} className={ADMIN_COMPACT_CARD_DELETE_ACTION_CLASS} title="Hapus Komika" aria-label={`Hapus ${k.stage_name}`}><Trash2 className="h-4 w-4" /></button>
                   </div>
                 </div>
               </div>
@@ -5666,7 +5729,7 @@ function EvaluatorAssignmentView({ openMics, komika, assignments, currentUserId,
         </>}
       </div>
 
-      <Modal open={Boolean(deleteAssignment)} onClose={() => setDeleteAssignment(null)} title="Hapus Assignment" size="sm">
+      <Modal open={Boolean(deleteAssignment)} onClose={() => setDeleteAssignment(null)} title="Hapus Assignment" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <p className="text-sm leading-6 text-slate-600">Hapus assignment untuk <span className="font-bold text-slate-900">{deleteAssignment?.open_mic_id === null ? 'Semua Open Mic' : openMics.find((mic) => mic.id === deleteAssignment?.open_mic_id)?.title ?? 'Open Mic ini'}</span>?</p>
           <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium leading-5 text-slate-600">Evaluator tidak lagi dapat membuka evaluasi dari assignment ini.</p>
@@ -5768,6 +5831,7 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
     ...((isAdmin || isOpenMicAdmin) ? [{ label: 'Jadwal Cilegon Comedy Sharing (CCS)', icon: CalendarDays, onClick: () => onNavigate('ccs-schedule'), section: 'ccs-schedule' as Section }] : []),
     ...(isAdmin ? [{ label: 'Riwayat Member', icon: History, onClick: () => onNavigate('open-mic-history'), section: 'open-mic-history' as Section }] : []),
     ...(isAdmin ? [{ label: 'Annual Recap', icon: BarChart3, onClick: () => onNavigate('annual-recap'), section: 'annual-recap' as Section, mobileOnly: true }] : []),
+    ...(isEventAdmin ? [{ label: 'Maintenance Penonton', icon: Send, onClick: () => onNavigate('maintenance'), section: 'maintenance' as Section }] : []),
     ...(isEventAdmin ? [{ label: 'Akun Admin Tiket / QR', icon: ShieldPlus, onClick: () => onNavigate('admin-accounts'), section: 'admin-accounts' as Section }] : []),
     ...(isEventAdmin ? [{ label: 'Arsip Proposal Event', icon: FileText, onClick: () => onNavigate('proposals'), section: 'proposals' as Section }] : []),
     ...(isTicketAdmin ? [{ label: 'Informasi Pembayaran', icon: TicketIcon, onClick: () => onNavigate('payment-info'), section: 'payment-info' as Section }] : []),
@@ -5849,52 +5913,65 @@ function MorePage({ onNavigate, onSignOut, ticketOrderUnreadCount, applicationUn
       ],
     },
   ];
+  const adminMobileMenuSections = new Set<Section>([
+    'dashboard-switcher',
+    'ccs-schedule',
+    'applications',
+    'home-ranking',
+    'annual-recap',
+    'merch',
+    'profile-settings',
+    'settings',
+  ]);
+  const adminMobileGroups = superadminGroups
+    .map((group) => ({ ...group, items: group.items.filter((item) => adminMobileMenuSections.has(item.section)) }))
+    .filter((group) => group.items.length > 0);
+  const visibleRoleItems = items.filter((item) => !item.section || (item.section === 'dashboard-switcher' ? canSwitchDashboard : canAccessSection(item.section, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner)));
+  const roleMenuCategories: { label: string; sections: Section[] }[] = [
+    { label: 'Dashboard', sections: ['dashboard-switcher'] },
+    { label: 'Operasional Open Mic', sections: ['ccs-schedule', 'open-mic-history', 'evaluator'] },
+    { label: 'Event & Penonton', sections: ['maintenance', 'proposals', 'ticket-orders'] },
+    { label: 'Tiket & Laporan', sections: ['payment-info', 'ticket-fees', 'ticket-report', 'check-in-report', 'tickets', 'ticket-gates'] },
+    { label: 'Komunitas', sections: ['applications'] },
+    { label: 'Manajemen Akun', sections: ['member-accounts', 'admin-accounts'] },
+    { label: 'Pengaturan', sections: ['profile-settings', 'settings'] },
+  ];
+  const roleMenuGroups = roleMenuCategories
+    .map((group) => ({
+      label: group.label,
+      items: visibleRoleItems.flatMap((item) => item.section && group.sections.includes(item.section)
+        ? [{ label: item.label, icon: item.icon, section: item.section, badge: item.badge, description: item.description }]
+        : []),
+    }))
+    .filter((group) => group.items.length > 0);
+  const visibleMenuGroups = isAdmin ? adminMobileGroups : roleMenuGroups;
   return (
     <div className="space-y-3 sm:space-y-5">
       <WorkspacePageHeader title={isTicketAdmin || isOpenMicAdmin || isAdmin || isEventAdmin ? 'Lainnya' : 'More'} subtitle="Menu lainnya." eyebrow={isAdmin ? 'Admin Penuh' : isTicketAdmin ? 'Admin Tiket' : isQrScanner ? 'Admin QR Scanner' : isOpenMicAdmin ? 'Open Mic Workspace' : isEventAdmin ? 'Event Workspace' : 'Workspace'} />
       <div className="overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-slate-200/70">
-        {isAdmin ? (
-          <div className="space-y-4 p-3 sm:p-4">
-            {superadminGroups.map((group) => (
-              <section key={group.label} aria-label={group.label}>
-                <h2 className="px-2 text-xs font-extrabold uppercase tracking-wide text-slate-500">{group.label}</h2>
-                <div className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100">
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <button key={item.section} onClick={() => onNavigate(item.section)} className="flex min-h-12 w-full items-center gap-2.5 px-3 py-2.5 text-left transition hover:bg-slate-50 sm:min-h-14 sm:gap-3 sm:px-4 sm:py-3">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 sm:h-9 sm:w-9"><Icon className="h-5 w-5" /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-slate-800">{item.label}</span>
-                          {item.description && <span className="mt-0.5 block text-xs font-medium text-slate-500">{item.description}</span>}
-                        </span>
-                        {item.badge ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-extrabold text-white">{item.badge > 99 ? '99+' : item.badge}</span> : null}
-                        <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {items.filter((item) => !item.section || (item.section === 'dashboard-switcher' ? canSwitchDashboard : canAccessSection(item.section, isAdmin, isOpenMicAdmin, isEventAdmin, isTicketAdmin, isQrScanner))).map((item) => {
-              const Icon = item.icon;
-              return (
-                <button key={item.label} onClick={item.onClick} className={`flex w-full items-center gap-2.5 px-4 py-3 text-left transition hover:bg-slate-50 sm:gap-3 sm:px-5 sm:py-4 ${item.mobileOnly ? 'lg:hidden' : ''}`}>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 sm:h-9 sm:w-9"><Icon className="h-5 w-5" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-slate-800">{item.label}</span>
-                    {item.description && <span className="mt-0.5 block text-xs font-medium text-slate-500">{item.description}</span>}
-                  </span>
-                  {item.badge ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-extrabold text-white">{item.badge > 99 ? '99+' : item.badge}</span> : null}
-                  <ChevronRight className="h-4 w-4 text-slate-400" />
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div className="space-y-4 p-3 sm:p-4">
+          {visibleMenuGroups.map((group) => (
+            <section key={group.label} aria-label={group.label}>
+              <h2 className="px-2 text-xs font-extrabold uppercase tracking-wide text-slate-500">{group.label}</h2>
+              <div className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button key={item.section} onClick={() => onNavigate(item.section)} className="flex min-h-12 w-full items-center gap-2.5 px-3 py-2.5 text-left transition hover:bg-slate-50 sm:min-h-14 sm:gap-3 sm:px-4 sm:py-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 sm:h-9 sm:w-9"><Icon className="h-5 w-5" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-slate-800">{item.label}</span>
+                        {item.description && <span className="mt-0.5 block text-xs font-medium text-slate-500">{item.description}</span>}
+                      </span>
+                      {item.badge ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-extrabold text-white">{item.badge > 99 ? '99+' : item.badge}</span> : null}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
         <div className="border-t border-slate-100">
           <button onClick={() => setConfirmLogout(true)} className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition hover:bg-red-50 sm:gap-3 sm:px-5 sm:py-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600 sm:h-9 sm:w-9"><LogOut className="h-5 w-5" /></span>
@@ -6877,7 +6954,7 @@ function EventPartnershipManagementModal({ event, partners, partnerships, onClos
       </div>
 
       {deleteEntry && (
-        <Modal open onClose={() => setDeleteEntry(null)} title="Hapus hubungan partner?" size="sm">
+        <Modal open onClose={() => setDeleteEntry(null)} title="Hapus hubungan partner?" size="sm" mobilePresentation="bottom-sheet">
           <div className="space-y-5">
             <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
               <p className="text-sm leading-6 text-slate-700">
@@ -7045,7 +7122,7 @@ function TicketManagementModal({ event, onClose, onNotice }: { event: EventItem 
       </div>
 
       </Modal>
-      {ticketDeleteTarget && <Modal open onClose={() => { if (!deletingTicket) setTicketDeleteTarget(null); }} title="Hapus Kategori Tiket?" size="sm">
+      {ticketDeleteTarget && <Modal open onClose={() => { if (!deletingTicket) setTicketDeleteTarget(null); }} title="Hapus Kategori Tiket?" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800">
             Yakin ingin menghapus kategori <strong>{ticketDeleteTarget.name}</strong>? Tindakan ini tidak dapat dikembalikan.

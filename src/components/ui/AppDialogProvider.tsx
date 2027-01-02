@@ -93,6 +93,7 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
         onClose={() => resolveActiveDialog(false)}
         title={activeDialog?.title}
         size="sm"
+        mobilePresentation="bottom-sheet"
         headerClassName="!bg-gradient-to-br !from-blue-700 !via-blue-800 !to-blue-900 !px-4 !pb-3 !pt-3 sm:!px-6 sm:!pb-4 sm:!pt-4"
         titleClassName="!text-lg !font-black !text-white sm:!text-xl [overflow-wrap:anywhere]"
         closeButtonClassName="!bg-white/15 !text-white hover:!bg-white/25 hover:!text-white"

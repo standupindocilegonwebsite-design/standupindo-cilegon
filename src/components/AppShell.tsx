@@ -183,7 +183,7 @@ export function AppShell({ router, settings, children }: AppShellProps) {
                 <span className="max-w-[14rem] truncate text-sm font-extrabold leading-tight tracking-tight text-slate-900">
                   <span className="sm:hidden">
                     <span className="block">{footerBrandFirst || settings.site_short_name}</span>
-                    {footerBrandSecond && <span className="mt-0.5 block text-yellow-600">{footerBrandSecond}</span>}
+                    {footerBrandSecond && <span className="mt-0.5 block text-slate-900">{footerBrandSecond}</span>}
                   </span>
                   <span className="hidden sm:inline">{settings.site_short_name}</span>
                 </span>

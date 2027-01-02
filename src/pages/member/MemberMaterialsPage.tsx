@@ -297,7 +297,7 @@ export function MemberMaterialsPage({ router }: { router: Router }) {
         subtitle="Kumpulan materi pribadi kamu."
         headerAction={<button type="button" onClick={() => setBookInfoOpen(true)} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-700" aria-label="Informasi Buku Materi" title="Informasi Buku Materi"><Info className="h-4 w-4" /></button>}
       />}
-      <MemberModal open={leaveConfirmationOpen} onClose={dismissLeaveConfirmation} title="SIMPAN MATERI?" titleEyebrow="DRAFT BELUM TERSIMPAN" size="sm">
+      <MemberModal open={leaveConfirmationOpen} onClose={dismissLeaveConfirmation} title="SIMPAN MATERI?" titleEyebrow="DRAFT BELUM TERSIMPAN" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-950">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />

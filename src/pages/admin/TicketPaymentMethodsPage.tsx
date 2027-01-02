@@ -574,7 +574,7 @@ export function TicketPaymentMethodsPage({ events }: { events: EventOption[] }) 
         </div>
       </Modal>}
       {draft && <Modal open onClose={() => { if (!saving) setDraft(null); }} title={draft.id ? 'Edit Informasi Pembayaran' : 'Tambah Informasi Pembayaran'} titleEyebrow="Admin Tiket · Pembayaran" titleLayout="stacked" size="xl">{paymentForm}</Modal>}
-      {methodToDelete && <Modal open onClose={() => !saving && setMethodToDelete(null)} title="Hapus Informasi Pembayaran" size="sm">
+      {methodToDelete && <Modal open onClose={() => !saving && setMethodToDelete(null)} title="Hapus Informasi Pembayaran" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-5">
           <div className="flex items-start gap-3 rounded-2xl border border-red-100 bg-red-50 p-4">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600"><AlertTriangle className="h-5 w-5" /></span>

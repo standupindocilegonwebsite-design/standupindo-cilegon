@@ -404,7 +404,7 @@ export function MemberMaterialSetlistsPage({ router }: { router: Router }) {
           );
         })()}
       </MemberModal>
-      <MemberModal open={Boolean(exportSetlist)} onClose={() => setExportSetlist(null)} title="Unduh Setlist" titleEyebrow={exportSetlist?.name} size="sm">
+      <MemberModal open={Boolean(exportSetlist)} onClose={() => setExportSetlist(null)} title="Unduh Setlist" titleEyebrow={exportSetlist?.name} size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-3">
           <p className="text-sm leading-6 text-slate-600">Pilih format file. PDF siap dibaca atau dicetak, sedangkan Word bisa diedit kembali.</p>
           <button type="button" onClick={() => exportSetlistFile('pdf')} className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/50">
@@ -418,7 +418,7 @@ export function MemberMaterialSetlistsPage({ router }: { router: Router }) {
           <button type="button" onClick={() => setExportSetlist(null)} className="btn-secondary w-full">Batal</button>
         </div>
       </MemberModal>
-      <MemberModal open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="YAKIN HAPUS SETLIST?" titleEyebrow="KONFIRMASI HAPUS" size="sm">
+      <MemberModal open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="YAKIN HAPUS SETLIST?" titleEyebrow="KONFIRMASI HAPUS" size="sm" mobilePresentation="bottom-sheet">
         {deleteTarget && <div className="space-y-4">
           <div className="overflow-hidden rounded-2xl border border-red-200 bg-white shadow-sm">
             <div className="flex items-center gap-2 bg-red-700 px-4 py-3 text-white">

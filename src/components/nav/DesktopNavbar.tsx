@@ -72,12 +72,12 @@ export function DesktopNavbar({ router, settings }: { router: Router; settings: 
           )}
           <button
             onClick={() => router.navigate('/panduan')}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${isGuideActive ? 'bg-white text-blue-700 shadow-[0_2px_10px_rgba(15,23,42,0.22)] ring-2 ring-blue-200/80' : 'text-white hover:bg-white/15 hover:text-blue-100'}`}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${isGuideActive ? 'text-yellow-300' : 'text-white hover:bg-white/15 hover:text-blue-100'}`}
             aria-label="Panduan dan FAQ"
             title="Panduan dan FAQ"
             aria-current={isGuideActive ? 'page' : undefined}
           >
-            <CircleHelp className={`h-6 w-6 transition-transform duration-200 ${isGuideActive ? 'scale-110' : ''}`} />
+            <CircleHelp className="h-6 w-6" />
           </button>
         </div>
       </div>

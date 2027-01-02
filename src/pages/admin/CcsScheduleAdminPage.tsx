@@ -396,7 +396,7 @@ export function CcsScheduleAdminPage() {
         </div>
       </form>
       )}
-      <Modal open={Boolean(scheduleToDelete)} onClose={() => { if (!deleting) setScheduleToDelete(null); }} title="Hapus Jadwal CCS" titleEyebrow="Konfirmasi" size="sm">
+      <Modal open={Boolean(scheduleToDelete)} onClose={() => { if (!deleting) setScheduleToDelete(null); }} title="Hapus Jadwal CCS" titleEyebrow="Konfirmasi" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <div className="flex items-start gap-3 rounded-xl border border-red-100 bg-red-50 p-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-red-600 shadow-sm">

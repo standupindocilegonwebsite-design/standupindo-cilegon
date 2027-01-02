@@ -350,7 +350,7 @@ export function TicketAudiencePage({ events }: { events: EventItem[] }) {
       })}</div>}
       <TicketPagination page={page} pageSize={PAGE_SIZE} total={filteredGuests.length} onPageChange={setPage} />
       <div className="print-sheet ticket-audience-print"><div className="print-brand"><h1>DATABASE PENONTON</h1><p>Standupindo Cilegon</p></div><table><thead><tr>{AUDIENCE_HEADERS.map((header) => <th key={header}>{header}</th>)}</tr></thead><tbody>{audienceRows.map((row) => <tr key={row.id}>{row.values.map((value, index) => <td key={`${row.id}-${index}`}>{value}</td>)}</tr>)}</tbody></table></div>
-      <Modal open={Boolean(messageTarget)} onClose={() => { setMessageTarget(null); setMessageActivities([]); setMessageError(''); setPendingConfirmation(null); setPendingConfirmationEventId(null); }} title="Pesan WhatsApp" size="sm">
+      <Modal open={Boolean(messageTarget)} onClose={() => { setMessageTarget(null); setMessageActivities([]); setMessageError(''); setPendingConfirmation(null); setPendingConfirmationEventId(null); }} title="Pesan WhatsApp" size="sm" mobilePresentation="bottom-sheet">
         {messageTarget && <div className="space-y-3">
           <div className="truncate rounded-lg bg-blue-50 px-3 py-2 text-xs text-slate-700"><span className="font-bold">{messageTarget.guest.full_name}</span> · {targetEvent?.title ?? 'Event'}</div>
           <p className="text-xs text-slate-500">Pilih template. Setelah mengirim di WhatsApp, konfirmasi dengan ikon centang.</p>

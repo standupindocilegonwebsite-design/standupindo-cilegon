@@ -1473,6 +1473,26 @@
     pointer-events: none;
   }
 
+  .site-header-brand-light-sweep {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .site-header-brand-light-sweep .logo-light-leak-overlay {
+    -webkit-mask-size: var(--brand-sweep-width, 12rem) 100%;
+    mask-size: var(--brand-sweep-width, 12rem) 100%;
+    -webkit-mask-position: calc(0px - var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    mask-position: calc(0px - var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    animation: siteHeaderBrandLightSweep 5.6s ease-in-out infinite;
+  }
+
+  .site-header-brand-light-sweep .site-brand-light-leak-text::after {
+    background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.12) 47%, rgba(255, 255, 255, 0.95) 50%, rgba(191, 219, 254, 0.42) 54%, transparent 58%);
+    background-size: var(--brand-sweep-width, 12rem) 100%;
+    background-position: calc(0px - var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    animation: siteHeaderBrandLightSweep 5.6s ease-in-out infinite;
+  }
+
   .btn-secondary {
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 shadow-sm transition-all duration-200 hover:border-blue-400 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
     min-height: 44px;
@@ -2908,6 +2928,18 @@
   .animate-scale-in {
     animation: scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
+  .animate-bottom-sheet-in {
+    animation: bottomSheetIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-bottom-sheet-out {
+    animation: bottomSheetOut 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  .animate-bottom-sheet-backdrop-out {
+    animation: bottomSheetBackdropOut 0.22s ease-in both;
+  }
+  .animate-scale-out {
+    animation: scaleOut 0.22s ease-in both;
+  }
   .animate-slide-up {
     animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
@@ -2930,6 +2962,20 @@
 @keyframes scaleIn {
   from { opacity: 0; transform: scale(0.96); }
   to { opacity: 1; transform: scale(1); }
+}
+@keyframes bottomSheetIn {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes bottomSheetOut {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 100%, 0); }
+}
+@keyframes bottomSheetBackdropOut {
+  to { opacity: 0; }
+}
+@keyframes scaleOut {
+  to { opacity: 0; transform: scale(0.97); }
 }
 @keyframes memberLoginIntroEnter {
   from { opacity: 0; transform: translateY(0.75rem) scale(0.985); }
@@ -2992,6 +3038,28 @@
   24% { opacity: 1; }
   58% { background-position: -60% 0; opacity: 0.9; }
   68%, 100% { background-position: -60% 0; opacity: 0; }
+}
+
+@keyframes siteHeaderBrandLightSweep {
+  0%, 12% {
+    -webkit-mask-position: calc(0px - var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    mask-position: calc(0px - var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    background-position: calc(0px - var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    opacity: 0;
+  }
+  18% { opacity: 0.9; }
+  78% {
+    -webkit-mask-position: calc(var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    mask-position: calc(var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    background-position: calc(var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    opacity: 0.85;
+  }
+  88%, 100% {
+    -webkit-mask-position: calc(var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    mask-position: calc(var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    background-position: calc(var(--brand-sweep-width, 12rem) - var(--brand-sweep-offset, 0px)) 0;
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

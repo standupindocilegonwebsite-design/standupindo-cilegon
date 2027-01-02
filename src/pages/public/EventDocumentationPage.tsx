@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CalendarDays, Images, MapPin } from 'lucide-react';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
+import { LogoWithLightLeak } from '@/components/ui/LogoWithLightLeak';
 import { formatDate } from '@/lib/format';
 import type { Router } from '@/lib/router';
 import type { EventItem, SiteSettings } from '@/lib/types';
@@ -28,6 +29,8 @@ const HERO_MOTION_TARGETS = [
 const HERO_MOTION_COUNT = HERO_MOTION_TARGETS.length;
 
 export function EventDocumentationPage({ router, slug, settings }: EventDocumentationPageProps) {
+  const [brandFirst, ...brandRest] = settings.site_short_name.trim().split(/\s+/);
+  const brandSecond = brandRest.join(' ');
   const [event, setEvent] = useState<PublicEventDocumentation | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -333,12 +336,14 @@ export function EventDocumentationPage({ router, slug, settings }: EventDocument
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/20 bg-white p-1 shadow-lg">
-              <img src={settings.logo_url ?? FALLBACK_LOGO} alt="" className="h-full w-full object-contain" />
-            </span>
-            <span className="flex min-w-0 flex-col text-left leading-tight">
-              <span className="max-w-[14rem] truncate text-xs font-black tracking-wide text-white sm:text-sm">{settings.site_short_name}</span>
-              <span className="text-xs font-extrabold tracking-wide text-blue-300">CILEGON</span>
+            <LogoWithLightLeak
+              src={settings.logo_url?.trim() || FALLBACK_LOGO}
+              alt=""
+              className="site-brand-logo-light-leak relative isolate block h-12 w-auto shrink-0 overflow-hidden sm:h-14"
+            />
+            <span className="flex min-w-0 max-w-[10rem] flex-col text-left leading-tight sm:max-w-[14rem]">
+              <span className="truncate text-sm font-black tracking-wide text-white sm:text-base">{brandFirst || settings.site_short_name}</span>
+              {brandSecond && <span className="mt-0.5 truncate text-sm font-extrabold tracking-wide text-blue-300 sm:text-base">{brandSecond}</span>}
             </span>
           </div>
         </header>

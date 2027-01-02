@@ -913,7 +913,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
           </article>
         </div>}
       </MemberModal>
-      <MemberModal open={saveConfirmationOpen} onClose={() => setSaveConfirmationOpen(false)} title="SIMPAN PERUBAHAN" titleEyebrow="KONFIRMASI" size="sm">
+      <MemberModal open={saveConfirmationOpen} onClose={() => setSaveConfirmationOpen(false)} title="SIMPAN PERUBAHAN" titleEyebrow="KONFIRMASI" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <p className="text-sm leading-6 text-slate-600">Simpan perubahan untuk materi <strong className="text-slate-900">{material.title}</strong>?</p>
           <div className="flex gap-2">
@@ -922,7 +922,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
           </div>
         </div>
       </MemberModal>
-      <MemberModal open={leaveConfirmationOpen} onClose={dismissLeaveConfirmation} title="SIMPAN REWRITE?" titleEyebrow="DRAFT BELUM TERSIMPAN" size="sm">
+      <MemberModal open={leaveConfirmationOpen} onClose={dismissLeaveConfirmation} title="SIMPAN REWRITE?" titleEyebrow="DRAFT BELUM TERSIMPAN" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-950">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
@@ -936,7 +936,7 @@ export function MemberMaterialDetailPage({ router, id }: { router: Router; id: s
           </div>
         </div>
       </MemberModal>
-      <MemberModal open={deleteConfirmationOpen} onClose={() => setDeleteConfirmationOpen(false)} title="YAKIN HAPUS MATERI?" titleEyebrow="KONFIRMASI HAPUS" size="sm">
+      <MemberModal open={deleteConfirmationOpen} onClose={() => setDeleteConfirmationOpen(false)} title="YAKIN HAPUS MATERI?" titleEyebrow="KONFIRMASI HAPUS" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <div className="overflow-hidden rounded-2xl border border-red-200 bg-white shadow-sm">
             <div className="flex items-center gap-2 bg-red-700 px-4 py-3 text-white">

@@ -274,7 +274,7 @@ export function NotificationInbox({
             </div>}
       </div>, document.body)}
 
-      <Modal open={canDelete && Boolean(deleteConfirmation)} onClose={() => setDeleteConfirmation(null)} title={deleteConfirmation?.type === 'single' ? 'Hapus notifikasi?' : deleteConfirmation?.type === 'read' ? 'Hapus notifikasi yang sudah dibaca?' : 'Hapus semua notifikasi?'} titleEyebrow="Konfirmasi" size="sm">
+      <Modal open={canDelete && Boolean(deleteConfirmation)} onClose={() => setDeleteConfirmation(null)} title={deleteConfirmation?.type === 'single' ? 'Hapus notifikasi?' : deleteConfirmation?.type === 'read' ? 'Hapus notifikasi yang sudah dibaca?' : 'Hapus semua notifikasi?'} titleEyebrow="Konfirmasi" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <p className="text-sm leading-6 text-slate-600">{deleteConfirmation?.type === 'single' ? `“${deleteConfirmation.title}” akan dihapus dari daftar notifikasi akun ini.` : deleteConfirmation?.type === 'read' ? 'Semua notifikasi yang sudah dibaca akan dihapus dari daftar. Notifikasi belum dibaca dan data sumber tidak akan dihapus.' : 'Semua notifikasi akan dihapus dari daftar akun ini. Data sumber seperti pesanan, pendaftaran, dan evaluasi tidak akan dihapus.'}</p>
           {actionError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{actionError}</p>}

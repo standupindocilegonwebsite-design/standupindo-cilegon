@@ -406,7 +406,7 @@ export function OpenMicRegisterPage({ router, slug }: Props) {
           </div>
         </div>
       </Modal>
-      <Modal open={alreadyRegisteredOpen} onClose={() => setAlreadyRegisteredOpen(false)} title="Sudah Terdaftar" size="sm">
+      <Modal open={alreadyRegisteredOpen} onClose={() => setAlreadyRegisteredOpen(false)} title="Sudah Terdaftar" size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-700 ring-1 ring-blue-100">
             <CheckCircle2 className="h-6 w-6" />

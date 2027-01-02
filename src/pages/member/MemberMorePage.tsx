@@ -126,7 +126,8 @@ export function MemberMorePage({ router }: { router: Router }) {
         titleEyebrow="Akun member"
         ariaLabel="Konfirmasi keluar akun"
         size="sm"
-        panelClassName="!max-w-[26rem] !rounded-[1.75rem] !border-blue-700 !shadow-[0_28px_80px_rgba(15,23,42,0.28)]"
+        mobilePresentation="bottom-sheet"
+        panelClassName="!max-w-[26rem] !rounded-t-[1.75rem] !rounded-b-none sm:!rounded-[1.75rem] !border-blue-700 !shadow-[0_28px_80px_rgba(15,23,42,0.28)]"
       >
         <div className="space-y-5 pb-1 pt-1">
           <div className="flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5 sm:p-4">

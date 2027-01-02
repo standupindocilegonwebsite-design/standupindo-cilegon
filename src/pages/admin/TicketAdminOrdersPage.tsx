@@ -549,7 +549,7 @@ export function TicketAdminOrdersPage({ orders, events, loading, onReload, initi
           {busyOrder === detailsOrder.id && <p className="text-xs font-semibold text-blue-700">Memproses aksi...</p>}
         </div>)}
       </Modal>
-      <Modal open={Boolean(deleteOrder)} onClose={() => busyOrder !== deleteOrder?.id && setDeleteOrderId(null)} title="Hapus Order Expired" size="sm">
+      <Modal open={Boolean(deleteOrder)} onClose={() => busyOrder !== deleteOrder?.id && setDeleteOrderId(null)} title="Hapus Order Expired" size="sm" mobilePresentation="bottom-sheet">
         {deleteOrder && <div className="space-y-4">
           <p className="text-sm leading-6 text-slate-700">Hapus order <span className="font-mono font-bold text-slate-900">{deleteOrder.order_number ?? deleteOrder.id}</span> milik <span className="font-bold text-slate-900">{deleteOrder.full_name}</span>? Tindakan ini tidak dapat dibatalkan.</p>
           {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}

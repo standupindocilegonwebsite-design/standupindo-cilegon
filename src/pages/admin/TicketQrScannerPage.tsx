@@ -654,7 +654,7 @@ export function TicketQrScannerPage({ events }: { events: EventItem[] }) {
             .map((event) => <div key={event.id} className="flex items-center justify-between gap-3 text-xs"><span className="min-w-0 truncate font-semibold text-slate-700">{event.title}</span><div className="flex shrink-0 items-center gap-2"><StatusBadge status={getEventStatus(event.status, event.date)} /><span className="text-slate-500">{event.checked_in}/{event.total}</span></div></div>)}</div></div>
         </div>
       </section>
-      <Modal open={Boolean(result) && !cameraFullscreen} onClose={() => setResult(null)} title={resultTitle} size="sm">
+      <Modal open={Boolean(result) && !cameraFullscreen} onClose={() => setResult(null)} title={resultTitle} size="sm" mobilePresentation="bottom-sheet">
         <div className="space-y-4">
           <ResultDetails />
           <button type="button" onClick={scanAgain} disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">

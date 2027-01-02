@@ -224,7 +224,7 @@ export function CcsScheduleHighlights({ compact = false }: { compact?: boolean }
         </Modal>
       )}
       {mapsSchedule && (
-        <Modal open onClose={() => setMapsSchedule(null)} title="Lokasi CCS" titleEyebrow="Jadwal" size="sm" panelClassName="!rounded-2xl !border-slate-200">
+        <Modal open onClose={() => setMapsSchedule(null)} title="Lokasi CCS" titleEyebrow="Jadwal" size="sm" mobilePresentation="bottom-sheet" panelClassName="!border-slate-200">
           <div className="space-y-4">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
               <div className="flex items-start gap-3">
